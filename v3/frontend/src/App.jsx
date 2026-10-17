@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AudioWaveform, ChevronRight, Ear, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Sun, TrendingUp, Volume2, VolumeX } from 'lucide-react';
 import { setTheme, useTheme } from './theme.js';
 import { LiveProvider, useLive } from './live.jsx';
@@ -13,6 +13,7 @@ import { displayZones, ladder } from './copy/ladder.js';
 import { CarStageProvider, PageScope, useStage } from './stage/stage.jsx';
 import { transitionFor } from './stage/director.js';
 import Backdrop from './components/Backdrop.jsx';
+import { createScrollMemory } from './lib/scrollMemory.js';
 import Doorway from './components/Doorway.jsx';
 import Credits from './components/Credits.jsx';
 import Intro, { INTRO_MODE, lastCar } from './intro/Intro.jsx';
@@ -100,6 +101,9 @@ function Shell() {
   const [trans, setTrans] = useState(null);       // the running tab transition (spec 01 §9): panel timing
   const pageRef = useRef(page);
   const mainRef = useRef(null);
+  const scrolls = useRef(createScrollMemory());     // B1: each tab keeps its own scroll position
+  const restore = useRef(null);                     // the tab whose saved position the next render restores
+  const railBtns = useRef([]);
   const stage = useStage();
   useEffect(() => { document.documentElement.dataset.page = page; }, [page]);   // the backdrop follows the tab
   const [drawer, setDrawer] = useState(false);
@@ -118,9 +122,11 @@ function Shell() {
   carRef.current = !!latest;
 
   /** Every tab switch goes through here: the stage plays the matrix transition, the panels follow it. */
-  const setPage = useCallback((to) => {
+  const setPage = useCallback((to, { deepLink = false } = {}) => {
     const from = pageRef.current;
     if (!to || to === from) return;                // clicking the current tab again does nothing
+    scrolls.current.save(from, mainRef.current?.scrollTop);
+    restore.current = deepLink ? null : to;        // a deep link scrolls to its own target instead
     const t = transitionFor(from, to, { car: carRef.current, reduced: reducedMotion() });
     pageRef.current = to;
     stage?.navigate(t);
@@ -129,6 +135,11 @@ function Shell() {
     setPageNow(to);
     setTipsOff(true);
   }, [stage]);
+  useLayoutEffect(() => {                  // before paint, so the new tab never flashes at the old position
+    if (restore.current !== page || !mainRef.current) return;
+    mainRef.current.scrollTop = scrolls.current.get(page);
+    restore.current = null;
+  }, [page]);
   useEffect(() => {
     if (!leaving) return undefined;
     const id = setTimeout(() => setLeaving(null), 200);
@@ -145,7 +156,10 @@ function Shell() {
     const on = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || typing(document.activeElement)) return;
       const n = Number(e.key);
-      if (n >= 1 && n <= PAGES.length) setPage(PAGES[n - 1].id);
+      if (n < 1 || n > PAGES.length) return;
+      setPage(PAGES[n - 1].id);
+      // B2: a tab chosen by key moves the keyboard focus with it, so the ring never sits on the old tab
+      requestAnimationFrame(() => railBtns.current[n - 1]?.focus({ preventScroll: true }));
     };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
@@ -155,7 +169,7 @@ function Shell() {
     const on = (e) => {
       const { page: to, spot, action } = e.detail;
       if (action === 'pair') setDrawer(true);
-      if (to) setPage(to);
+      if (to) setPage(to, { deepLink: !!spot });
       if (spot) setTimeout(() => spotlight(spot), to && to !== page ? 380 : 60);
     };
     window.addEventListener('autopulse:goto', on);
@@ -190,7 +204,7 @@ function Shell() {
         <nav aria-label="Screens">
           <span className="rail-pill" aria-hidden style={{ '--k': PAGES.findIndex((x) => x.id === page) }} />
           {PAGES.map(({ id, name, icon: Icon }, i) => (
-            <button key={id} className={page === id ? 'on' : ''} onClick={() => setPage(id)} aria-label={name}
+            <button key={id} ref={(el) => { railBtns.current[i] = el; }} className={page === id ? 'on' : ''} onClick={() => setPage(id)} aria-label={name}
               aria-current={page === id ? 'page' : undefined}>
               <Icon size={21} strokeWidth={1.6} />
               <span className="tip">{name} · {i + 1}</span>

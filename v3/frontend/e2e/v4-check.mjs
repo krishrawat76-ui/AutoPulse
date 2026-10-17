@@ -102,6 +102,25 @@ for (let i = 0; i < checks; i++) {
 }
 check(outside === 0, `Health check keeps the car centred in its panel for all ${checks} checks`);
 
+// ---- B1: each tab keeps its own scroll; a new tab opens at its top
+await tab('signatures'); await settle(2600);
+const deep = await page.evaluate(() => { const m = document.querySelector('main.main'); m.scrollTop = m.scrollHeight; return m.scrollTop; });
+await page.keyboard.press('3'); await settle(900);
+const driveTop = await page.evaluate(() => document.querySelector('main.main').scrollTop);
+await page.keyboard.press('4'); await settle(2600);
+const back = await page.evaluate(() => document.querySelector('main.main').scrollTop);
+check(deep > 200 && driveTop === 0 && Math.abs(back - deep) <= 2, `B1: Live drive opens at its top (${driveTop}); Signature lab returns to ${back} of ${deep}`);
+
+// ---- B2: the focus ring follows the tab chosen by key
+await tab('check'); await settle(1500);
+let strayFocus = 0;
+for (const k of ['3', '5', '6']) {
+  await page.keyboard.press(k); await page.waitForTimeout(250);
+  const f = await page.evaluate(() => { const a = document.activeElement; return !a || a === document.body || a.getAttribute('aria-current') === 'page' || !a.closest('.rail'); });
+  if (!f) strayFocus++;
+}
+check(strayFocus === 0, 'B2: the focus ring is only ever on the active tab');
+
 // ---- tabs without the car: rendering stops
 await tab('insights'); await settle(1500);
 const loop = await page.evaluate(() => new Promise((res) => {
