@@ -27,7 +27,7 @@ function loadFonts() {
 function Wordmark() {
   return (
     <>
-      <b>TORQUE</b>TWIN
+      <b>AUTO</b>PULSE
     </>
   );
 }
@@ -207,7 +207,7 @@ export function Landing() {
       <Experience onCreate={setEngine} onProgress={onProgress} onSection={onSection} onCard={onCard} onStage={onStage} onOpenCard={onOpenCard} />
 
       <header className={`tt-header${detail ? ' is-detail' : ''}`} inert={detail}>
-        <a className="tt-wordmark" href="#top" onClick={(e) => goTo(e, '#top')} aria-label="TorqueTwin, back to top">
+        <a className="tt-wordmark" href="#top" onClick={(e) => goTo(e, '#top')} aria-label="AutoPulse, back to top">
           <Wordmark />
         </a>
         <div className="tt-header__right">

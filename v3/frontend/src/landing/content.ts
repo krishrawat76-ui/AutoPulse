@@ -3,15 +3,15 @@
 
 export const DASHBOARD_URL = import.meta.env.VITE_DASHBOARD_URL || '/dashboard';
 
-/** Placeholders: fill in before publishing. */
-export const TEAM_NAME = 'Team name';
+/** Placeholders: fill in before publishing (GITHUB_URL still is one). */
+export const TEAM_NAME = 'Git Happens';
 export const GITHUB_URL = 'https://github.com/';
 export const EVENT = 'HackHive 2026';
 
 export const HERO = {
-  eyebrow: 'TorqueTwin · engine signature recognition',
+  eyebrow: 'AutoPulse · engine signature recognition',
   title: ['Engines speak', 'before they fail.'],
-  sub: 'TorqueTwin listens to an engine through its sound, its vibration and its OBD-II data, turns each into a frequency signature, and recognises knock, misfire and valve wear before they become breakdowns.',
+  sub: 'AutoPulse listens to an engine through its sound, its vibration and its OBD-II data, turns each into a frequency signature, and recognises knock, misfire and valve wear before they become breakdowns.',
   primary: 'Launch dashboard',
   secondary: 'How it works',
 };
@@ -48,8 +48,10 @@ export const RECOGNITION = {
     valve: { label: 'Valve wear', text: 'A tick at camshaft rate; the envelope spectrum shows the repetition and the noise floor creeps up.' },
   } satisfies Record<StateKey, { label: string; text: string }>,
   models: 'SVM · Softmax · ANN · CNN vote on every window',
-  // placeholder until the team confirms the number for the landing page
-  stat: { value: '{{MODEL_ACCURACY}}', label: 'held-out accuracy' },
+  // models/real_metrics.json, audio: the SVM's per-window accuracy on 321 real engine recordings (Hugging Face
+  // RashmiKarunarathne/MyDataSet), 5-fold cross-validation grouped by recording, so every score is on recordings the
+  // model never trained on. (On the simulator's held-out cars it is 98.3 %, models/metrics.json.)
+  stat: { value: '90.3%', label: 'accuracy on 321 real engine recordings' },
 };
 
 export const CTA = {

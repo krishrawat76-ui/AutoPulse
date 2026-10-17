@@ -205,7 +205,7 @@ export const SENSORS: Sensor[] = [
       { label: 'Rates', text: 'high-speed CAN ~500 kbit/s; PIDs sampled ~1–10 Hz.' },
       {
         label: 'Role',
-        text: 'TorqueTwin time-aligns these slow channels with the fast audio/vibration streams, so every sound frame knows the RPM, load and temperature it happened at.',
+        text: 'AutoPulse time-aligns these slow channels with the fast audio/vibration streams, so every sound frame knows the RPM, load and temperature it happened at.',
       },
     ],
     color: mute('#C0C6FF'),
