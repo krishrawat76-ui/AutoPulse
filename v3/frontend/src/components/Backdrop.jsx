@@ -1,7 +1,7 @@
 // Behind everything (spec 03 §3; the blobs' places per tab are in v4.css, keyed on <html data-page>): three large blurred colour blobs tinted by the car's state, and in the dark
 // theme the night garage: an overhead strip light on a cable, its light cone and the pool on the floor.
 // The light follows the car: the stage writes --car-x / --car-y here and sets data-car / data-stage on
-// <html> for each tab transition, so the CSS dims it on lights down and flickers it on lights up.
+// <html> for each tab transition, so the CSS turns it off with the car and flickers it back on with it.
 import { useEffect, useState } from 'react';
 import { useLive } from '../live.jsx';
 import { useTheme } from '../theme.js';

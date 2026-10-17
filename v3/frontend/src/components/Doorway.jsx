@@ -15,7 +15,10 @@ export default function Doorway({ page, go, mainRef }) {
   const at = page === 'overview' ? 'cockpit' : page === 'signatures' ? 'lab' : null;
   const [rect, setRect] = useState(null);
   const [place, setPlace] = useState(null);       // the placeholder present on the current page, if any
-  const first = useRef(true);
+  const first = useRef(true);                        // place without a morph: first time, or arriving from a tab without it
+  const prevAt = useRef(null);
+  if (at && !prevAt.current) first.current = true;
+  prevAt.current = at;
   const body = useRef(null);
   const { h } = useSize(body);
 
@@ -44,7 +47,11 @@ export default function Doorway({ page, go, mainRef }) {
     return () => { cancelAnimationFrame(raf); clearTimeout(stop); ro.disconnect(); window.removeEventListener('resize', measure); };
   }, [at, mainRef, latest == null]);
 
-  useEffect(() => { if (rect) { const t = setTimeout(() => { first.current = false; }, 50); return () => clearTimeout(t); } return undefined; }, [rect]);
+  useEffect(() => {                                   // after the instant placement, later moves morph again
+    if (!at || !rect) return undefined;
+    const t = setTimeout(() => { first.current = false; }, 100);
+    return () => clearTimeout(t);
+  }, [at, rect]);
 
   const sig = latest?.sig;
   const show = !!(at && place === at && rect && sig);

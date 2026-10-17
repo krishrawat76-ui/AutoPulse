@@ -102,6 +102,25 @@ for (let i = 0; i < checks; i++) {
 }
 check(outside === 0, `Health check keeps the car centred in its panel for all ${checks} checks`);
 
+// ---- B3: no garage light on tabs without the car; B9: the doorway is gone within 200 ms
+const lamp = () => page.evaluate(() => ['.bd-fixture', '.bd-cone', '.bd-cable', '.bd-pool'].map((q) => +getComputedStyle(document.querySelector(q)).opacity));
+const doorOp = () => page.evaluate(() => +getComputedStyle(document.querySelector('.doorway')).opacity);
+for (const theme of ['dark', 'light']) {
+  await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+  for (const id of ['drive', 'insights', 'evidence']) {
+    await tab('overview'); await settle(2000);
+    await tab(id); await page.waitForTimeout(200);
+    const d = await doorOp();
+    await settle(700);
+    const l = await lamp();
+    check(Math.max(...l) === 0 && d < 0.05, `B3/B9 (${theme}) ${id}: lamp ${l.join('/')} · doorway ${d.toFixed(2)} at 200 ms`);
+  }
+}
+await page.evaluate(() => { document.documentElement.dataset.theme = localStorage.getItem('ap-theme') === 'light' ? 'light' : 'dark'; });
+await tab('overview'); await settle(1500);
+const lampOn = await lamp();
+check(lampOn[0] === 1, `B3: back on the Cockpit the light is on (${lampOn[0]})`);
+
 // ---- B1: each tab keeps its own scroll; a new tab opens at its top
 await tab('signatures'); await settle(2600);
 const deep = await page.evaluate(() => { const m = document.querySelector('main.main'); m.scrollTop = m.scrollHeight; return m.scrollTop; });
