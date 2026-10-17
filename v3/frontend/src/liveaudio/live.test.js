@@ -90,7 +90,7 @@ test('permission denied is reported and nothing stays open', async () => {
   assert.equal(await mic.start(), false);
   assert.equal(mic.state, 'error');
   assert.equal(mic.error.code, 'denied');
-  assert.match(mic.error.message, /denied/);
+  assert.match(mic.error.message, /blocked/);
   assert.deepEqual(states, ['requesting', 'error']);
   assert.equal(log.contexts, 0);
 });

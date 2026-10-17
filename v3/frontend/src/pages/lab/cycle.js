@@ -4,6 +4,7 @@
 // every 180°, i.e. every 30/rpm s), 0° is put at the first firing in the window, and the snippet's
 // energy is folded onto 720° using rpm. Firings are named F1–F4 by their order in this window only;
 // which cylinder each one is cannot be known from the data.
+import { sentence } from '../../copy/sentence.js';
 
 export const FS = 4000;
 export const BIN = 6;                       // degrees of crank per bin
@@ -73,7 +74,7 @@ export function sectorDev(dev) {
  * the four firings look alike.
  */
 export function describeCycle(fold, dev, base) {
-  if (!fold.ok) return { text: `Can't align this second: ${fold.reason}.` };
+  if (!fold.ok) return { text: sentence(`Can't align this second: ${fold.reason}`) };
   const sd = sectorDev(dev);
   const weak = sd.indexOf(Math.min(...sd));
   const others = sd.filter((_, i) => i !== weak).reduce((a, b) => a + b, 0) / 3;

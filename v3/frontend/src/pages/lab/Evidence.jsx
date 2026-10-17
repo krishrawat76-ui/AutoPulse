@@ -2,6 +2,7 @@
 // number that matters as a readout. The choice follows engine.fault (what the classifier confirmed),
 // or the status when no fault is confirmed. SIGNATURE_LAB_PLAN.md §4 Phase 2.
 import { VBars } from '../../components/charts/Bars.jsx';
+import { sentence } from '../../copy/sentence.js';
 import EvidenceChart from './EvidenceChart.jsx';
 import { BASELINE_MIN, baselineFor } from './labStore.js';
 import {
@@ -142,7 +143,7 @@ export default function Evidence({ sig, engine, store }) {
   const normal = ev.base
     ? `Normal = mean ± 2σ of ${ev.base.n} s the models called healthy (${ctx}), learned in this browser.`
     : null;
-  const summary = `${ev.title}. ${ev.readout.value ? `${ev.readout.value} ${ev.readout.text}` : ev.readout.pending}.`;
+  const summary = `${sentence(ev.title)} ${sentence(ev.readout.value ? `${ev.readout.value} ${ev.readout.text}` : ev.readout.pending)}`;
 
   return (
     <section id="lab-evidence" tabIndex={-1} className="panel panel-pad lab-evidence" data-view={ev.view} data-fault={engine.fault} data-normal-n={ev.base?.n ?? ev.learnN ?? ''}

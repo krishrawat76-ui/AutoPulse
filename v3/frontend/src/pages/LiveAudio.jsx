@@ -162,7 +162,7 @@ export default function LiveAudio({ autoStart = false }) {
             <LevelMeter levelRef={levelRef} active={active} quietDb={status?.limits?.quiet_dbfs ?? -50} />
           </div>
           <Waveform bufRef={bufRef} active={active} sampleRate={mic.sampleRate} windowS={windowS} />
-          {!active && <div className="chart-caption">Idle. Press <b>Start microphone</b>; the browser will ask for permission.</div>}
+          {!active && <div className="chart-caption">Press <b>Listen</b> — the browser will ask for the microphone once.</div>}
         </div>
 
         <div className="panel panel-pad">

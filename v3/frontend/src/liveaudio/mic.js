@@ -33,7 +33,7 @@ export const CONSTRAINTS = {
 const MESSAGES = {
   insecure: 'Microphone access needs a secure page: open the app at http://localhost:5173 (or over HTTPS).',
   unsupported: 'This browser does not support microphone capture with AudioWorklet. Use a current Chrome, Edge or Firefox.',
-  denied: 'Microphone permission was denied. Allow it in the browser address bar (site settings), then press Start again.',
+  denied: 'Microphone access is blocked. Allow it for this site in the address bar, then press Listen again.',
   no_device: 'No microphone was found. Connect one or enable it in the system sound settings.',
   busy: 'The microphone is in use by another application or could not be opened.',
   disconnected: 'The microphone stopped delivering audio (unplugged or disabled). Capture has stopped.',

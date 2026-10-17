@@ -243,11 +243,15 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .barcode i { flex: 1; min-width: 1px; background: var(--text-dim); opacity: .55; border-radius: 1px; }
 .barcode i.hot { background: var(--bc, var(--amber)); opacity: 1; }
 .lh-bottom { grid-column: 2 / span 2; grid-row: 3; display: grid; grid-template-columns: minmax(0, 640fr) minmax(0, 412fr); gap: 16px; min-height: 0; }
-.lh-votes { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: hidden; }
-.votes { display: grid; gap: 6px 8px; align-items: center; font-size: 12px; }
-.votes .m { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 400 11.5px var(--mono); }
-.votes .c { color: var(--text-dim); font-size: 11px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.votes .d { justify-self: center; border-radius: 50%; background: var(--text-dim); opacity: .5; }
+.lh-votes { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: auto; align-items: flex-start; }
+.lh-votes > .row { align-self: stretch; }
+/* classes are rows (full names, wrapping if they must, never cut), models are columns */
+.votes { display: grid; gap: 4px 14px; align-items: center; font-size: 12.5px; align-self: stretch; }
+.votes .m { color: var(--text-dim); font: 400 11px var(--mono); text-align: center; white-space: nowrap; }
+.votes .c { color: var(--text-2); line-height: 1.25; }
+.votes .c.win { color: var(--text-max); font-weight: 500; }
+.votes .dc { display: grid; place-items: center; min-height: 18px; }
+.votes .d { display: block; border-radius: 50%; background: var(--text-dim); opacity: .5; }
 .votes .d.top { background: var(--vc, var(--text-max)); opacity: 1; }
 .lab-below { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
 

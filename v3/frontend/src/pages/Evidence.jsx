@@ -1,6 +1,7 @@
 // Evidence: every number here is read from models/*.json (via /api/results), real data first.
 // Order: real engine sound -> Simulink/MATLAB -> real driving with injected faults -> bearing rig -> simulator (collapsed).
 import { useState } from 'react';
+import { sentence } from '../copy/sentence.js';
 import { useApi } from '../api.js';
 import { SourceTag, Stat, Tabs } from '../components/ui.jsx';
 import LineChart from '../components/charts/LineChart.jsx';
@@ -48,7 +49,7 @@ function Audio({ a }) {
   return (
     <Section title="Real engine sound" kind="real"
       sub={`${a.dataset} · ${a.n_recordings} recordings, ${a.n_windows} one-second windows · ${a.split}`
-        + (a.vehicle_identity ? ` · Note: ${a.vehicle_identity.split(' (')[0]}.` : '')
+        + (a.vehicle_identity ? ` · Note: ${sentence(a.vehicle_identity.split(' (')[0])}` : '')
         + (a.ci_method ? ' Brackets: 95% CI, bootstrap over recordings.' : '')}>
       <div className="grid3" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         <Stat label={`Accuracy · ${short(bm)}`} value={pct(bv.accuracy.mean)} sub={`± ${(bv.accuracy.std * 100).toFixed(1)} across folds, per 1 s window`} />
@@ -259,7 +260,7 @@ function Obd({ o }) {
   const delay = (v) => (v.median_delay_min == null ? '—' : `${v.median_delay_min.toFixed(1)} min`);
   return (
     <Section title="Adaptive baseline on real driving" kind="real_injected"
-      sub={`${o.dataset}. ${o.split}.`}>
+      sub={`${sentence(o.dataset)} ${sentence(o.split)}`}>
       <div className="grid3">
         <Stat label="Healthy trips with a false alarm · adaptive" value={pct(fa.adaptive)} sub={`${o.test_trips} held-out real trips`} />
         <Stat label="Healthy trips with a false alarm · fixed" value={pct(fa.static)} sub="same trips, one fixed baseline for every trip" />

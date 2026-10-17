@@ -1,6 +1,7 @@
 // 05 / Why · where · what next: the case in five lines, each linked to the chart that proves it.
 // Clicking a line scrolls to that chart and focuses it; "Where in time" also scrubs to the onset.
 import { ChevronRight } from 'lucide-react';
+import { sentence } from '../../copy/sentence.js';
 import { engineAlert } from './labStore.js';
 import { duration, occurrences, onset, ordinal, plainMessage } from './derive.js';
 import OpMap from './OpMap.jsx';
@@ -36,7 +37,7 @@ export default function WhyWhere({ latest, frames, rows, ev, where, onInspect })
 
   const lines = [
     { k: 'Why', text: why },
-    { k: 'Where in frequency', text: ev.freq ?? (ev.readout.value ? `${ev.readout.value} ${ev.readout.text}.` : `Not yet: ${ev.readout.pending}.`), go: () => focusOn('lab-evidence') },
+    { k: 'Where in frequency', text: ev.freq ?? sentence(ev.readout.value ? `${ev.readout.value} ${ev.readout.text}` : `Not yet: ${ev.readout.pending}`), go: () => focusOn('lab-evidence') },
     { k: 'Where in the cycle', text: where.text, go: () => focusOn('lab-cycle') },
     { k: 'Where in time', text: time, go: () => { if (start) onInspect(start.clock); focusOn('lab-timeline'); } },
     { k: 'What next', text: next.length ? next.join(' · ') : (alert?.actions?.[0] ? 'Nothing beyond the action above.' : 'Keep driving; this page keeps watching.') },

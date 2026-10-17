@@ -9,7 +9,7 @@ import { line } from 'd3-shape';
 import { useWidth } from '../../components/charts/useWidth.js';
 
 const SPAN = 180;
-const M = { l: 52, r: 18, t: 44, b: 26 };
+const M = { l: 64, r: 18, t: 44, b: 26 };            // left gutter: the lane axes and their labels fit inside the card
 const DEV_H = 112, GAP = 22, CLS_H = 52, STRIP = 8;
 const SEV = { critical: 'var(--p1)', warning: 'var(--p2)', info: 'var(--p4)' };
 
@@ -38,6 +38,32 @@ function firstCrossing(rows, thr, onset) {
   }
   if (onset == null) return ups[ups.length - 1] ?? null;
   return ups.find((c) => c >= onset - 30) ?? null;
+}
+
+/**
+ * Event labels without collisions (B14): each label is kept inside [x0, x1]; one that would overlap a label
+ * already placed moves one line down (up to `drop` lines), else it is left out. Higher priority goes first.
+ * labels: [{ key, x, y, text, anchor: 'start' | 'end', prio, cls }] -> the placed ones, with their final x/y.
+ */
+const textW = (t, px = 6.6) => t.length * px + 4;
+function placeLabels(labels, x0, x1, { line = 12, drop = 2 } = {}) {
+  const out = [];
+  for (const l of [...labels].sort((a, b) => b.prio - a.prio)) {
+    const w = textW(l.text);
+    let anchor = l.anchor;
+    let left = anchor === 'end' ? l.x - w : l.x;
+    if (left < x0) { anchor = 'start'; left = Math.max(x0, l.flipX ?? left); }     // flip into the card
+    if (left + w > x1) { anchor = 'end'; left = Math.min(x1, l.flipX ?? x1) - w; }
+    for (let k = 0; k <= drop; k++) {
+      const y = l.y + k * line;
+      const box = [left, y - 9, left + w, y + 3];
+      if (!out.some((o) => box[0] < o.box[2] && box[2] > o.box[0] && box[1] < o.box[3] && box[3] > o.box[1])) {
+        out.push({ ...l, y, anchor, tx: anchor === 'end' ? left + w : left, box });
+        break;
+      }
+    }
+  }
+  return out;
 }
 
 export default function Timeline({ rows, frames, now, threshold, onset, inspect, onInspect }) {
@@ -76,15 +102,18 @@ export default function Timeline({ rows, frames, now, threshold, onset, inspect,
     e.preventDefault();
   };
   const ago = (c) => `−${now - c} s`;
-  // recent markers sit near the right edge: their labels go on the left of the line there
-  const marker = (c, label, row) => c != null && c >= now - SPAN && (
-    <g className="lab-tl__marker" key={label}>
-      <line x1={x(c)} x2={x(c)} y1={M.t - 14} y2={clsBot} />
-      {x(c) > W - 240
-        ? <text x={x(c) - 4} y={M.t - 30 + row * 11} textAnchor="end">{label} · {ago(c)}</text>
-        : <text x={x(c) + 4} y={M.t - 30 + row * 11}>{label} · {ago(c)}</text>}
-    </g>
-  );
+  const markers = [[crossing, `first above ${threshold}`, 1], [onset, 'fault confirmed', 2]]
+    .filter(([c]) => c != null && c >= now - SPAN);
+  const placed = placeLabels([
+    // recent markers sit near the right edge: their labels go on the left of the line there
+    ...markers.map(([c, label, prio]) => {
+      const left = x(c) > W - 240;
+      return { key: label, x: left ? x(c) - 4 : x(c) + 4, flipX: left ? x(c) + 4 : x(c) - 4, y: M.t - 30, text: `${label} · ${ago(c)}`,
+        anchor: left ? 'end' : 'start', prio, cls: 'lab-tl__marker-label' };
+    }),
+    ...(seenFrom != null && seenFrom > now - SPAN ? [{ key: 'unseen', x: x(seenFrom) - 6, flipX: x(seenFrom) + 6, y: clsBot - 2,
+      text: 'before this page: no stored signals', anchor: 'end', prio: 0, cls: 'lab-tl__unseen' }] : []),
+  ], M.l, W - M.r);
 
   return (
     <section className="panel panel-pad lab-timeline" aria-labelledby="lab-tl-title">
@@ -113,14 +142,13 @@ export default function Timeline({ rows, frames, now, threshold, onset, inspect,
 
           {/* classifier lane */}
           <text className="lab-tl__lane" x={M.l} y={clsTop - 6}>Classifier · non-healthy share, 5 s mean · bar: seconds a fault was confirmed</text>
-          <line x1={M.l} x2={W - M.r} y1={yCls(0)} y2={yCls(0)} stroke="var(--grid)" />
+          {[0, 1].map((v) => <line key={v} x1={M.l} x2={W - M.r} y1={yCls(v)} y2={yCls(v)} stroke="var(--grid)" />)}
           <line className="lab-tl__thr" x1={M.l} x2={W - M.r} y1={yCls(0.5)} y2={yCls(0.5)} />
           <text className="lab-tl__thr-label" x={M.l + 4} y={yCls(0.5) - 5}>0.50 · alarm after 2 s above (one class)</text>
-          <text x={M.l - 8} y={yCls(0.5)} textAnchor="end" dominantBaseline="middle">0.5</text>
+          {[[0, '0'], [0.5, '0.5'], [1, '1.0']].map(([v, t]) => (
+            <text key={t} x={M.l - 8} y={yCls(v)} textAnchor="end" dominantBaseline="middle">{t}</text>
+          ))}
           <path d={cls} fill="none" stroke="var(--s3)" strokeWidth="1.5" strokeLinejoin="round" />
-          {seenFrom != null && seenFrom > now - SPAN && (
-            <text className="lab-tl__unseen" x={x(seenFrom) - 6} y={clsBot - 1} textAnchor="end">before this page: no stored signals</text>
-          )}
           {segs.map((s) => (
             <rect key={s.from} x={x(s.from - 0.5)} width={Math.max(2, x(s.to + 0.5) - x(s.from - 0.5))} y={clsBot - STRIP} height={STRIP}
               fill={SEV[s.status]} />
@@ -132,8 +160,10 @@ export default function Timeline({ rows, frames, now, threshold, onset, inspect,
             <text key={s} x={x(now - s)} y={clsBot + 16} textAnchor="middle">{s ? `−${s} s` : 'now'}</text>
           ))}
 
-          {marker(crossing, `first above ${threshold}`, 0)}
-          {marker(onset, 'fault confirmed', 1)}
+          {markers.map(([c, label]) => (
+            <line key={label} className="lab-tl__marker-line" x1={x(c)} x2={x(c)} y1={M.t - 14} y2={clsBot} />
+          ))}
+          {placed.map((l) => <text key={l.key} className={l.cls} x={l.tx} y={l.y} textAnchor={l.anchor}>{l.text}</text>)}
 
           {inspect != null && (
             <g className="lab-tl__cursor">

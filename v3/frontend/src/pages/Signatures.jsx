@@ -24,6 +24,7 @@ import RealClip from './RealClip.jsx';
 import LiveAudio from './LiveAudio.jsx';
 import { CarPins, useCarShot } from '../stage/stage.jsx';
 import { FAULT_WORDS, displayZones, modelsOf } from '../copy/ladder.js';
+import { voteTable } from '../copy/votes.js';
 
 const VIEWS = [
   ['time', 'Waveform'], ['spectrum', 'Spectrum'], ['spectrogram', 'Spectrogram'],
@@ -102,29 +103,32 @@ function Barcode({ values, hot = () => false, color }) {
   );
 }
 
-/** Model votes as a dot matrix: one row per model, one column per class, dot area = share. */
-function Votes({ engine }) {
-  const names = Object.keys(engine.votes ?? {});
-  const cls = (engine.classes ?? []).map((c) => shortClass(c).split(' / ')[0]);
-  if (!names.length || !cls.length) return <p className="note muted">No vote this second.</p>;
+/** Model votes (B4): one row per class with its full name, one column per model, dot area = share; the
+ *  classes sorted by their summed share, so the winner is the top row. Top 4, the rest behind "N more". */
+function Votes({ engine, all }) {
+  const { models, rows } = voteTable(engine);
+  if (!models.length || !rows.length) return <p className="note muted">No vote this second.</p>;
   const color = prioColor(prio(engine.status)) ?? 'var(--text-max)';
+  const shown = all || rows.length <= 5 ? rows : rows.slice(0, 4);
   return (
-    <div className="votes" style={{ gridTemplateColumns: `minmax(64px, auto) repeat(${cls.length}, minmax(0, 1fr))`, '--vc': color }}
-      role="table" aria-label="Each model's share for each class this second">
-      <span />
-      {cls.map((c) => <span key={c} className="c" title={c}>{c}</span>)}
-      {names.map((n) => {
-        const p = engine.votes[n];
-        const k = p.reduce((a, x, i) => (x > p[a] ? i : a), 0);
-        return [
-          <span key={`${n}-n`} className="m" title={n}>{n}</span>,
-          ...p.map((x, i) => {
+    <>
+      <div className="votes" role="table" aria-label="Each model's share for each class this second"
+        style={{ gridTemplateColumns: `minmax(0, 1fr) repeat(${models.length}, max-content)`, '--vc': color }}>
+        <span role="columnheader" />
+        {models.map((m) => <span key={m} role="columnheader" className="m">{m}</span>)}
+        {shown.map((r) => [
+          <span key={`${r.k}-n`} role="rowheader" className={`c ${r.top.some(Boolean) ? 'win' : ''}`}>{r.name}</span>,
+          ...r.shares.map((x, i) => {
             const d = 4 + Math.sqrt(x) * 12;
-            return <span key={`${n}-${i}`} className={`d ${i === k ? 'top' : ''}`} title={`${n} · ${cls[i]} ${Math.round(x * 100)}%`} style={{ width: d, height: d }} />;
+            return (
+              <span key={`${r.k}-${i}`} role="cell" className="dc" title={`${models[i]} · ${r.name} ${Math.round(x * 100)}%`}>
+                <i className={`d ${r.top[i] ? 'top' : ''}`} style={{ width: d, height: d }} />
+              </span>
+            );
           }),
-        ];
-      })}
-    </div>
+        ])}
+      </div>
+    </>
   );
 }
 
@@ -143,6 +147,7 @@ function Lab({ modeTabs }) {
   const [view, setView] = useState('spectrum');
   useNavTarget('signatures', 'tab', setView);          // Ask AutoPulse can open a signal view
   const [drawer, setDrawer] = useState(false);
+  const [allVotes, setAllVotes] = useState(false);
   const closeDrawer = useCallback(() => setDrawer(false), []);
   // a past second picked on the timeline (row.clock), or null for live
   const [inspect, setInspect] = useState(null);
@@ -280,8 +285,13 @@ function Lab({ modeTabs }) {
           <div data-doorway="lab" />
           <section className="lh-votes glass tl" style={{ '--i': 7 }} aria-label="Model votes">
             <div className="row"><span className="label">Model votes · this second</span><span className="spacer" />
-              <span className="muted num" style={{ fontSize: 12 }}>fault share {faultShare(engine).toFixed(2)}</span></div>
-            <Votes engine={engine} />
+              <span className="muted num" style={{ fontSize: 12 }}>fault share {faultShare(engine).toFixed(2)}</span>
+              {(engine.classes?.length ?? 0) > 5 && (
+                <button className="link-btn" onClick={() => setAllVotes((a) => !a)} aria-expanded={allVotes}>
+                  {allVotes ? 'Fewer' : `${engine.classes.length - 4} more`}
+                </button>
+              )}</div>
+            <Votes engine={engine} all={allVotes} />
           </section>
         </div>
       </div>

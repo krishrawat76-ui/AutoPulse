@@ -92,8 +92,8 @@
 .lab-tl .lab-tl__thr { stroke: var(--text-1); stroke-width: 1; stroke-dasharray: 5 4; }
 .lab-tl text.lab-tl__thr-label { fill: var(--text-1); }
 .lab-tl text.lab-tl__unseen { fill: var(--lab-caption); font-size: 10.5px; }
-.lab-tl__marker line { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 2 3; }
-.lab-tl__marker text { fill: var(--text-1); }
+.lab-tl__marker-line { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 2 3; }
+.lab-tl text.lab-tl__marker-label { fill: var(--text-1); }
 .lab-tl__cursor line { stroke: var(--accent); stroke-width: 1.5; }
 .lab-tl__cursor rect { fill: var(--accent); }
 .lab-tl__cursor text { fill: var(--bg-0); font-weight: 500; }

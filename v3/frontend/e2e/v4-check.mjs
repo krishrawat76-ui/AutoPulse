@@ -148,6 +148,40 @@ const loop = await page.evaluate(() => new Promise((res) => {
 }));
 check(loop, 'on Insights the stage is idle (no frames)');
 
+// ---- B4, B5, B14: the vote card, the punctuation and the timeline fit (1280 x 800 and 1440 x 900)
+for (const [vw, vh] of [[1280, 800], [1440, 900]]) {
+  await page.setViewportSize({ width: vw, height: vh });
+  await tab('signatures'); await settle(2600);
+  const r = await page.evaluate(() => {
+    const card = document.querySelector('.lh-votes'); const cr = card.getBoundingClientRect();
+    const out = [...card.querySelectorAll('.votes > *, .link-btn')].filter((e) => { const b = e.getBoundingClientRect(); return b.right > cr.right + 1 || b.left < cr.left - 1 || b.bottom > cr.bottom + 1; }).length;
+    const svg = document.querySelector('#lab-timeline svg'); const sw = svg.getBoundingClientRect();
+    const texts = [...svg.querySelectorAll('text')].map((t) => t.getBoundingClientRect()).filter((b) => b.width > 0);
+    const clipped = texts.filter((b) => b.left < sw.left - 0.5 || b.right > sw.right + 0.5).length;
+    let overlaps = 0;
+    for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) { const a = texts[i], c = texts[j]; if (a.left < c.right - 1 && a.right > c.left + 1 && a.top < c.bottom - 1 && a.bottom > c.top + 1) overlaps++; }
+    const doubled = /[^.]\.\.(?!\.)/.test(document.querySelector('.lab-below').innerText);
+    return { out, clipped, overlaps, doubled };
+  });
+  check(r.out === 0 && r.clipped === 0 && r.overlaps === 0 && !r.doubled, `B4/B5/B14 at ${vw}x${vh}: ${JSON.stringify(r)}`);
+}
+await page.setViewportSize({ width: 1440, height: 900 });
+
+// ---- B13: the microphone copy names the "Listen" button (permission denied in a fresh context)
+{
+  const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const p2 = await c2.newPage();
+  await p2.goto(`${BASE}/dashboard?page=signatures`); await p2.waitForTimeout(2500);
+  await p2.getByRole('tab', { name: /sixth sense/i }).click();
+  await p2.getByRole('tab', { name: /^listen$/i }).click();
+  const idle = await p2.locator('.chart-caption', { hasText: 'Listen' }).count();
+  await p2.getByRole('button', { name: /^listen$/i }).click();
+  await p2.waitForTimeout(1500);
+  const text = await p2.locator('main').innerText();
+  check(idle > 0 && /press Listen again/.test(text) && !/Start (microphone|again)/.test(text), `B13: idle caption and permission message both name "Listen"`);
+  await c2.close();
+}
+
 check(errors.length === 0, `no console errors${errors.length ? `: ${[...new Set(errors)].slice(0, 4).join(' | ')}` : ''}`);
 await browser.close();
 console.log(failures ? `${failures} FAILED` : 'ALL PASSED');
