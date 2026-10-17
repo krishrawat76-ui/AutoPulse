@@ -7,7 +7,7 @@ AutoPulse extracts signatures from engine vibration and OBD-II telemetry, recogn
 ```text
   VEHICLE laptop                                        DASHBOARD laptop
   ─────────────────────────────                         ─────────────────────────────
-  Control panel (:5173/vehicle.html)                    Dashboard (:5173)
+  Control panel (:5173/vehicle.html)                    Dashboard (:5173/dashboard)
     car · ignition · drive mode · breakdowns              Overview · Health check · Live drive
           │                                               Signatures · Insights · Evidence
           ▼                                                         ▲
@@ -19,7 +19,7 @@ AutoPulse extracts signatures from engine vibration and OBD-II telemetry, recogn
           └── UDP beacon :8201 ("I'm here") ──────────▶ discovery list
 ```
 
-> Self-contained: everything v3 needs lives in this folder. v3 is [v2](../v2/) plus the team's branches: Krish's light theme and Signature lab, Sparsh's live microphone, Parth's real-audio models, fusion, robustness tests, Evidence page and printable report. The single-laptop round-1 project is [v1](../v1/).
+> Self-contained: everything v3 needs lives in this folder. v3 is [v2](../v2/) plus the team's branches: Krish's light theme and Signature lab, Sparsh's live microphone, Parth's real-audio models, fusion, robustness tests, Evidence page and printable report, and Krish's TorqueTwin landing page. The single-laptop round-1 project is [v1](../v1/).
 
 ---
 
@@ -33,7 +33,9 @@ AutoPulse extracts signatures from engine vibration and OBD-II telemetry, recogn
 
 The launcher installs only what that role needs, and only when it changed: the vehicle skips PyTorch and the models entirely. It then starts the right services and opens:
 
-### → http://localhost:5173/vehicle.html (car) · http://localhost:5173 (dashboard)
+### → http://localhost:5173/vehicle.html (car) · http://localhost:5173/dashboard (dashboard)
+
+The TorqueTwin landing page is at **http://localhost:5173/**; its *Launch dashboard* button opens the dashboard.
 
 The vehicle window prints its **address** and a 4-digit **pairing code**. Both laptops must be on the same network. The first time, Windows asks whether Python may use the network: allow it on **private** networks. **Ctrl+C** stops everything.
 
@@ -52,12 +54,82 @@ npm --prefix frontend run dev            # then open http://localhost:5173/vehic
 
 # Dashboard laptop
 .venv\Scripts\python -m uvicorn backend.app:app --port 8000
-npm --prefix frontend run dev            # then open http://localhost:5173 and pair
+npm --prefix frontend run dev            # then open http://localhost:5173/dashboard and pair
 ```
 
 Vehicle-only installs can use the smaller `requirements-vehicle.txt` (no PyTorch).
 
 </details>
+
+## Landing page
+
+`/` is the TorqueTwin intro: one fixed WebGL canvas behind the page, telling the story as you scroll (raw signal → the Sensor Array → the signal pipeline → four fault clusters → launch). The dashboard moved to `/dashboard`; `/vehicle.html` is unchanged.
+
+| Route | Page | Entry |
+|-------|------|-------|
+| `/` | Landing (TypeScript, plain three.js engine) | `frontend/index.html` → `src/landing/`, `src/experience/` |
+| `/dashboard` | Dashboard | `frontend/dashboard.html` → `src/main.jsx` |
+| `/vehicle.html` | Vehicle control panel | `frontend/vehicle.html` |
+
+Vite's dev server and `backend/app.py` (single-port mode) both serve `/dashboard` from `dashboard.html`.
+
+**Run:** `npm --prefix frontend run dev`, then open http://localhost:5173/. `npm --prefix frontend run build` type-checks the landing code (`tsc`) before bundling.
+
+| Setting | Effect |
+|---------|--------|
+| `VITE_DASHBOARD_URL` | Where *Launch dashboard* goes (default `/dashboard`), e.g. `VITE_DASHBOARD_URL=https://… npm run build` |
+| `?debug` | lil-gui tuning panel (particles, fluid, post, engine state, quality tier, "Flows & Showcase") and an FPS readout |
+| `?tier=0`…`3` | Force a quality tier instead of detecting it |
+| `?perf` | Exposes `window.__tt.perf()` (FPS, p95 frame time, long frames) for scripted checks |
+
+**Sensor Array** (`src/experience/sensors/`, `carousel/`, `src/content/sensors.ts`): a pinned section built around a procedural inline-four crankshaft, with one glass card per sensor (acoustic microphone, accelerometer, crank position, coolant, throttle, lambda/fuel trims, current clamp, OBD-II/CAN).
+
+- Scroll, a touch swipe, arrow keys and the left index all move one carousel value; each card snaps into place.
+- Each card's ink-cloud artwork shows that sensor's synthetic signal; the title settles with a scramble and colour split.
+- Each sensor is a procedural model mounted around the crank. The active one flies out of its mount to a showcase spot left of centre (about a third of the screen tall). There it turns slowly, tilts toward the cursor and sits on a soft contact shadow, lit by a 3-point rig whose rim light is in the sensor's colour. The others wait on their mounts, each marked by a pulsing ring in its colour. The crank stays dimmed in the background.
+- The active card sits in the right third. The other cards fan out above and below it, smaller and fainter, and never cover the showcased sensor. On phones the sensor takes the top of the screen and the cards run along the bottom.
+- Less on the page, more on click. A card shows only its code, its name and a few words on what it hears. Click the active card (or press Enter) and that same glass card turns to face you and grows in place, a little more opaque so the text reads. It shows one plain sentence, a live trace that follows the engine-state toggles, and what the sensor catches. Meanwhile the showcased sensor comes apart along its axis into an exploded view, and its flow follows the tip; closing puts it back together. "Technical details" opens every checked field. On phones the card becomes a sheet along the bottom.
+- Every moving particle means something. The active sensor's flow shows what it hears, in its colour:
+  - acoustic: wavefront shells converging into the microphone;
+  - vibration: a stream crawling up the crank;
+  - crank position: one pulse per tooth, with the 60-2 gap;
+  - coolant: a slow drift warming to orange;
+  - throttle: air streaks through the bore;
+  - lambda: an exhaust plume;
+  - current: a helix through the clamp;
+  - OBD-II/CAN: packets from every sensor converging on the port.
+
+  Thin dashes carry the active sensor's data down its cable to the OBD-II port. Every other sensor keeps a faint trickle, so all eight colours always show. Knock, Misfire and Valve wear each change the flows they affect, and the sensor's tip glows as its flow arrives.
+- **Signal pipeline** ("Raw signal in. Fingerprint out."): a pinned section with four stages, scrolled or clicked through (01 Ingest, 02 Window, 03 Transform, 04 Fingerprint), each with one line and one stat. The particles are the eight sensors' signals in their own colours: lanes time-aligned by a sweeping clock line, chopped into 512-sample packets that overlap by half, fanned out by a glass prism into a spectrogram wall banded by source (the 5.5–8 kHz knock band lights up under Knock), and compressed into 28 bars, the fingerprint. On the way into Recognition a bright comet carries it to the cluster of the current engine state, which flashes where it lands.
+- All sensor copy lives in `src/content/sensors.ts`, split into those three levels. A hidden list mirrors it for screen readers.
+
+**How it works** (`src/experience/`): framework-agnostic TypeScript classes, mounted by one React `<Experience/>` component and disposed on unmount.
+
+- `sim/FluidSim.ts`: low-resolution stable-fluids solver on half-float render targets (advect, pointer splat, vorticity confinement, divergence, Jacobi pressure, gradient subtraction). Mouse and touch both stir it; a faint "ghost" pointer keeps it moving when nobody does.
+- `sim/ParticleSim.ts`: GPGPU particles. Position and velocity live in float textures updated by ping-pong passes; each particle springs toward its section's shape, is dragged by the fluid and pushed by curl noise.
+- `sim/Targets.ts` + `shaders/particles/shapes.glsl`: one procedural target texture per section (no loaded models). Scroll blends between two of them with a per-particle stagger.
+- `sim/Paths.ts` + `sim/Flows.ts`: the Sensor Array's flow paths, baked into one 128 x 16 float texture in rig space. A row is resampled only when its endpoints move, which is the flying or showcased sensor. Flow phases are integrated on the CPU, so speeds that follow RPM or the throttle never jump. Flow particles track their paths directly, with no spring lag and no curl noise.
+- `scenes/` + `Composite.ts`: the backdrop and the particles render to their own targets. One composite pass combines them (and draws the intro wipe), then a single merged post pass applies bloom, chromatic aberration, vignette and film grain.
+- `States.ts`: the four engine states (Healthy, Knock, Misfire, Valve wear) tween shared uniforms that the crank, traces, flows and post read; they are set by the pills on a sensor's expanded card. The Recognition pills never touch them: they only select a cluster. The clusters keep their own colour and motion (healthy is calm and tight, knock spikes outward, misfire flickers and drops out, valve wear jitters). A pick lights its cluster (100%, a ring) and dims the rest to 30%, and clicking the pill again goes back to the default look, with all four at 70%.
+- `Quality.ts` + `PerfMonitor.ts`: detect-gpu picks a tier. If the frame rate stays under 50 fps for 2 s, it drops a tier by drawing fewer particles, lowering the pixel ratio, shrinking the fluid grid and, at tier 0, turning bloom off.
+
+| Tier | Particles (`PARTICLE_SCALE` = 0.7) | Fluid grid | Jacobi | Pixel ratio cap | Bloom |
+|------|------------------------------------|------------|--------|-----------------|-------|
+| 3 | 45,875 | 128 | 10 | 2 | on |
+| 2 | 25,804 | 128 | 8 | 1.5 | on |
+| 1 (phone max) | 11,468 | 96 | 6 | 1.25 | on |
+| 0 | 6,451 | 64 | 6 | 1 | off |
+
+Sensor Array particle pools per tier (dust / sensor trickles / active flow / data dashes; tiers 0–1 hide half the dashes):
+
+| Tier | Dust | Trickles | Active flow | Data |
+|------|------|----------|-------------|------|
+| 3 | 4,567 | 11,583 | 25,097 | 4,628 |
+| 2 | 2,589 | 6,434 | 14,162 | 2,619 |
+| 1 | 1,141 | 2,833 | 6,313 | 1,181 |
+| 0 | 656 | 1,600 | 3,542 | 653 |
+
+Shaders are pre-compiled and every texture is uploaded while the preloader counts, so nothing compiles mid-scroll. `prefers-reduced-motion` freezes the fluid, slows the noise, turns morphs into fades, runs the flows at a quarter speed and swaps showcased sensors with a fade instead of a flight. The palette lives once in `src/landing/landing.css` (`--accent` etc.); the shaders read the same CSS variables.
 
 ---
 
@@ -152,6 +224,33 @@ Same models and data as the single-laptop app. Real-data rows are the numbers th
 ---
 
 ## Credits
+
+### Landing page
+
+The look and engineering bar follow studio WebGL sites such as [Active Theory](https://activetheory.net), which is credited as inspiration only. The Sensor Array borrows only an interaction pattern (glass cards orbiting a central sculpture, with an index list) from a studio portfolio site. No code, shaders, models, textures, typefaces, copy or UI wording was copied from those sites or from repositories that mirror them, and the reference recording used during development is not part of this repository. The crankshaft and all eight sensors are built procedurally in code. Every technique below was written for this project from published sources:
+
+| Technique | Source |
+|-----------|--------|
+| Stable-fluids solver | Jos Stam, "Stable Fluids", SIGGRAPH 1999; Mark Harris, "Fast Fluid Dynamics Simulation on the GPU", *GPU Gems* ch. 38 (2004) |
+| Fluid pass layout (curl, vorticity confinement, pressure decay, splats) | Pavel Dobryakov, [WebGL-Fluid-Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation) (MIT) |
+| GPGPU ping-pong particles | three.js `GPUComputationRenderer` pattern (MIT) |
+| 3-D simplex noise with analytic gradient | Ian McEwan, Stefan Gustavson, Ashima Arts, [webgl-noise](https://github.com/stegu/webgl-noise) (MIT) |
+| Curl noise | Bridson, Hourihan and Nordenstam, "Curl-Noise for Procedural Fluid Flow", SIGGRAPH 2007 |
+| Hash functions | Dave Hoskins, "Hash without Sine" (MIT) |
+
+| Library | Licence |
+|---------|---------|
+| [three.js](https://threejs.org) | MIT |
+| [postprocessing](https://github.com/pmndrs/postprocessing) | Zlib |
+| [GSAP](https://gsap.com) (incl. ScrollTrigger, SplitText) | GSAP Standard "no charge" licence: free for commercial use, but not an OSI open-source licence |
+| [Lenis](https://github.com/darkroomengineering/lenis) | MIT |
+| [detect-gpu](https://github.com/pmndrs/detect-gpu) | MIT (benchmark data is bundled, so tier detection works offline) |
+| [lil-gui](https://lil-gui.georgealways.com) | MIT |
+| [troika-three-text](https://github.com/protectwise/troika) (3-D card titles) | MIT |
+| three.js `RoomEnvironment`, `PMREMGenerator`, `BufferGeometryUtils` (procedural environment lighting, merged sensor meshes) | MIT |
+| Space Grotesk, JetBrains Mono (self-hosted in `frontend/public/fonts/`) | SIL Open Font License 1.1 |
+
+### Car models
 
 Car models (CC BY 4.0, converted to line art by `blender/convert_models.py`; download the originals into `blender/source/` to rebuild):
 

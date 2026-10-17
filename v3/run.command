@@ -110,24 +110,26 @@ case "$ROLE" in
   2)
     echo "================================================"
     echo "  DASHBOARD - this laptop is the screen"
-    echo "    Open : http://localhost:$UI_PORT  ->  Vehicle link -> pick the car -> enter its code"
+    echo "    Open    : http://localhost:$UI_PORT/dashboard  ->  Vehicle link -> pick the car -> enter its code"
+    echo "    Landing : http://localhost:$UI_PORT/"
     echo "    This laptop is $LAN_IP; the vehicle must be on the same network."
     echo "================================================"
     "$VPY" -m uvicorn backend.app:app --port $API_PORT --no-access-log --log-level warning & PIDS+=($!)
-    wait_port $API_PORT; open_url "http://localhost:$UI_PORT/"
+    wait_port $API_PORT; open_url "http://localhost:$UI_PORT/dashboard"
     (cd frontend && npm run dev)
     ;;
   3)
     echo "================================================"
     echo "  BOTH - vehicle and dashboard on this laptop, already paired"
     echo "    Vehicle   : http://localhost:$UI_PORT/vehicle.html"
-    echo "    Dashboard : http://localhost:$UI_PORT/"
+    echo "    Dashboard : http://localhost:$UI_PORT/dashboard"
+    echo "    Landing   : http://localhost:$UI_PORT/"
     echo "    Another laptop can also pair: $LAN_IP, code $AUTOPULSE_CODE"
     echo "================================================"
     export AUTOPULSE_AUTOPAIR="127.0.0.1:$VEHICLE_PORT:$AUTOPULSE_CODE"
     "$VPY" -m uvicorn backend.app:app --port $API_PORT --no-access-log --log-level warning & PIDS+=($!)
     start_ui; wait_port $API_PORT; wait_port $UI_PORT
-    open_url "http://localhost:$UI_PORT/vehicle.html"; open_url "http://localhost:$UI_PORT/"
+    open_url "http://localhost:$UI_PORT/vehicle.html"; open_url "http://localhost:$UI_PORT/dashboard"
     "$VPY" -m uvicorn vehicle.node:app --host 0.0.0.0 --port $VEHICLE_PORT --no-access-log --log-level warning
     ;;
 esac

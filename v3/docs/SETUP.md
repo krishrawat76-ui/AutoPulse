@@ -65,7 +65,7 @@ Only port **8200** has to be reachable from the other laptop. The UI (5173) and 
 
 ```text
   1. Vehicle laptop    run.bat → 1      prints   Address 192.168.1.23:8200 · Pairing code 4821
-  2. Dashboard laptop  run.bat → 2      opens    http://localhost:5173  → Vehicle link drawer
+  2. Dashboard laptop  run.bat → 2      opens    http://localhost:5173/dashboard  → Vehicle link drawer
   3. Dashboard         Vehicle link → 1 choose the car (or type its address: it is checked at once)
   4. Dashboard         2 enter 4821 → Connect → pill reads "Live · SUV"
 ```
