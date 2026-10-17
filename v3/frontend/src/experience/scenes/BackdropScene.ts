@@ -38,6 +38,7 @@ export class BackdropScene extends FXScene {
         uHazeV: { value: this.hazeViolet },
         uHazeT: { value: this.hazeTeal },
         uBand: { value: 0.9 },
+        uDark: shared.uDark,
       },
     });
     const mesh = new Mesh(geometry, this.material);

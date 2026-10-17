@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AudioWaveform, ChevronRight, Ear, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Sun, TrendingUp } from 'lucide-react';
+import { AudioWaveform, ChevronRight, Ear, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Sun, TrendingUp, Volume2, VolumeX } from 'lucide-react';
 import { setTheme, useTheme } from './theme.js';
 import { LiveProvider, useLive } from './live.jsx';
 import { CAR_INFO, carName } from './cars.js';
@@ -14,6 +14,9 @@ import { CarStageProvider, PageScope, useStage } from './stage/stage.jsx';
 import { transitionFor } from './stage/director.js';
 import Backdrop from './components/Backdrop.jsx';
 import Doorway from './components/Doorway.jsx';
+import Credits from './components/Credits.jsx';
+import Intro, { INTRO_MODE, lastCar } from './intro/Intro.jsx';
+import { onSoundChange, setSoundOn, soundOn } from './intro/sound.js';
 import Overview from './pages/Overview.jsx';
 import HealthCheck from './pages/HealthCheck.jsx';
 import LiveDrive from './pages/LiveDrive.jsx';
@@ -29,6 +32,18 @@ const PAGES = [
   { id: 'insights', name: 'Insights', icon: TrendingUp },
   { id: 'evidence', name: 'Evidence', icon: FlaskConical },
 ];
+
+/** The launch intro's sound, on or off (remembered in this browser, 'ap-sound'). */
+function SoundToggle() {
+  const [on, setOn] = useState(soundOn);
+  useEffect(() => onSoundChange(setOn), []);
+  return (
+    <button className="ask-trigger" aria-pressed={on} onClick={() => setSoundOn(!on)} aria-label="Sound"
+      title={on ? 'Sound on: the launch intro plays the engine. Click to mute.' : 'Sound off. Click to turn it on.'}>
+      {on ? <Volume2 size={16} /> : <VolumeX size={16} />}
+    </button>
+  );
+}
 
 /** Light for bright rooms and projectors, dark for screens. Remembered in this browser. */
 function ThemeToggle() {
@@ -91,6 +106,7 @@ function Shell() {
   const [report, setReport] = useState(() => new URLSearchParams(window.location.search).has('report'));
   const [acked, setAcked] = useState(() => new Set());
   const [tipsOff, setTipsOff] = useState(false);   // rail tooltips hide on click and after navigation
+  const [credits, setCredits] = useState(false);
   const live = useLive();
   const { link, latest, ready } = live;
   const P = PAGES.find((p) => p.id === page);
@@ -162,7 +178,8 @@ function Shell() {
   useEffect(() => {                       // first visit with nothing paired: open the pairing drawer once
     if (ready && link.state === 'unpaired' && !sessionStorage.getItem('ap-paired-once')) {
       sessionStorage.setItem('ap-paired-once', '1');
-      setDrawer(true);
+      if (INTRO_MODE && INTRO_MODE !== 'reduced') setTimeout(() => setDrawer(true), 6500);   // after the launch intro
+      else setDrawer(true);
     }
   }, [ready, link.state]);
 
@@ -180,7 +197,7 @@ function Shell() {
             </button>
           ))}
         </nav>
-        <div className="rail-foot">v4</div>
+        <button className="rail-foot" onClick={() => setCredits(true)} title="Credits: car models, sound, fonts" aria-label="Credits">v4</button>
       </aside>
 
       <header className="statusbar">
@@ -199,6 +216,7 @@ function Shell() {
             <Ear size={15} aria-hidden />Activate sixth sense
           </button>
           <Ask page={page} />
+          <SoundToggle />
           <ThemeToggle />
           <button className="ask-trigger" onClick={() => setReport(true)} aria-label="Health report" title="Printable health report for this car">
             <Printer size={16} />
@@ -242,7 +260,9 @@ function Shell() {
         })}
         <Doorway page={page} go={setPage} mainRef={mainRef} />
       </main>
+      {INTRO_MODE && <Intro mode={INTRO_MODE} />}
       {drawer && <PairDrawer onClose={() => setDrawer(false)} />}
+      {credits && <Credits onClose={() => setCredits(false)} />}
       {report && <Report onClose={() => setReport(false)} />}
     </div>
   );
@@ -254,7 +274,10 @@ function StageRoot({ children }) {
   const theme = useTheme();
   const v = latest?.vehicle || link.vehicle;
   const zones = latest ? displayZones(latest) : {};
-  return <CarStageProvider type={v?.car_type ?? null} zones={zones} theme={theme} backdrop={<Backdrop />}>{children}</CarStageProvider>;
+  useEffect(() => {                       // the launch intro shows this car before the live link says which is paired
+    if (v?.car_type) { try { localStorage.setItem('ap-last-car', v.car_type); } catch { /* storage blocked */ } }
+  }, [v?.car_type]);
+  return <CarStageProvider type={v?.car_type ?? (INTRO_MODE ? lastCar() : null)} zones={zones} theme={theme} backdrop={<Backdrop />}>{children}</CarStageProvider>;
 }
 
 export default function App() {

@@ -424,6 +424,7 @@ export class Experience {
       this.rig.tipWorld(active, this.tipPos);
     }
     this.sim.viewProj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    if (this.exitT >= 0) this.shared.uInvViewProj.value.copy(this.sim.viewProj).invert();
     this.updateCards(dt, sf);
 
     if (!this.reduced) {
@@ -447,6 +448,7 @@ export class Experience {
     // the ring marks the selected cluster, or flashes at the cluster the fingerprint lands in
     const selAmt = s.uAnySel.value;
     this.ring.update(dt, this.layout, selAmt > 0.01 ? this.ringCluster : this.landCluster, Math.max(selAmt, this.landFlash), Math.max(0, 1 - Math.abs(sf - 3) * 2));
+    if (this.exitT >= 0) this.exitFrame(dt);
     this.backdrop.render(r);
     const before = r.info.render.calls;
     this.rig.renderShadow(r, this.quad, this.main.scene);
@@ -664,6 +666,65 @@ export class Experience {
   }
 
   /** One step down: fewer particles drawn, lower DPR cap, smaller fluid grid, bloom off at tier 0. */
+  // ---------------------------------------------------------------- launch exit (TorqueTwin v4, spec 02 §1)
+  private exitT = -1;
+  private readonly exitTween = { value: 0 };
+
+  /** The WebGL exit needs a working canvas, motion and a tier that draws enough particles to read. */
+  get canExit() {
+    return !this.failed && !this.reduced && !!this.settings && this.settings.tier > 0;
+  }
+
+  /** Hold the page where it is: no smooth scroll, nothing scroll-driven moves underneath the exit. */
+  freeze() {
+    this.scroll.lenis.stop();
+  }
+
+  /**
+   * Collapse the particles, whatever shape they are in, into two screen points (CSS px), while every other
+   * layer fades out (0.3 s) and the backdrop goes to black (0.6 s). Resolves when the collapse is done.
+   */
+  playExit(dots: [number, number][], duration = 0.7): Promise<void> {
+    const W = this.sizes.width, H = this.sizes.height;
+    const ndc = dots.map(([x, y]) => [(x / W) * 2 - 1, 1 - (y / H) * 2]);
+    this.shared.uExitL.value.set(ndc[0][0], ndc[0][1]);
+    this.shared.uExitR.value.set(ndc[1][0], ndc[1][1]);
+    this.exitT = 0;
+    this.exitTween.value = 0;
+    return new Promise((resolve) => {
+      gsap.to(this.exitTween, { value: 1, duration, ease: 'power3.in', onComplete: () => resolve() });
+    });
+  }
+
+  /** Undo the exit (Back button / bfcache): everything visible again, scroll back on. */
+  resetExit() {
+    gsap.killTweensOf(this.exitTween);
+    this.exitT = -1;
+    this.exitTween.value = 0;
+    this.shared.uExit.value = 0;
+    this.shared.uDark.value = 0;
+    this.rig.group.visible = true;
+    this.cards.group.visible = true;
+    this.scroll.lenis.start();
+  }
+
+  private exitFrame(dt: number) {
+    this.exitT += dt;
+    const k = 1 - Math.min(1, this.exitT / 0.3);              // the other layers: gone in 0.3 s
+    this.shared.uExit.value = this.exitTween.value;
+    this.shared.uDark.value = Math.min(1, this.exitT / 0.6);
+    this.ring.material.uniforms.uOpacity.value *= k;
+    this.ring.mesh.visible = this.ring.mesh.visible && k > 0.01;
+    this.overlay.material.uniforms.uOpacity.value *= k;
+    this.overlay.mesh.visible = this.overlay.mesh.visible && k > 0.01;
+    this.prism.material.uniforms.uOpacity.value *= k;
+    this.prism.mesh.visible = this.prism.mesh.visible && k > 0.01;
+    this.handoff.points.visible = this.handoff.points.visible && k > 0.5;
+    this.rig.group.visible = this.rig.group.visible && k > 0.5;
+    this.cards.group.visible = this.cards.group.visible && k > 0.5;
+    this.main.cardsVisible = this.main.cardsVisible && k > 0.5;
+  }
+
   setTier(tier: Tier) {
     const next = tierSettings(tier);
     this.settings = { ...next, side: this.settings.side };

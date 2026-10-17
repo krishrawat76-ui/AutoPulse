@@ -1,6 +1,7 @@
 """Turn downloaded car models into AutoPulse line-art cars (Blender 5.x, headless):
 
     blender -b --factory-startup --disable-autoexec -P blender/convert_models.py -- <out_dir> [car_type ...]
+    blender -b --factory-startup --disable-autoexec -P blender/convert_models.py -- <out_dir> --paint [car_type ...]
 
 Sources (CC BY 4.0, credited in README.md) are downloaded from Sketchfab into blender/source/
 (not committed). For each car this script:
@@ -366,8 +367,82 @@ def convert(car_type, out_dir):
           f"{os.path.getsize(glb) / 1e6:.1f} MB")
 
 
+# ----------------------------------------------------------------------------- painted export (opt-in: --paint)
+def paint(car_type, out_dir):
+    """The same car as convert(), painted: its own materials and textures, for the dashboard's launch intro.
+    Loaded, baked, split and oriented exactly like the x-ray model and shifted by the same -L/2, so the two
+    overlap in the browser. Wheels hang off hubs named tyre_fl/fr/rl/rr at their axles (so they can spin),
+    front lamps are named light_front_l/r. Written to <out_dir>/paint/<car_type>.glb."""
+    cfg = CARS[car_type]
+    src = os.path.join(SRC, cfg["src"])
+    print(f"[{car_type}] painted, from {cfg['src']}")
+    load(src, cfg.get("only"))
+    textures = os.path.join(os.path.dirname(os.path.dirname(src)), "textures")
+    if os.path.isdir(textures):                              # FBX packs keep their images in ../textures
+        bpy.ops.file.find_missing_files(directory=textures)
+    objs = split_by_material(bake())
+    orient(objs, car_type)
+    groups = {}
+    for o in objs:
+        groups.setdefault(classify(o), []).append(o)
+    body = groups.get("body", [])
+    lo, hi = bounds(body or objs)
+    L = hi.x
+    lights = [(o, (bounds([o])[0] + bounds([o])[1]) / 2) for o in groups.get("light", []) + groups.get("light_rear", [])]
+    wheels = groups.get("tyre", []) + groups.get("wheel", [])
+    tyres = groups.get("tyre") or groups.get("wheel", [])
+    centres = [((bounds([o])[0] + bounds([o])[1]) / 2, o) for o in tyres]
+    xm = (min(c.x for c, _ in centres) + max(c.x for c, _ in centres)) / 2 if centres else L / 2
+    corner = lambda p: ("f" if p.x > xm else "r") + ("l" if p.y > 0 else "r")  # noqa: E731  (same rule as convert)
+
+    shift = Matrix.Translation((-L / 2, 0, 0))               # convert() moves its root by the same amount
+    for o in objs:
+        o.data.transform(shift)
+    root = bc.link(bpy.data.objects.new(f"car_{car_type}", None))
+    for o in objs:
+        o.parent = root
+
+    hubs = {}
+    for k in ("fl", "fr", "rl", "rr"):
+        cs = [c for c, _ in centres if corner(c) == k]
+        if not cs:
+            continue
+        hc = sum(cs, Vector()) / len(cs) + Vector((-L / 2, 0, 0))
+        hub = bc.link(bpy.data.objects.new(f"tyre_{k}", None), root)
+        hub.location = hc
+        hubs[k] = (hub, hc)
+    for i, o in enumerate(wheels):
+        a, b = bounds([o])
+        k = corner((a + b) / 2 + Vector((L / 2, 0, 0)))
+        if k not in hubs:
+            continue
+        hub, hc = hubs[k]
+        o.data.transform(Matrix.Translation(-hc))
+        o.parent = hub
+        o.location = (0, 0, 0)
+        o.name = f"tyre_{k}_paint_{i}"
+    for o in body + groups.get("glass", []):                 # what the x-ray model calls its body shell
+        o.name = f"body_{o.name}"
+    n = {}
+    for o, c in lights:
+        rear = classify(o) == "light_rear" or c.x < L / 2
+        side = "l" if c.y > 0 else "r"
+        tag = f"light_{'rear' if rear else 'front'}_{side}"
+        n[tag] = n.get(tag, 0) + 1
+        o.name = f"{tag}_{n[tag]}"
+
+    d = os.path.join(out_dir, "paint")
+    os.makedirs(d, exist_ok=True)
+    glb = os.path.join(d, f"{car_type}.glb")
+    bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", export_apply=True, export_texcoords=True,
+                              export_normals=True, export_materials="EXPORT", export_image_format="AUTO")
+    print(f"  painted {car_type}: L={L:.2f}, {len(wheels)} wheel parts, {len(lights)} lamps, {os.path.getsize(glb) / 1e6:.1f} MB")
+
+
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    painted = "--paint" in argv                              # opt-in, stripped before the usual parsing
+    argv = [a for a in argv if a != "--paint"]
     out_dir = os.path.abspath(argv[0]) if argv else os.path.join(os.path.dirname(__file__), "out")
     for t in (argv[1:] or list(CARS)):
-        convert(t, out_dir)
+        (paint if painted else convert)(t, out_dir)

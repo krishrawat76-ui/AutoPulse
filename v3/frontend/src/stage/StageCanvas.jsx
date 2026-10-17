@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { cssVar } from '../theme.js';
 import { Director, poseFor } from './director.js';
-import { applyLayers, buildCar, disposeCar, geometryOf, loadScene, makeFloor, palette, xrayUrl } from './carModel.js';
+import { applyLayers, buildCar, clipCar, disposeCar, geometryOf, loadScene, makeFloor, palette, xrayUrl } from './carModel.js';
+import { createIntro } from '../intro/introScene.js';
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SHOT_KEY = (s) => `${s.shot}:${s.zone ?? ''}`;
@@ -22,7 +23,9 @@ function inferred(prev, next) {
 }
 
 function Scene({ store, type, zonesKey, theme, want, setLoop }) {
-  const { scene, camera, size } = useThree();
+  const { scene, camera, size, gl } = useThree();
+  const intro = useRef(null);          // the launch intro while it plays: { ctl, mode, start, handed }
+  const [introOn, setIntroOn] = useState(false);
   const director = useMemo(() => new Director(), []);
   const cars = useRef([]);             // [{ built, geo, type, alpha, target }]: the current car last
   const floor = useRef(null);
@@ -76,6 +79,9 @@ function Scene({ store, type, zonesKey, theme, want, setLoop }) {
     const list = cars.current;
     const cur = list[list.length - 1];
     const ctx = { geo: cur?.geo ?? null, W, H };
+
+    // the launch intro (spec 02) plays first, in this same canvas; until D6 it owns the camera
+    if (store.intro && !store.intro.finished && introFrame(now, dt, W, H, cur, ctx)) return;
 
     // a new shot (tab switch, slot, selection): start its transition from wherever the camera is now
     if (store.dirty && ctx.geo) {
@@ -157,6 +163,113 @@ function Scene({ store, type, zonesKey, theme, want, setLoop }) {
   }, [store, setLoop]);
 
   useEffect(() => () => ctl.current.controls?.dispose(), []);
+  useEffect(() => { intro.current?.ctl?.setSize(size.width, size.height); }, [size.width, size.height]);
+
+  /** One intro frame. Returns true when the intro owns the frame (the normal stage path is skipped). */
+  function introFrame(now, dt, W, H, cur, ctx) {
+    const S = store.intro;
+    const make = (mode) => {
+      const ctlr = createIntro({ gl, scene, camera, W, H, type: cur.type, geo: cur.geo, mode, cream: S.cream, emit: S.emit });
+      const I = { ctl: ctlr, mode, start: null, ready: false, failed: false, handed: false };
+      // compile every intro shader (paint, lamps, bloom, clipping) before the clock starts, so no beat stalls
+      ctlr.ready
+        .then(() => (gl.compileAsync ? gl.compileAsync(scene, camera) : gl.compile(scene, camera)))
+        .then(() => { I.ready = true; }, (e) => { console.warn('intro model failed to load', e); I.failed = true; });
+      return I;
+    };
+    if (S.skip && !S.skipped) { S.skipped = true; finishIntro(now, ctx, cur, true); return false; }
+    if (!cur) {                                        // the x-ray car is not here yet: the veil holds the dots
+      if (now - S.t0 > 6000) finishIntro(now, ctx, cur, true);
+      return true;
+    }
+    let I = intro.current;
+    if (!I) I = intro.current = make(S.mode);
+    if (I.start == null) {
+      if (I.ready) {
+        // spec 02: 6.5 s from the click to a usable cockpit. Loading ate into that: play a little faster, or,
+        // past 1.6x, switch to the short version.
+        const since = S.clickAt ? (Date.now() - S.clickAt) / 1000 : 0.7 + (now - S.t0) / 1000;
+        const speed = Math.max(1, I.ctl.beats.end / Math.max(0.1, 6.4 - since));
+        if (I.mode === 'full' && speed > 1.6) {
+          I.ctl.dispose();
+          I = intro.current = make('short');
+          S.emit('short');
+          return true;
+        }
+        I.speed = Math.min(speed, 1.6);
+        I.start = now;
+        setIntroOn(true);
+        S.emit('start');
+      }
+      else if (I.mode === 'full' && (I.failed || now - S.t0 > 2500)) {   // the painted car is late: short version
+        I.ctl.dispose();
+        I = intro.current = make('short');
+        S.emit('short');
+        return true;
+      } else return true;
+    }
+    const t = S.debugT ?? ((now - I.start) / 1000) * (I.speed ?? 1);   // debugT: a fixed time, to check a beat's frame
+    const r = I.ctl.update(t, W, H, dt);
+    if (!I.handed && t >= I.ctl.beats.d6) {
+      // D6: the director glides from the intro's camera into the Cockpit's turntable
+      const spec = { ...store.spec, rect: store.spec.measure?.() ?? null };
+      director.state = { ...r.cam, xray: 0, opacity: 1 };
+      director.set(spec, { kind: 'glide', dur: 1000 }, ctx, now);
+      shotSeen.current = spec;
+      store.dirty = false;
+      store.pending = null;
+      clipCar(cur.built, null);
+      I.handed = true;
+    }
+    if (I.handed) {
+      if (t >= I.ctl.beats.end) finishIntro(now, ctx, cur, false);
+      return false;                                   // the director drives; the intro only fades its lights
+    }
+    const c = r.cam;
+    const ce = Math.cos(c.el);
+    camera.position.set(c.tx + c.dist * ce * Math.sin(c.az), c.ty + c.dist * Math.sin(c.el), c.tz + c.dist * ce * Math.cos(c.az));
+    camera.fov = c.fov;
+    camera.setViewOffset(W, H, W / 2 - c.sx, H / 2 - c.sy, W, H);
+    camera.lookAt(c.tx, c.ty, c.tz);
+    camera.updateProjectionMatrix();
+    // the x-ray car: hidden, then revealed behind the scan plane (full) or faded in under the headlights (short)
+    if ((r.plane != null) !== (I.clipped === true)) { clipCar(cur.built, r.plane ? [r.plane] : null); I.clipped = r.plane != null; }
+    camera.getWorldPosition(camWorld);
+    if (r.xray > 0) cur.built.silhouettes.forEach((sil) => sil.update(camWorld));
+    applyLayers(cur.built, 0, r.xray, 0.5 + 0.5 * Math.sin(clock.current * 4));
+    floor.current?.set(0);
+    return true;
+  }
+
+  function finishIntro(now, ctx, cur, skipped) {
+    const S = store.intro;
+    const I = intro.current;
+    if (I) { I.disposed = true; I.ctl.dispose(); }
+    if (cur) clipCar(cur.built, null);
+    intro.current = null;
+    setIntroOn(false);
+    if ((!I || !I.handed) && ctx.geo) {               // skipped (or never started): cut straight to the Cockpit
+      const spec = { ...store.spec, rect: store.spec.measure?.() ?? null };
+      director.state = null;
+      director.set(spec, null, ctx, now);
+      shotSeen.current = spec;
+      store.dirty = false;
+      store.pending = null;
+    }
+    S.finished = true;
+    S.emit(skipped ? 'skipped' : 'done');
+  }
+
+  return introOn ? <IntroRender intro={intro} /> : null;
+}
+
+/** While the intro plays, it renders through its own composer (bloom). A priority above 0 replaces r3f's render. */
+function IntroRender({ intro }) {
+  useFrame((state, dt) => {
+    const I = intro.current;
+    if (I && !I.disposed && I.start != null) I.ctl.render(dt);
+    else state.gl.render(state.scene, state.camera);
+  }, 1);
   return null;
 }
 
@@ -265,6 +378,7 @@ export default function StageCanvas({ store, type, zonesKey, theme }) {
       camera={{ fov: 30, near: 0.05, far: 100, position: [10, 3, 10] }}
       onCreated={({ gl }) => {
         gl.setClearColor(0x000000, 0);
+        store.renderer = gl;                         // debug / e2e: renderer.info.memory
         gl.domElement.setAttribute('role', 'img');
         gl.domElement.setAttribute('aria-label', 'The paired car, drawn as a see-through technical illustration');
       }}

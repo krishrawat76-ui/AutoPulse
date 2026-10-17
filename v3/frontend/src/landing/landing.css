@@ -471,3 +471,18 @@ html.has-cursor, html.has-cursor a, html.has-cursor button { cursor: none; }
   .tt-stages button { padding-right: 9px; font-size: 9px; letter-spacing: 0.06em; gap: 5px; }
   .tt-stage__line { min-height: 0; }
 }
+
+/* ---------- launch exit (TorqueTwin v4, spec 02 §1): the page fades out around two dots ---------- */
+html.tt-exiting .tt-main, html.tt-exiting .tt-header, html.tt-exiting .tt-footer, html.tt-exiting .tt-cursor {
+  opacity: 0; filter: blur(6px); pointer-events: none; transition: opacity .45s ease, filter .45s ease; }
+html.tt-exiting body { background: #000; transition: background-color .6s ease; }
+/* no WebGL motion: the canvas fades with the page */
+html.tt-exiting--css .tt-canvas, html.tt-exiting--reduced .tt-canvas { opacity: 0; transition: opacity .45s ease; }
+html.tt-exiting--reduced .tt-main, html.tt-exiting--reduced .tt-header, html.tt-exiting--reduced .tt-footer { filter: none; transition-duration: .3s; }
+html.tt-exiting--reduced .tt-canvas { transition-duration: .3s; }
+/* the two hand-off dots: the same spec as the dashboard's first paint (dashboard.html #intro-veil) */
+.tt-exit-dots { position: fixed; inset: 0; z-index: 9999; pointer-events: none; }
+.tt-exit-dots i { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #FFF6E8; opacity: 0;
+  box-shadow: 0 0 12px 4px rgba(255, 240, 214, .8), 0 0 60px 18px rgba(255, 236, 206, .25); transition: opacity .1s linear; }
+.tt-exit-dots.on i { opacity: 1; }
+html.tt-exiting--css .tt-exit-dots i { transition-duration: .25s; }

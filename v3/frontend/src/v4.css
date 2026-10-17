@@ -287,3 +287,29 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .ck-record .btn { white-space: nowrap; padding: 0 11px; }
 /* the accent as text (links, accent eyebrows): darker on cream so it keeps 4.5:1 */
 a, .eyebrow.accent, .live-tag { color: var(--accent-text); }
+
+/* ---------- launch intro (spec 02): the page waits in the dark, then the cockpit assembles (D6) ---------- */
+html.intro-running body { background: #000; }
+html.intro-running .shell, html.intro-running .backdrop, html.intro-running .car-pins { opacity: 0; pointer-events: none; }
+@keyframes intro-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes intro-fade { from { opacity: 0; } }
+html.intro-rise .backdrop { animation: intro-fade .9s ease both; }
+html.intro-rise .rail { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) both; }
+html.intro-rise .ck-side { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .06s both; }
+html.intro-rise .statusbar { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .12s both; }
+html.intro-rise .ck-status, html.intro-rise .car-chip { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .18s both; }
+html.intro-rise .ck-rec { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .24s both; }
+html.intro-rise .ck-sig, html.intro-rise .doorway, html.intro-rise .banner { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .3s both; }
+html.intro-rise .car-pins { animation: intro-fade .4s ease .4s both; }
+.intro-ui { position: fixed; inset: 0; z-index: 9000; pointer-events: none; font-family: var(--sans); }
+.intro-black { position: absolute; inset: 0; background: #000; animation: intro-fade .175s ease both; }
+.intro-caption { position: absolute; left: 32px; bottom: 30px; font-size: 13px; color: rgba(255, 246, 232, .85); letter-spacing: -.005em;
+  animation: intro-fade .3s ease both; }
+.intro-hint { position: absolute; right: 28px; bottom: 30px; font-size: 12px; color: #fff; opacity: .5; animation: intro-fade .4s ease both; }
+.intro-sound { position: absolute; right: 24px; bottom: 56px; pointer-events: auto; color: #FFF6E8; background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .2); }
+@media (prefers-reduced-motion: reduce) {
+  html.intro-rise .rail, html.intro-rise .ck-side, html.intro-rise .statusbar, html.intro-rise .ck-status, html.intro-rise .car-chip,
+  html.intro-rise .ck-rec, html.intro-rise .ck-sig, html.intro-rise .doorway, html.intro-rise .banner { animation: intro-fade .4s ease both; }
+}
+button.rail-foot { border: 0; background: none; cursor: pointer; color: var(--text-dim); }
+button.rail-foot:hover { color: var(--text-1); }

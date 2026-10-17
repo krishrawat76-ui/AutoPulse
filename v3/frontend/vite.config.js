@@ -10,8 +10,26 @@ import react from '@vitejs/plugin-react';
 // AUTOPULSE_API_PORT moves the dashboard API when 8000 is taken by something else.
 const API_PORT = process.env.AUTOPULSE_API_PORT || 8000;
 
+// dashboard.html preloads the 3-D stage on /dashboard?intro=1 (launch intro): fill in its chunk's URL
+// (the source module in dev, the hashed chunk in a build)
+const stageChunk = () => ({
+  name: 'stage-chunk-url',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, ctx) {
+      if (!html.includes('%STAGE_CHUNK%')) return html;
+      let url = '/src/stage/StageCanvas.jsx';
+      if (ctx.bundle) {
+        const chunk = Object.values(ctx.bundle).find((c) => c.type === 'chunk' && c.facadeModuleId?.endsWith('/src/stage/StageCanvas.jsx'));
+        if (chunk) url = `/${chunk.fileName}`;
+      }
+      return html.replace('%STAGE_CHUNK%', url);
+    },
+  },
+});
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), stageChunk()],
   server: {
     port: 5173,
     strictPort: true,

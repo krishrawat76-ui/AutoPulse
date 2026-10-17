@@ -10,6 +10,7 @@ import { Experience } from './Experience';
 import { Cursor } from './Cursor';
 import { Preloader } from './Preloader';
 import { heroIntro, setupReveals } from './reveals';
+import { installExit } from './exit';
 import { CTA, DASHBOARD_URL, EVENT, GITHUB_URL, HERO, NAV_LABELS, RECOGNITION, SENSOR_ARRAY, SIGNATURES, STATE_KEYS, TEAM_NAME } from './content';
 import type { StateKey } from './content';
 
@@ -33,6 +34,10 @@ function Wordmark() {
 
 export function Landing() {
   const [engine, setEngine] = useState<Engine | null>(null);
+  const engineRef = useRef<Engine | null>(null);
+  engineRef.current = engine;
+  // "Launch dashboard" / "Dashboard" from any scroll position: collapse to two dots, then the dashboard intro
+  useEffect(() => installExit(DASHBOARD_URL, () => engineRef.current), []);
   const [section, setSection] = useState(0);
   // Recognition's own selection (only lights its clusters and rows) ...
   const [active, setActive] = useState<StateKey | null>(null);

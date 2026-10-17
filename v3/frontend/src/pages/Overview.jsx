@@ -7,6 +7,7 @@ import { Check, Link2, Wrench } from 'lucide-react';
 import { RANGES, Sparkline, outside, prio, prioColor } from '../components/hmi.jsx';
 import { Tabs } from '../components/ui.jsx';
 import BarPills from '../components/BarPills.jsx';
+import CountUp from '../components/CountUp.jsx';
 import { carName } from '../cars.js';
 import { series, useLive } from '../live.jsx';
 import { Plot } from './Signatures.jsx';
@@ -63,7 +64,7 @@ function ScoreRing({ value, status }) {
           strokeDasharray={`${(c * value) / 100} ${c}`} transform="rotate(-90 36 36)" style={{ transition: 'stroke-dasharray .8s ease' }} />
       </svg>
       <span className="num" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', font: '500 20px var(--sans)', letterSpacing: '-.03em', color: 'var(--text-max)' }}>
-        {value}<span className="sr-only">/100</span>
+        <CountUp value={value} /><span className="sr-only">/100</span>
       </span>
     </span>
   );
@@ -118,8 +119,8 @@ export default function Overview() {
       <BarPills>
         {running && engine.context && <span className="hpill">{contextWords(engine.context)}</span>}
         <span className="row" data-spot="readouts" style={{ gap: 8 }}>
-          <span className="hpill"><span className="num">{fmt(row.speed_kph)}</span> km/h</span>
-          <span className="hpill"><span className="num">{fmt(row.rpm)}</span> rpm</span>
+          <span className="hpill"><span className="num"><CountUp value={row.speed_kph} /></span> km/h</span>
+          <span className="hpill"><span className="num"><CountUp value={row.rpm} /></span> rpm</span>
         </span>
         {engine.source === 'simulated' && <span className="hpill quiet" title="The vehicle laptop simulates this car's sensors">Illustrative data</span>}
       </BarPills>

@@ -1,4 +1,4 @@
-import { Color, Vector4 } from 'three';
+import { Color, Matrix4, Vector2, Vector4 } from 'three';
 import type { Palette } from './theme';
 
 /**
@@ -19,6 +19,13 @@ export function createShared(palette: Palette) {
     uAnySel: { value: 0 },
     uAccent: { value: palette.accent.clone() as Color },
     uFlash: { value: 0 },
+    /** Launch exit (TorqueTwin v4): particles collapse into the two hand-off dots (NDC); 0 = off. */
+    uExit: { value: 0 },
+    uExitL: { value: new Vector2() },
+    uExitR: { value: new Vector2() },
+    uInvViewProj: { value: new Matrix4() },
+    /** The backdrop fades to black as the page leaves. */
+    uDark: { value: 0 },
   };
 }
 

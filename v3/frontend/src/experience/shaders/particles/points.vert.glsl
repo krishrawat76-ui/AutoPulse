@@ -5,6 +5,9 @@ uniform float uPointScale;   // render height in px / (2 tan(fov / 2))
 uniform float uSize;         // world-space sprite size
 uniform float uAlpha;
 uniform float uFade;         // reduced-motion crossfade
+uniform float uExit;         // launch exit: smaller particles, bright where they gather
+uniform vec2 uExitL;
+uniform vec2 uExitR;
 uniform vec3 uColor;
 uniform vec3 uAccent;
 // Sensor Array flows take their sensor's colour
@@ -69,6 +72,12 @@ void main() {
   float size = uSize * (0.45 + 1.1 * aRand.z * aRand.z) * (0.8 + 0.25 * min(e, 2.0)) * (1.0 + 0.5 * kp) * mix(1.0, clSize, w3);
   float px = size * uPointScale / -mv.z;
   float a = uAlpha * uFade * (1.0 - 0.85 * stall);
+  if (uExit > 0.0) {
+    vec2 ndc = gl_Position.xy / gl_Position.w;
+    float d = min(distance(ndc, uExitL), distance(ndc, uExitR));
+    px *= 1.0 - 0.6 * uExit;
+    a *= 1.0 + 2.0 * uExit * (1.0 - smoothstep(0.008, 0.02, d));
+  }
   // particles that drift right up to the lens (orbit camera) fade instead of filling the screen
   a *= smoothstep(0.9, 2.6, -mv.z);
   // emphasis 0 means "not part of this shape": invisible

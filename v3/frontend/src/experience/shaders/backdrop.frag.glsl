@@ -17,6 +17,7 @@ uniform vec3 uAccent;
 uniform vec4 uHazeV;       // centre (uv), radius (screen heights), strength
 uniform vec4 uHazeT;
 uniform float uBand;       // fog band strength
+uniform float uDark;       // launch exit: fade to black
 varying vec2 vUv;
 
 float fbm(vec3 p) {
@@ -55,5 +56,5 @@ void main() {
   col += uFog * band * uBand;
 
   col += uAccent * 0.03 * uFlash * (gv + gt);
-  gl_FragColor = vec4(max(col, 0.0), 1.0);
+  gl_FragColor = vec4(max(col, 0.0) * (1.0 - uDark), 1.0);
 }

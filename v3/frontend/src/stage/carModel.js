@@ -31,6 +31,21 @@ export function loadScene(url) {
 }
 export const xrayUrl = (type) => `/models/${type}.glb`;
 
+/** Drop a model from the cache and free its GPU resources (the painted car, once the intro is over). */
+export function forgetScene(url) {
+  const p = cache.get(url);
+  cache.delete(url);
+  p?.then((root) => root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.geometry?.dispose();
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!m) continue;
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) m[k]?.dispose();
+      m.dispose();
+    }
+  }), () => {});
+}
+
 // ------------------------------------------------------------------ styling (from Car3D.jsx)
 export const palette = () => ({
   status: { ok: cssVar('--text-2'), info: cssVar('--p4'), warning: cssVar('--p2'), critical: cssVar('--p1') },
@@ -94,23 +109,28 @@ function lineMat(color, width, opacity, hidden) {
   return fadeWithDepth(m);
 }
 
+// the skin takes clipping planes too (the launch intro's scan reveals the x-ray behind a moving plane)
 const SKIN_VS = `
+  #include <clipping_planes_pars_vertex>
   varying vec3 vN; varying vec3 vV;
   void main() {
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
-    gl_Position = projectionMatrix * mv;
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    vN = normalize(normalMatrix * normal); vV = normalize(-mvPosition.xyz);
+    gl_Position = projectionMatrix * mvPosition;
+    #include <clipping_planes_vertex>
   }`;
 const SKIN_FS = `
+  #include <clipping_planes_pars_fragment>
   uniform vec3 color; uniform float base; uniform float rim; uniform float k;
   varying vec3 vN; varying vec3 vV;
   void main() {
+    #include <clipping_planes_fragment>
     float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.6);
     gl_FragColor = vec4(color, (base + rim * f) * k);
   }`;
 const skin = (color, base, rim) => new THREE.ShaderMaterial({
   uniforms: { color: { value: new THREE.Color(color) }, base: { value: base }, rim: { value: rim }, k: { value: 1 } },
-  vertexShader: SKIN_VS, fragmentShader: SKIN_FS, transparent: true, depthWrite: false,
+  vertexShader: SKIN_VS, fragmentShader: SKIN_FS, transparent: true, depthWrite: false, clipping: true,
 });
 const positionsOf = (geo) => (geo.index ? geo.toNonIndexed() : geo).attributes.position.array;
 
@@ -347,6 +367,15 @@ export function geometryOf(built) {
     radius: Math.max(1.5, 0.5 * Math.hypot(size.x, size.y, size.z)),
     box: { min: bb.min.toArray(), max: bb.max.toArray() },
   };
+}
+
+/** Clip every material of the built car to these planes (null: none). Used by the launch intro's scan. */
+export function clipCar(built, planes) {
+  for (const m of built.owned) {
+    if (!m.isMaterial) continue;
+    m.clippingPlanes = planes;
+    m.needsUpdate = true;
+  }
 }
 
 /** Free everything buildCar created (not the cached glTF geometry). */

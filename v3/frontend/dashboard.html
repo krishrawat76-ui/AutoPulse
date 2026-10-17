@@ -10,6 +10,27 @@
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
   </head>
   <body>
+    <!-- Launch intro (TorqueTwin v4, spec 02 §2.1): on /dashboard?intro=1 the first paint is black with the two dots the
+         landing ended on, in the same pixels; the intro removes this once the WebGL headlights are lit on them. -->
+    <div id="intro-veil" style="position:fixed;inset:0;background:#000;z-index:9999">
+      <i class="dot" style="left:41.5vw;top:56vh"></i><i class="dot" style="left:58.5vw;top:56vh"></i>
+    </div>
+    <style>#intro-veil .dot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;
+      background:#FFF6E8;box-shadow:0 0 12px 4px rgba(255,240,214,.8),0 0 60px 18px rgba(255,236,206,.25)}</style>
+    <script>
+      (function () {
+        var veil = document.getElementById('intro-veil');
+        if (!/[?&]intro=1(&|$)/.test(location.search)) { veil.remove(); return; }
+        // the hand-off record (src/content/handoff.ts): the exact dots, if the window is the same size
+        var r = null; try { r = JSON.parse(sessionStorage.getItem('tt-intro')); } catch (e) {}
+        var w = innerWidth, h = innerHeight;
+        var d = r && r.w === w && r.h === h && r.dots ? r.dots : [[w * 0.415, h * 0.56], [w * 0.585, h * 0.56]];
+        var dots = veil.querySelectorAll('.dot');
+        for (var i = 0; i < 2; i++) { dots[i].style.left = d[i][0] + 'px'; dots[i].style.top = d[i][1] + 'px'; }
+        // fetch the 3-D stage while the veil holds the dots
+        var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = '%STAGE_CHUNK%'; document.head.appendChild(l);
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

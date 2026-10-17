@@ -21,6 +21,10 @@ uniform vec2 uFluidScale;   // fluid texels / s -> world units / s
 uniform float uIntro;       // 0 = held at the spawn point, 1 = free
 uniform float uReduced;
 uniform mat4 uViewProj;
+uniform float uExit;        // launch exit 0..1: every particle heads for the nearer of two screen points
+uniform vec2 uExitL;
+uniform vec2 uExitR;
+uniform mat4 uInvViewProj;
 
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
@@ -39,6 +43,18 @@ void main() {
   // (knock kicks, valve jitter, misfire stalls) never touches them
   float w3 = (abs(uSecA - 3.0) < 0.5 ? 1.0 - m : 0.0) + (abs(uSecB - 3.0) < 0.5 ? m : 0.0);
   float global = 1.0 - w3;
+
+  // launch exit: whatever shape the particle is in, pull it to the nearer hand-off dot, at its own depth
+  if (uExit > 0.0) {
+    vec4 ce = uViewProj * vec4(pos, 1.0);
+    vec2 ndc = ce.xy / ce.w;
+    vec2 tgt = distance(ndc, uExitL) < distance(ndc, uExitR) ? uExitL : uExitR;
+    vec4 tw = uInvViewProj * vec4(tgt * ce.w, ce.z, ce.w);
+    vec3 world = tw.xyz / tw.w;
+    vec3 pull = (world - pos) * 11.0;
+    gl_FragColor = vec4(mix(vel, pull, smoothstep(0.0, 0.6, uExit)), home.w);
+    return;
+  }
 
   if (uReduced > 0.5) {
     // no flight: ease straight to home (the draw pass fades through dark between sections)
