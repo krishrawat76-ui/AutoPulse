@@ -25,7 +25,7 @@ export default function Doorway({ page, go, mainRef }) {
     if (!main || !at) { setPlace(null); return undefined; }
     let raf = 0;
     const measure = () => {
-      const el = main.querySelector(`.content.entering [data-doorway="${at}"]`);
+      const el = main.querySelector(`.content:not(.leaving) [data-doorway="${at}"]`);
       setPlace(el ? at : null);
       if (!el) return;
       const r = el.getBoundingClientRect();

@@ -249,7 +249,8 @@ function Shell() {
             '--tl-dy': `${trans.kind === 'slide' ? 16 * (trans.dir ?? 1) : 12}px`,
           } : undefined;
           return (
-            <div key={id} className={`content ${FIT.has(id) ? 'fit' : ''} ${on ? 'entering' : 'leaving'}`} style={timing} aria-hidden={on ? undefined : true}>
+            // the panel choreography is for tab switches: on a plain page load the panels are simply there
+            <div key={id} className={`content ${FIT.has(id) ? 'fit' : ''} ${on ? (trans ? 'entering' : 'shown') : 'leaving'}`} style={timing} aria-hidden={on ? undefined : true}>
               <PageScope active={on}>
                 <div className="page" style={FIT.has(id) ? { height: '100%' } : undefined}>
                   {renderPage(id)}
