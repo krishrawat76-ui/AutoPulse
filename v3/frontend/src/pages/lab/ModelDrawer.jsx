@@ -46,7 +46,7 @@ export default function ModelDrawer({ engine, onClose }) {
 
         <section>
           <h3 className="eyebrow">Vote · 5 s mean</h3>
-          <p className="lab-drawer__note">The four models' shares are averaged, then over the last 5 s. Classes under 1% are hidden.</p>
+          <p className="lab-drawer__note">The {names.length} models' shares are averaged, then over the last 5 s. Classes under 1% are hidden.</p>
           <HBars items={shown} />
         </section>
 

@@ -28,7 +28,15 @@ export function chooseEvidence(sig, engine, store) {
   const ord = baselineFor(store, ctx, 'orders');
   const rpm = sig.rpm;
   const f = sig.spectrum.f, db = sig.spectrum.db;
-  const pending = (b) => ({ pending: `needs this car's normal (${b.n}/${BASELINE_MIN} s)` });
+  // the baseline is learned per engine state (temperature x rpm band): name the band that has none yet
+  const band = contextWords(ctx).split(' · ')[1] ?? contextWords(ctx);
+  const pending = (b, key = 'spectrum') => {
+    const others = Object.entries(store.baselines).filter(([c, v]) => c !== ctx && (v[key]?.n ?? 0) >= BASELINE_MIN).length;
+    return {
+      pending: `No normal yet for ${band} (${b.n} / ${BASELINE_MIN} healthy s).${others ? ` Normal exists for ${others} other band${others === 1 ? '' : 's'}.` : ''}`,
+      band,
+    };
+  };
   const spectrumChart = (extra) => ({
     kind: 'chart', caption: CAPTION.spectrum, base: spec.mean ? spec : null, learnN: spec.n,
     props: { f, live: db, xDomain: [0, 10000], xFmt: kHz, yUnit: 'dB, arbitrary ref.', markers: firingHarmonics(rpm, 10000), ...extra },
@@ -43,14 +51,14 @@ export function chooseEvidence(sig, engine, store) {
       return {
         view: 'knock', title: 'energy in the knock band against this car\'s normal',
         ...spectrumChart({ bracket: { x0: 5500, x1: 8000, label: 'knock band 5.5–8 kHz' } }),
-        readout: spec.mean ? { value: `${signed(excessInBand(f, db, spec, 5500, 8000))} dB`, text: 'in 5.5–8 kHz vs this car\'s normal' } : pending(spec),
+        readout: spec.mean ? { value: `${signed(excessInBand(f, db, spec, 5500, 8000))} dB`, text: 'in 5.5–8 kHz vs this car\'s normal', short: 'in the knock band' } : pending(spec),
       };
     case 'belt_squeal': {
       const p = peakIn(f, db, 2500, 3500);
       return {
         view: 'belt_squeal', title: 'a narrow tone, zoomed to 2–4 kHz',
         ...spectrumChart({ xDomain: [2000, 4000], xFmt: hz, markers: [], callout: { x: p.f, y: p.y, text: hz(p.f) } }),
-        readout: { value: `${signed(p.prominence)} dB`, text: `tone at ${hz(p.f)}, above the rest of 2.5–3.5 kHz` },
+        readout: { value: `${signed(p.prominence)} dB`, text: `tone at ${hz(p.f)}, above the rest of 2.5–3.5 kHz`, short: `tone at ${hz(p.f)}` },
       };
     }
     case 'bearing': {
@@ -64,7 +72,7 @@ export function chooseEvidence(sig, engine, store) {
           }),
           // the simulator's defect rate is 7.15–9.82× crank and modulated at the pulley rate, so a peak
           // here may be either; the readout only claims what it sees: a repetition that is not an order
-          readout: p ? { value: `${p.ratio.toFixed(1)}× crank`, text: `a repetition at ${hz(p.f)} that is not an engine order` }
+          readout: p ? { value: `${p.ratio.toFixed(1)}× crank`, text: `a repetition at ${hz(p.f)} that is not an engine order`, short: 'repeating impacts' }
             : { pending: 'no impact peak off the engine orders this second' },
         };
       }
@@ -72,7 +80,7 @@ export function chooseEvidence(sig, engine, store) {
       return {
         view: 'bearing', title: 'bearing impacts ringing near 3.5 kHz',
         ...spectrumChart({ xDomain: [2500, 4500], xFmt: hz, markers: [], bracket: { x0: 3300, x1: 3700, label: 'bearing ringing 3.3–3.7 kHz' } }),
-        readout: spec.mean ? { value: `${signed(excessInBand(f, db, spec, 3300, 3700))} dB`, text: `at 3.3–3.7 kHz vs normal; the defect rate is above 400 Hz at ${Math.round(rpm)} rpm, out of the envelope's view` } : pending(spec),
+        readout: spec.mean ? { value: `${signed(excessInBand(f, db, spec, 3300, 3700))} dB`, text: `at 3.3–3.7 kHz vs normal; the defect rate is above 400 Hz at ${Math.round(rpm)} rpm, out of the envelope's view`, short: 'at 3.3–3.7 kHz' } : pending(spec),
       };
     }
     case 'valve_tick': {
@@ -82,8 +90,8 @@ export function chooseEvidence(sig, engine, store) {
       return {
         view: 'valve_tick', title: 'a click once per engine cycle (envelope spectrum)',
         ...envelopeChart({ markers: [{ x: at, label: '0.5× crank · once per cycle' }] }),
-        readout: env.mean ? { value: `×${(lvl / Math.max(env.mean[k], 0.01)).toFixed(1)}`, text: `envelope at ${hz(at)} vs this car's normal` }
-          : { value: lvl.toFixed(2), text: `envelope at ${hz(at)} (normalised)` },
+        readout: env.mean ? { value: `×${(lvl / Math.max(env.mean[k], 0.01)).toFixed(1)}`, text: `envelope at ${hz(at)} vs this car's normal`, short: `click at ${hz(at)}` }
+          : { value: lvl.toFixed(2), text: `envelope at ${hz(at)} (normalised)`, short: `click at ${hz(at)}` },
       };
     }
     case 'misfire': {
@@ -94,14 +102,14 @@ export function chooseEvidence(sig, engine, store) {
         // in frequency a misfire is the half order: one weak firing per 720° cycle
         freq: ord.mean ? `0.5× crank order (once per cycle) ×${(sig.orders.amp[0] / Math.max(ord.mean[0], 1e-6)).toFixed(1)} vs this car's normal.`
           : `0.5× crank order (once per cycle) at ${sig.orders.amp[0].toFixed(3)}, linear.`,
-        readout: { value: `${minus(w.mean - w.others)} rpm`, text: `every 4th firing vs the other three${half}` },
+        readout: { value: `${minus(w.mean - w.others)} rpm`, text: `every 4th firing vs the other three${half}`, short: 'on every 4th firing' },
       };
     }
     case 'imbalance':
       return {
         view: 'imbalance', title: 'vibration at multiples of crank speed', kind: 'orders', caption: CAPTION.orders,
-        readout: ord.mean ? { value: `×${(sig.orders.amp[1] / Math.max(ord.mean[1], 1e-6)).toFixed(1)}`, text: '1× crank amplitude vs this car\'s normal' }
-          : { value: sig.orders.amp[1].toFixed(3), text: '1× crank amplitude (linear)' },
+        readout: ord.mean ? { value: `×${(sig.orders.amp[1] / Math.max(ord.mean[1], 1e-6)).toFixed(1)}`, text: '1× crank amplitude vs this car\'s normal', short: 'at 1× crank' }
+          : { value: sig.orders.amp[1].toFixed(3), text: '1× crank amplitude (linear)', short: 'at 1× crank' },
       };
     default:
       break;
@@ -111,14 +119,21 @@ export function chooseEvidence(sig, engine, store) {
     return {
       view: 'info', title: 'where the sound differs from this car\'s normal',
       ...spectrumChart(ex ? { bracket: { x0: ex.lo, x1: ex.hi, label: 'largest rise' } } : {}),
-      readout: ex ? { value: `${signed(ex.db)} dB`, text: `at ${kHz(ex.lo)}–${kHz(ex.hi)} Hz, the largest rise over normal` } : pending(spec),
+      readout: ex ? { value: `${signed(ex.db)} dB`, text: `at ${kHz(ex.lo)}–${kHz(ex.hi)} Hz, the largest rise over normal`, short: `at ${kHz(ex.lo)}–${kHz(ex.hi)} Hz` } : pending(spec),
     };
   }
   return {
     view: 'healthy', title: 'the spectrum against this car\'s normal',
     ...spectrumChart(),
-    readout: spec.mean ? { value: `${Math.round(insideShare(db, spec) * 100)}%`, text: 'of the spectrum inside this car\'s normal' } : pending(spec),
+    readout: spec.mean ? { value: `${Math.round(insideShare(db, spec) * 100)}%`, text: 'of the spectrum inside this car\'s normal', short: 'of the spectrum inside normal' } : pending(spec),
   };
+}
+
+/** The pending sentence with the rpm band in bold. */
+function PendingText({ text, band }) {
+  const i = text.indexOf(band);
+  if (i < 0) return text;
+  return <>{text.slice(0, i)}<b>{band}</b>{text.slice(i + band.length)}</>;
 }
 
 export default function Evidence({ sig, engine, store }) {
@@ -136,7 +151,7 @@ export default function Evidence({ sig, engine, store }) {
         <h2 className="eyebrow lab-eyebrow" id="lab-ev-title"><span className="num">04</span> / Evidence · {ev.title}</h2>
         <div className="lab-readout" aria-live="polite">
           {ev.readout.value ? <><span className="num">{ev.readout.value}</span><span>{ev.readout.text}</span></>
-            : <span className="lab-readout__pending">{ev.readout.pending}</span>}
+            : <span className="lab-readout__pending">{ev.readout.band ? <PendingText text={ev.readout.pending} band={ev.readout.band} /> : ev.readout.pending}</span>}
         </div>
       </div>
 

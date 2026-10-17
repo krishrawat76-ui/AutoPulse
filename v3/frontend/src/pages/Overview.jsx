@@ -10,6 +10,7 @@ import { CAR_INFO, carName } from '../cars.js';
 import { series, useLive } from '../live.jsx';
 import { Plot } from './Signatures.jsx';
 import { useSize } from '../components/charts/useWidth.js';
+import { agreeText, displaySystems, displayZones, ladder, modelsOf, recognitionName } from '../copy/ladder.js';
 
 const SIG_VIEWS = [['time', 'Waveform'], ['spectrum', 'Spectrum'], ['spectrogram', 'Spectrogram'], ['orders', 'Orders'], ['crank', 'Crank']];
 const SIG_WHY = {
@@ -47,7 +48,11 @@ function SensorRow({ label, value, range, values, priority, spot }) {
 
 export default function Overview() {
   const { latest, history, serviced } = useLive();
-  const { vehicle: v, row, systems, zones, score, verdict, alerts, engine, sig } = latest;
+  const { vehicle: v, row, alerts, engine, sig } = latest;
+  const L = ladder(latest);                       // score, headline and colours from the one severity ladder
+  const systems = displaySystems(latest);
+  const zones = displayZones(latest);
+  const models = modelsOf(engine);
   const [view, setView] = useState('time');
   const sigBody = useRef(null);
   const { h: sigH } = useSize(sigBody);
@@ -56,10 +61,10 @@ export default function Overview() {
   const col = (k) => series(H, k);
   const sys = Object.fromEntries(systems.map((s) => [s.id, s]));
   const p = (id) => prio(sys[id]?.status);
-  const scoreP = score >= 85 ? null : score >= 60 ? 2 : 1;
-  const engineP = engine.state === 'off' ? null : prio(engine.status);
+  const scoreP = prio(L.status);
+  const engineP = engine.state === 'off' ? null : prio(sys.engine?.status);
   const issues = systems.filter((s) => s.status !== 'ok');
-  const topAlert = alerts.find((a) => a.severity !== 'info');
+  const topAlert = L.top;
   const tyreKeys = ['tyre_fl_psi', 'tyre_fr_psi', 'tyre_rl_psi', 'tyre_rr_psi'];
   const lowTyre = tyreKeys.reduce((m, k) => (row[k] != null && (m == null || row[k] < row[m]) ? k : m), null);
   const minTyres = H.map((r) => Math.min(...tyreKeys.map((k) => r[k] ?? Infinity)));
@@ -100,13 +105,14 @@ export default function Overview() {
           <div className="score" data-spot="health-score">
             <span className="label">Health</span>
             <span className="row" style={{ gap: 8, alignItems: 'baseline' }}>
-              <b className="num" style={scoreP ? { color: prioColor(scoreP) } : undefined}>{score}</b>
+              <b className="num" style={scoreP ? { color: prioColor(scoreP) } : undefined}>{L.score}</b>
               <span className="muted num">/100</span>
             </span>
             <span className="verdict-line">
               <Power size={13} color={row.ignition ? 'var(--accent)' : 'var(--text-dim)'} />
-              {row.ignition ? verdict : `Engine off · ${verdict}`}
+              {row.ignition ? L.headline : `Engine off · ${L.headline}`}
             </span>
+            <span className="muted" style={{ fontSize: 12 }}>{L.detail} · {L.note}</span>
           </div>
           <div className="callouts">
             {issues.map((s) => (
@@ -132,8 +138,8 @@ export default function Overview() {
         <div className="rec">
           <div>
             <span className="label">Engine · last 5 s</span>
-            <div className="what" style={engineP ? { color: prioColor(engineP) } : undefined}>{engine.state === 'off' ? 'Engine off' : engine.label}</div>
-            {engine.state !== 'off' && <div className="muted" style={{ fontSize: 12 }}>{Math.round(engine.confidence * 100)}% · SVM · Softmax · ANN · CNN</div>}
+            <div className="what" style={engineP ? { color: prioColor(engineP) } : undefined}>{recognitionName(engine)}</div>
+            {engine.state !== 'off' && models.total > 0 && <div className="muted" style={{ fontSize: 12 }}>{agreeText(models)} · {models.names.join(', ')}</div>}
           </div>
 
           {ranked.length > 0 && (

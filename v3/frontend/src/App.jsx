@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AudioWaveform, ChevronRight, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Sun, TrendingUp } from 'lucide-react';
+import { AudioWaveform, ChevronRight, Ear, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Sun, TrendingUp } from 'lucide-react';
 import { setTheme, useTheme } from './theme.js';
 import { LiveProvider, useLive } from './live.jsx';
 import { CAR_INFO, carName } from './cars.js';
@@ -8,7 +8,8 @@ import Report from './components/Report.jsx';
 import { LinkButton } from './components/LinkPill.jsx';
 import { AlarmShape, PRIORITY, prio } from './components/hmi.jsx';
 import Ask from './assistant/Ask.jsx';
-import { spotlight } from './assistant/nav.js';
+import { goTo, spotlight } from './assistant/nav.js';
+import { ladder } from './copy/ladder.js';
 import Overview from './pages/Overview.jsx';
 import HealthCheck from './pages/HealthCheck.jsx';
 import LiveDrive from './pages/LiveDrive.jsx';
@@ -76,12 +77,14 @@ function Shell() {
   const [drawer, setDrawer] = useState(false);
   const [report, setReport] = useState(() => new URLSearchParams(window.location.search).has('report'));
   const [acked, setAcked] = useState(() => new Set());
+  const [tipsOff, setTipsOff] = useState(false);   // rail tooltips hide on click and after navigation
   const live = useLive();
   const { link, latest, ready } = live;
   const P = PAGES.find((p) => p.id === page);
   const v = latest?.vehicle || link.vehicle;
-  const top = latest?.alerts?.find((a) => a.severity !== 'info');
-  const topP = top ? prio(top.severity) : null;
+  const L = ladder(latest);                 // one severity ladder: banner, headline and score agree
+  const top = L?.top ?? null;
+  const topP = top ? prio(top.status) : null;
 
   useEffect(() => {                       // Ask AutoPulse: go to the screen that holds the answer, then spotlight it
     const on = (e) => {
@@ -103,7 +106,7 @@ function Shell() {
 
   return (
     <div className={`shell ${FIT.has(page) ? 'fit-page' : ''}`}>
-      <aside className="rail">
+      <aside className={`rail ${tipsOff ? 'tips-off' : ''}`} onPointerDown={() => setTipsOff(true)} onPointerLeave={() => setTipsOff(false)}>
         <div className="rail-logo"><Logo /></div>
         <nav aria-label="Screens">
           {PAGES.map(({ id, name, icon: Icon }, i) => (
@@ -129,6 +132,10 @@ function Shell() {
           </>
         ) : <span className="label">No vehicle</span>}
         <div className="right">
+          <button className="pill-btn sixth" onClick={() => goTo({ page: 'signatures', mode: 'real', audio: 'mic', arm: true })}
+            title="Open Signature lab › Sixth sense and start listening">
+            <Ear size={15} aria-hidden />Activate sixth sense
+          </button>
           <Ask page={page} />
           <ThemeToggle />
           <button className="ask-trigger" onClick={() => setReport(true)} aria-label="Health report" title="Printable health report for this car">
@@ -140,12 +147,12 @@ function Shell() {
 
       {top && (
         <div className="banner" style={{ '--c': PRIORITY[topP].color }} role="alert">
-          <AlarmShape priority={topP} size={18} flash={!acked.has(top.title)} />
+          <AlarmShape priority={topP} size={18} flash={!acked.has(top.raw)} />
           <b>{top.title}</b>
-          <span className="act">{top.actions?.[0]}</span>
+          <span className="act">{top.sub}</span>
           <span className="ack row" style={{ gap: 10 }}>
-            <span className="ack-state">{acked.has(top.title) ? 'ACKNOWLEDGED' : 'UNACKNOWLEDGED'}</span>
-            {!acked.has(top.title) && <button className="btn primary" onClick={() => setAcked((s) => new Set(s).add(top.title))}>Acknowledge</button>}
+            <span className="ack-state">{acked.has(top.raw) ? 'Acknowledged' : 'Unacknowledged'}</span>
+            {!acked.has(top.raw) && <button className="btn primary" onClick={() => setAcked((s) => new Set(s).add(top.raw))}>Acknowledge</button>}
             <button className="btn ghost" onClick={() => setPage('drive')}>Guidance</button>
           </span>
         </div>

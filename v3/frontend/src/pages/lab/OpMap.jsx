@@ -6,7 +6,8 @@ import { scaleLinear } from 'd3-scale';
 import { engineAlert } from './labStore.js';
 
 const W = 340, H = 236;
-const M = { l: 40, r: 12, t: 14, b: 32 };
+const M = { l: 40, r: 58, t: 14, b: 32 };      // the right margin holds the "ease off" arrow, off the data
+const AX = W - 26;
 const RPM_STEP = 250, THR_STEP = 5;
 const SEV = { critical: 'var(--p1)', warning: 'var(--p2)' };
 
@@ -49,9 +50,11 @@ export default function OpMap({ rows, frames, alert: alertList }) {
         <polyline points={trail.map((r) => `${x(r.rpm)},${y(r.throttle_pct)}`).join(' ')} className="lab-opmap__trail" />
         {easeOff && toY - ay > 12 && (
           <g className="lab-opmap__arrow">
-            <line x1={ax} y1={ay + 7} x2={ax} y2={toY} />
-            <path d={`M${ax - 5},${toY - 8} L${ax},${toY} L${ax + 5},${toY - 8}`} />
-            <text x={ax + 8} y={(ay + toY) / 2} dominantBaseline="middle">ease off</text>
+            {/* a faint leader from the current point out to the margin, then the arrow beside the plot */}
+            <line x1={ax + 7} y1={ay} x2={AX - 6} y2={ay} strokeDasharray="2 3" opacity="0.45" />
+            <line x1={AX} y1={ay} x2={AX} y2={toY} />
+            <path d={`M${AX - 5},${toY - 8} L${AX},${toY} L${AX + 5},${toY - 8}`} />
+            <text x={AX} y={Math.min(toY + 13, H - M.b + 2)} textAnchor="middle">ease off</text>
           </g>
         )}
         <circle cx={ax} cy={ay} r="5" className="lab-opmap__now" />

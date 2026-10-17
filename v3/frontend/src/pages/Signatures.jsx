@@ -34,15 +34,17 @@ const WHY = {
   crank: 'Speed change on every firing. A misfiring cylinder stops pushing, so the crank slows on its turn.',
 };
 
-const MODES = [['live', 'Live engine'], ['real', 'Engine audio']];
-const AUDIO = [['clip', 'Clip · upload, record or sample'], ['mic', 'Live microphone']];
+const MODES = [['live', 'Live engine'], ['real', 'Sixth sense']];
+const AUDIO = [['mic', 'Listen'], ['clip', 'Upload a clip']];
 
-/** Live engine: the paired vehicle, one second at a time. Engine audio: a real engine through the models
- *  trained on real recordings, either a clip (upload, record 10 s, or a sample) or the microphone listening
- *  continuously. Without a vehicle the page opens on Engine audio. */
+/** Live engine: the paired vehicle, one second at a time. Sixth sense: a real engine through the models
+ *  trained on real recordings, either the microphone listening continuously (Listen) or a clip (upload,
+ *  record 10 s, or a sample). Without a vehicle the page opens on Sixth sense. "Activate sixth sense" in the
+ *  header opens it with the microphone armed: goTo({ page: 'signatures', mode: 'real', audio: 'mic', arm: true }). */
 export default function Signatures() {
   const { latest } = useLive();
   const [picked, setPicked] = useState(null);
+  useNavTarget('signatures', 'mode', setPicked);
   const mode = picked || (latest ? 'live' : 'real');
   return (
     <div className="stack">
@@ -60,11 +62,14 @@ export default function Signatures() {
 
 /** Every way of feeding a real engine's sound in, in one place. */
 function EngineAudio() {
-  const [src, setSrc] = useState('clip');
+  const [src, setSrc] = useState('mic');
+  const [arm, setArm] = useState(false);
+  useNavTarget('signatures', 'audio', setSrc);
+  useNavTarget('signatures', 'arm', (a) => { setSrc('mic'); setArm(Boolean(a)); });
   return (
     <div className="stack">
       <div className="audio-switch"><Tabs items={AUDIO} value={src} onChange={setSrc} /></div>
-      {src === 'clip' ? <RealClip /> : <LiveAudio />}
+      {src === 'clip' ? <RealClip /> : <LiveAudio autoStart={arm} />}
     </div>
   );
 }
@@ -127,7 +132,7 @@ function Lab() {
       </header>
 
       <div className="lab-top" data-spot="sig-verdict">
-        <Verdict latest={latest} frames={frames} />
+        <Verdict latest={latest} frames={frames} ev={past ? chooseEvidence(sig, engine, store) : ev} />
         <Detectors engine={engine} onServiced={onServiced} />
       </div>
 

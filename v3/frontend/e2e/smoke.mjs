@@ -130,6 +130,18 @@ await step('Engine audio · live microphone classifies', async () => {
   await page.getByRole('button', { name: /stop microphone/i }).click().catch(() => {});
 });
 
+if (process.argv.includes('--v4')) {
+  await step('Activate sixth sense opens Sixth sense and listens', async () => {
+    await go('overview');
+    const res = api(page, '/api/live-audio/analyze', 'POST', 30000);
+    await page.getByRole('button', { name: /activate sixth sense/i }).click();
+    const r = await res;
+    ok(r.ok(), `HTTP ${r.status()}`);
+    ok(await page.getByRole('tab', { name: /sixth sense/i }).getAttribute('aria-selected') === 'true', 'Sixth sense tab not selected');
+    await page.getByRole('button', { name: /stop microphone/i }).click().catch(() => {});
+  });
+}
+
 await step('Vibration · live simulation streams', async () => {
   await go('insights');
   await page.getByRole('tab', { name: /vibration analysis/i }).click();

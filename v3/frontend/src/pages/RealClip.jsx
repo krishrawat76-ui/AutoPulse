@@ -1,6 +1,7 @@
 // Signature lab · Real clip (from Parth's branch): upload or record up to 30 s of a real engine, or play a sample.
 // Classified by the models trained on real recordings only (train_real.py → models/real_audio/), window by window.
 import { useRef, useState } from 'react';
+import { FAULT_WORDS } from '../copy/ladder.js';
 import { AudioLines, Mic, Upload } from 'lucide-react';
 import LineChart from '../components/charts/LineChart.jsx';
 import Heatmap from '../components/charts/Heatmap.jsx';
@@ -88,7 +89,7 @@ export default function RealClip() {
     <div className="stack">
       <div className="panel panel-pad">
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-          <button className="btn primary" disabled={!!busy || !!rec} onClick={() => fileRef.current.click()}><Upload size={15} />Upload audio</button>
+          <button className="btn primary" disabled={!!busy || !!rec} onClick={() => fileRef.current.click()}><Upload size={15} />Upload a clip</button>
           <input ref={fileRef} type="file" hidden accept=".wav,.mp3,.webm,.ogg,.m4a,audio/*"
             onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) run(f, f.name); }} />
           <button className="btn" disabled={!!busy || !!rec} onClick={onRecord}><Mic size={15} />Record 10 s</button>
@@ -131,7 +132,7 @@ function ClipResult({ res, src, view, setView }) {
   if (!res.n_windows) {
     return (
       <div className="panel panel-pad">
-        <div className="eyebrow">Verdict</div>
+        <div className="eyebrow">Sixth sense · diagnosis</div>
         <div style={{ fontSize: 20, fontWeight: 600, margin: '6px 0' }}>No engine sound found</div>
         <div className="note">All {res.n_dropped} windows of {src?.name} were near-silent (below −60 dBFS, or 20 dB under the clip’s own level).</div>
       </div>
@@ -177,9 +178,9 @@ function ClipResult({ res, src, view, setView }) {
 
       <div className="stack">
         <div className="panel panel-pad">
-          <div className="eyebrow">Verdict · {src?.name}</div>
+          <div className="eyebrow">Sixth sense · diagnosis · {src?.name}</div>
           <div style={{ fontSize: 22, fontWeight: 600, margin: '6px 0 4px', color: unsure ? 'var(--s4)' : undefined }}>
-            {unsure ? 'Unsure' : NAMES[res.verdict] || res.verdict}
+            {unsure ? 'Sound unclear' : FAULT_WORDS[res.verdict] || NAMES[res.verdict] || res.verdict}
           </div>
           <div className="row" style={{ gap: 10 }}>
             <Status status={unsure ? 'unsure' : res.verdict === 'healthy' ? 'ok' : 'warning'} />

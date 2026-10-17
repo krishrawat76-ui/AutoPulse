@@ -2,6 +2,9 @@
 // verdict and the deviation chart can never seem to contradict each other (SIGNATURE_LAB_PLAN.md §1.5).
 import { Wrench } from 'lucide-react';
 import { contextWords, faultShare } from './derive.js';
+import { modelsOf } from '../../copy/ladder.js';
+
+const NOUN = { knock: 'knock', misfire: 'a misfire', valve_tick: 'valve tick', bearing: 'a bearing fault', belt_squeal: 'belt squeal', imbalance: 'an imbalance' };
 
 /** A labelled 0..max bar with a threshold tick; the fill turns to the excess tone above it. */
 function Meter({ value, max, threshold, label, fmt }) {
@@ -23,9 +26,10 @@ export default function Detectors({ engine, onServiced }) {
   const dev = engine.anomaly ?? 0;
   const confirmed = engine.fault && engine.fault !== 'healthy';
   const devOver = dev >= engine.threshold;
+  const { names, total } = modelsOf(engine);
 
   let note;
-  if (confirmed && !devOver) note = 'The classifier has confirmed a fault while the deviation is below its threshold. They measure different things, so both can be true.';
+  if (confirmed && !devOver) note = `The classifier confirmed ${NOUN[engine.fault] ?? 'a fault'} while the deviation stays under its line. They measure different things, so both can be true.`;
   else if (!confirmed && engine.status === 'info') note = 'The deviation has been above its threshold for 3 s while the classifier names no fault, so the verdict is an advisory, not an alarm.';
   else if (!confirmed && devOver) note = 'The deviation is above its threshold but the classifier names no fault. If it stays above for 3 s, the verdict becomes an advisory.';
   else if (confirmed) note = 'Both detectors see it: the classifier names the fault and the sound is outside this car\'s normal.';
@@ -41,7 +45,7 @@ export default function Detectors({ engine, onServiced }) {
           <span className="muted">raises the alarm</span>
         </div>
         <Meter value={share} max={1} threshold={0.5} label="Classifier: largest fault share" fmt={(v) => v.toFixed(2)} />
-        <p className="lab-det__def">Largest fault share of the 4 models' vote, averaged over 5 s. A fault is confirmed at 0.50 or more for 2 s in a row.</p>
+        <p className="lab-det__def">Largest fault share of the {total} models' vote ({names.join(', ')}), averaged over 5 s. A fault is confirmed at 0.50 or more for 2 s in a row.</p>
       </div>
 
       <div className="lab-det">

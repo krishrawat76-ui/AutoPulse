@@ -4,6 +4,7 @@ import { CircleCheck } from 'lucide-react';
 import LineChart from '../components/charts/LineChart.jsx';
 import { AlertCard, Tabs, UnsureBanner } from '../components/ui.jsx';
 import { series, useLive } from '../live.jsx';
+import { plainAlerts } from '../copy/ladder.js';
 
 const KPIS = [
   ['speed_kph', 'Speed', 'km/h', 0], ['rpm', 'Engine', 'rpm', 0], ['coolant_c', 'Coolant', '°C', 0],
@@ -69,7 +70,7 @@ export default function LiveDrive() {
           {alerts.length === 0 ? (
             <div className="panel panel-pad row"><CircleCheck size={18} color="var(--good)" /><div><div style={{ fontWeight: 500 }}>All systems normal</div>
               <div className="note">No hard limit, rule or engine model has fired.</div></div></div>
-          ) : alerts.map((a) => <AlertCard key={a.title} a={a} />)}
+          ) : plainAlerts(alerts).map((a) => <AlertCard key={a.raw} a={a} />)}
         </div>
       </div>
     </div>

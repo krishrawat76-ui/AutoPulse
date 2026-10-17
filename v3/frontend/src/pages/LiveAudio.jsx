@@ -1,6 +1,7 @@
 // Live Audio Monitoring: the computer's microphone through the real-engine-audio pipeline.
 // Capture and buffering run in the browser (src/liveaudio); each window is analysed by /api/live-audio/analyze.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { FAULT_WORDS } from '../copy/ladder.js';
 import { Mic, MicOff, Radio } from 'lucide-react';
 import Heatmap from '../components/charts/Heatmap.jsx';
 import { HBars } from '../components/charts/Bars.jsx';
@@ -26,7 +27,8 @@ const EVIDENCE_LABEL = {
   env_peak_prominence: ['Envelope peak prominence', (v) => v.toFixed(2)],
 };
 
-export default function LiveAudio() {
+/** Sixth sense › Listen. `autoStart` (from "Activate sixth sense") starts the microphone once on mount. */
+export default function LiveAudio({ autoStart = false }) {
   const [status, setStatus] = useState(null);
   const [statusError, setStatusError] = useState(null);
   const [mic, setMic] = useState({ state: 'idle', error: null, sampleRate: null, device: null });
@@ -102,6 +104,11 @@ export default function LiveAudio() {
     await micRef.current.start();
   };
   const stop = () => micRef.current?.stop();
+  useEffect(() => {                         // "Activate sixth sense": the click that got here is the user gesture
+    if (!autoStart) return undefined;
+    const t = setTimeout(() => { void start(); }, 0);   // a timer, so StrictMode's mount-unmount-mount starts it once
+    return () => clearTimeout(t);
+  }, [autoStart]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const active = mic.state === 'active';
   const modelOk = status?.model_available;
@@ -121,7 +128,7 @@ export default function LiveAudio() {
           <div className="row" style={{ flexWrap: 'wrap', gap: 14 }}>
             {!active ? (
               <button className="btn primary" onClick={start} disabled={mic.state === 'requesting'}>
-                <Mic size={16} />Start microphone
+                <Mic size={16} />Listen
               </button>
             ) : (
               <button className="btn" onClick={stop}><MicOff size={16} />Stop microphone</button>
@@ -188,7 +195,7 @@ export default function LiveAudio() {
 
       <div className="stack">
         <div className="panel panel-pad">
-          <div className="eyebrow">Latest window</div>
+          <div className="eyebrow">Sixth sense · diagnosis</div>
           {apiError && <div className="la-error">{apiError}</div>}
           {!latest ? <div className="la-empty" style={{ marginTop: 8 }}>{active ? 'Collecting the first window…' : 'Microphone off.'}</div> : (
             <>
@@ -198,7 +205,7 @@ export default function LiveAudio() {
               </div>
               {latest.prediction && (
                 <div style={{ fontSize: 20, fontWeight: 600, margin: '4px 0' }}>
-                  {CLASS_LABEL[latest.prediction.label]}
+                  {FAULT_WORDS[latest.prediction.label] ?? CLASS_LABEL[latest.prediction.label]}
                   <span className="note" style={{ fontWeight: 400, marginLeft: 8 }}>model score {Math.round(latest.prediction.score * 100)}%</span>
                 </div>
               )}

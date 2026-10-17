@@ -56,13 +56,17 @@ export function Stat({ label, value, unit, sub, tone }) {
 
 const SEV_VAR = { critical: '--p1', warning: '--p2', info: '--p4', ok: '--rule-strong' };
 
+/** One alert. Pass it through plainAlert() (copy/ladder.js) first: then the title, the status colour and the
+ *  first action are the ladder's plain words, and the backend's remaining actions follow. */
 export function AlertCard({ a, compact = false }) {
-  const actions = compact ? (a.actions || []).slice(0, 2) : a.actions;
+  const status = a.status ?? a.severity;
+  const all = a.sub ? [a.sub, ...(a.actions || []).slice(1)] : a.actions;
+  const actions = compact ? (all || []).slice(0, 2) : all;
   return (
-    <div className={`alert fade-in ${compact ? 'compact' : ''}`} style={{ '--c': `var(${SEV_VAR[a.severity]})` }}>
-      <Status status={a.severity} />
+    <div className={`alert fade-in ${compact ? 'compact' : ''}`} style={{ '--c': `var(${SEV_VAR[status]})` }}>
+      <Status status={status} />
       <h4>{a.title}</h4>
-      {!compact && <p>{a.message}</p>}
+      {!compact && <p>{a.detail ?? a.message}</p>}
       {actions?.length > 0 && <ul>{actions.map((x) => <li key={x}>{x}</li>)}</ul>}
       {a.maps_url && <a className="maps" href={a.maps_url} target="_blank" rel="noreferrer"><MapPin size={13} />Nearest help on maps</a>}
     </div>

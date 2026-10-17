@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavTarget } from '../assistant/nav.js';
 import { Play, RotateCcw } from 'lucide-react';
 import Car3D from '../components/Car3D.jsx';
-import { Ring, Status, StatusIcon, UnsureBanner, scoreStatus } from '../components/ui.jsx';
+import { Ring, Status, StatusIcon, UnsureBanner } from '../components/ui.jsx';
+import { displaySystems, displayZones, ladder, modelsOf } from '../copy/ladder.js';
 import { carName } from '../cars.js';
 import { useLive } from '../live.jsx';
 
@@ -10,7 +11,7 @@ import { useLive } from '../live.jsx';
 const EXPLAIN = {
   ecu: { streams: 'OBD-II services 03, 07, 0A (stored, pending, permanent codes) and Mode 06 self-tests', how: 'Reads the engine computer’s own fault memory.' },
   battery: { streams: 'Battery / system voltage (PID 42)', how: 'Running voltage should sit near 14 V; below 13 V for a while means the alternator is not charging.' },
-  engine: { streams: 'Block accelerometer (24 kHz), crank speed at every firing', how: 'Every second: 28 signature features + spectrogram → SVM, Softmax, ANN and CNN vote, averaged over 5 s, and compared with this car’s own learned normal.' },
+  engine: { streams: 'Block accelerometer (24 kHz), crank speed at every firing', how: (models) => `Every second: signature features → ${models} vote, averaged over 5 s, and compared with this car’s own learned normal.` },
   cooling: { streams: 'Coolant temperature (PID 05)', how: 'Level and rate of rise against hard limits; a slow warm-up points to a stuck thermostat.' },
   oil: { streams: 'Oil pressure sensor', how: 'Pressure against engine speed and oil temperature; a floor that never adapts.' },
   fuel: { streams: 'Fuel trims (PIDs 06–09), fuel level vs fuel burned (2F, 5E)', how: 'Lean trims at idle point to a vacuum leak; a tank emptying faster than fuel is burned points to a leak.' },
@@ -37,12 +38,17 @@ export default function HealthCheck() {
   useEffect(() => { run(); return () => clearInterval(timer.current); }, []);
   useNavTarget('check', 'select', (id) => { clearInterval(timer.current); setStep(99); setSel(id); });
 
-  const { systems: checks, zones: liveZones, score, verdict, vehicle: v, engine } = latest;
+  const { vehicle: v, engine } = latest;
+  const L = ladder(latest);                       // the same score and headline as the Cockpit and the banner
+  const checks = displaySystems(latest);
+  const liveZones = displayZones(latest);
+  const { names } = modelsOf(engine);
+  const howOf = (id) => { const h = EXPLAIN[id]?.how; return typeof h === 'function' ? h(names.length ? names.join(', ') : 'the models') : h; };
   const revealed = step >= checks.length;
   const zones = revealed ? liveZones : Object.fromEntries(Object.keys(liveZones).map((k) => [k, 'ok']));
   const selected = checks.find((c) => c.id === sel);
   const focusZone = selected?.zones.find((z) => FOCUS.includes(z)) || null;
-  const st = scoreStatus(score);
+  const st = L.status;
 
   return (
     <div className="grid2 fit-grid" style={{ gridTemplateColumns: '1.25fr 1fr' }}>
@@ -61,10 +67,11 @@ export default function HealthCheck() {
         {revealed && <UnsureBanner engine={engine} />}
         <div className="panel panel-pad" style={{ flex: 'none' }} data-spot="health-ring">
           <div className="ring-wrap">
-            <Ring value={revealed ? score : 0} status={revealed ? st : 'muted'} />
+            <Ring value={revealed ? L.score : 0} status={revealed ? st : 'muted'} />
             <div>
               <div className="kpi-label">Health score {revealed && <span className="live-tag">live</span>}</div>
-              <div style={{ fontSize: 20, fontWeight: 600, margin: '4px 0 8px' }}>{revealed ? verdict : 'Scanning…'}</div>
+              <div style={{ fontSize: 20, fontWeight: 600, margin: '4px 0 2px' }}>{revealed ? L.headline : 'Scanning…'}</div>
+              <div className="note" style={{ marginBottom: 8 }}>{revealed ? L.note : ' '}</div>
               <button className="btn" onClick={run}>{revealed ? <RotateCcw size={15} /> : <Play size={15} />}{revealed ? 'Scan again' : 'Scanning'}</button>
             </div>
           </div>
@@ -98,7 +105,7 @@ export default function HealthCheck() {
               <div className="kpi-label">Sensors</div>
               <div className="note" style={{ margin: '4px 0 10px' }}>{EXPLAIN[selected.id]?.streams}</div>
               <div className="kpi-label">Method</div>
-              <div className="note" style={{ marginTop: 4 }}>{EXPLAIN[selected.id]?.how}</div>
+              <div className="note" style={{ marginTop: 4 }}>{howOf(selected.id)}</div>
             </>
           ) : (
             <div className="note">Select a check to see which sensors it reads and how the verdict is reached. The car turns to that part. Results keep updating every second.</div>

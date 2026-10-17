@@ -4,15 +4,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { Activity, Gauge, OctagonAlert, Power, Radio, RotateCcw, TriangleAlert, Wrench, Zap } from 'lucide-react';
 import Car3D from '../components/Car3D.jsx';
+import { ENGINE_FAULT_RUNG, plainAlert, zoneStatus } from '../copy/ladder.js';
 import CarSelect from '../components/CarSelect.jsx';
 import { Tabs } from '../components/ui.jsx';
 
-const SEVERE_ENGINE = ['misfire', 'knock'];
-const OBD_ZONE = {          // where each breakdown lives on the car, and how bad it is
-  coolant_leak: [['cooling'], 'critical'], thermostat_stuck: [['cooling'], 'warning'],
-  alternator_failure: [['battery'], 'warning'], belt_broken: [['battery', 'cooling'], 'critical'],
-  puncture: [['tyre_fl'], 'critical'], slow_leak: [['tyre_rr'], 'warning'], vacuum_leak: [['fuel'], 'warning'],
-  low_oil_pressure: [['engine'], 'critical'], fuel_leak: [['fuel'], 'critical'],
+// How bad each breakdown is comes from the dashboard's severity ladder (copy/ladder.js), so this screen and
+// the dashboard always agree: knock and misfire are amber ("Drive moderately"), hard limits are red.
+// Each OBD breakdown is graded by the alert it makes the dashboard raise (autopulse/rules.py).
+const OBD_ZONE = {          // where each breakdown lives on the car, and the alert it triggers
+  coolant_leak: [['cooling'], 'Engine overheating'], thermostat_stuck: [['cooling'], 'Engine not reaching temperature'],
+  alternator_failure: [['battery'], 'Battery not charging (alternator)'], belt_broken: [['battery', 'cooling'], 'Serpentine belt likely broken'],
+  puncture: [['tyre_fl'], 'Rapid pressure loss - front-left tyre'], slow_leak: [['tyre_rr'], 'Low pressure - rear-right tyre'],
+  vacuum_leak: [['fuel'], 'Engine running lean at idle'], low_oil_pressure: [['engine'], 'Oil pressure lost - STOP ENGINE NOW'],
+  fuel_leak: [['fuel'], 'Possible fuel leak'],
+};
+const SEV = { ok: 0, info: 1, warning: 2, critical: 3 };
+/** An injected breakdown's colour: the ladder's status for its alert; information-only ones show as info. */
+const obdStatus = (id) => {
+  const rung = plainAlert({ severity: 'warning', title: OBD_ZONE[id]?.[1] ?? '' }).rung;
+  return rung === 'none' ? 'info' : zoneStatus(rung);
 };
 
 async function call(path, body) {
@@ -61,10 +71,10 @@ export default function VehicleApp() {
   }
   const o = s.obd || {};
   const zones = {};
-  if (s.truth.engine_fault !== 'healthy') zones.engine = SEVERE_ENGINE.includes(s.truth.engine_fault) ? 'critical' : 'warning';
+  if (s.truth.engine_fault !== 'healthy') zones.engine = zoneStatus(ENGINE_FAULT_RUNG[s.truth.engine_fault] ?? 'warning');
   s.truth.obd_faults.forEach(({ id }) => {
-    const [zs, sev] = OBD_ZONE[id] || [[], 'warning'];
-    zs.forEach((z) => { if (zones[z] !== 'critical') zones[z] = sev; });
+    const sev = obdStatus(id);
+    (OBD_ZONE[id]?.[0] ?? []).forEach((z) => { if ((SEV[sev] ?? 0) > (SEV[zones[z]] ?? 0)) zones[z] = sev; });
   });
   const active = new Set(s.truth.obd_faults.map((f) => f.id));
   const broken = s.truth.engine_fault !== 'healthy' || active.size > 0;
@@ -219,7 +229,7 @@ export default function VehicleApp() {
             {s.options.obd_faults.map((f) => {
               const on = active.has(f.id);
               const since = s.truth.obd_faults.find((x) => x.id === f.id)?.since_s;
-              const sev = OBD_ZONE[f.id]?.[1];
+              const sev = obdStatus(f.id);
               return (
                 <button key={f.id} className={`obd ${on ? 'on' : ''}`} onClick={() => act(on ? '/repair' : '/inject', { fault: f.id })}>
                   {sev === 'critical' ? <OctagonAlert size={15} /> : <TriangleAlert size={15} />}

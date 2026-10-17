@@ -8,7 +8,8 @@ import { useApi } from '../api.js';
 import { useLive } from '../live.jsx';
 import { useTheme } from '../theme.js';
 import { CAR_INFO } from '../cars.js';
-import { STATUS_WORD, StatusIcon, scoreStatus } from './ui.jsx';
+import { STATUS_WORD, StatusIcon } from './ui.jsx';
+import { HEADLINE, displaySystems, displayZones, engineWords, ladder, plainAlert } from '../copy/ladder.js';
 import '../report.css';
 
 const RANK = { ok: 0, info: 1, warning: 2, critical: 3 };
@@ -181,7 +182,8 @@ export default function Report({ onClose }) {
 
 function Sheet({ latest, rows, events, wr, now }) {
   const v = latest.vehicle;
-  const st = { checks: latest.systems, zones: latest.zones, score: latest.score, verdict: latest.verdict };
+  const L = ladder(latest);                       // the same score and headline as the dashboard
+  const st = { checks: displaySystems(latest), zones: displayZones(latest), score: L.score, verdict: L.headline };
   const t0 = rows[0].clock;
   const S = { t: rows.map((r) => r.clock - t0) };
   for (const key of ['coolant_c', 'oil_pressure_bar', 'battery_v', 'fuel_level_pct', 'ltft_pct', 'rpm', 'speed_kph',
@@ -202,16 +204,16 @@ function Sheet({ latest, rows, events, wr, now }) {
   });
 
   // Alerts: first time each one fired, at its highest severity.
-  const alerts = events.filter((a) => a.t >= t0).map((a) => ({ ...a, t: a.t - t0 }))
+  const alerts = events.filter((a) => a.t >= t0).map((a) => { const w = plainAlert(a); return { ...w, severity: w.status, t: a.t - t0 }; })
     .sort((a, b) => RANK[b.severity] - RANK[a.severity] || a.t - b.t);
   const duration = S.t[S.t.length - 1];
 
   // Engine signature
   const sg = { classes: engine.classes || [], ensemble: engine.ensemble || [], votes: engine.votes || {},
-    verdict: { label: running ? engine.label : 'Engine off', confidence: running ? engine.confidence : 0 },
+    verdict: { label: running ? engineWords(engine) : 'Engine off', confidence: running ? engine.confidence : 0 },
     orders: latest.sig?.orders || { labels: [], amp: [] } };
   const k = running ? sg.ensemble.indexOf(Math.max(...sg.ensemble)) : 0;
-  const engineStatus = !running ? 'ok' : engine.status === 'unsure' ? 'info' : engine.status;
+  const engineStatus = !running ? 'ok' : st.checks.find((c) => c.id === 'engine')?.status ?? 'ok';
   const models = Object.entries(sg.votes).map(([name, p]) => {
     const j = p.indexOf(Math.max(...p));
     return { name, label: sg.classes[j], p: p[j], agree: j === k };
@@ -223,19 +225,19 @@ function Sheet({ latest, rows, events, wr, now }) {
     .reduce(worse, 'ok');
   const findings = [
     ...st.checks.filter((c) => c.status !== 'ok').map((c) => ({ status: c.status, what: c.name, why: c.detail, src: 'Key-on check' })),
-    ...alerts.map((a) => ({ status: a.severity, what: a.title, why: a.message, src: `Drive · ${fmtT(a.t)}` })),
+    ...alerts.map((a) => ({ status: a.severity, what: a.title, why: a.detail, src: `Drive · ${fmtT(a.t)}` })),
     ...tiles.filter((t) => t.status !== 'ok' && !alerts.length).map((t) => ({ status: t.status, what: t.name, why: `Worst reading ${t.shown.toFixed(t.d)} ${t.unit}`, src: 'Drive telemetry' })),
   ].sort((a, b) => RANK[b.status] - RANK[a.status]);
   const lead = findings[0];
 
   const actions = [...new Set([
-    ...alerts.flatMap((a) => a.actions || []),
+    ...alerts.flatMap((a) => [a.sub, ...(a.actions || []).slice(1)].filter(Boolean)),
     ...wr.components.filter((c) => c.health < 20).map((c) => `${c.name} at ${Math.round(c.health)}% — replace at the next service`),
     ...(engineStatus !== 'ok' ? [`Engine signature matches ${sg.verdict.label.toLowerCase()} — have the engine inspected`] : []),
   ])];
 
   const reportNo = `AP-${v.car_type.slice(0, 3).toUpperCase()}${v.unit}-${String(latest.seq ?? 0).slice(-4).padStart(4, '0')}-${now.toISOString().slice(2, 10).replace(/-/g, '')}`;
-  const scoreSt = scoreStatus(st.score);
+  const scoreSt = L.status;
 
   return (
     <article className="rp-sheet">
@@ -264,7 +266,7 @@ function Sheet({ latest, rows, events, wr, now }) {
       {/* ---- priority line */}
       <div className={`rp-banner ${overall}`} style={{ '--c': COL[overall] }}>
         <StatusIcon status={overall} size={16} />
-        <span className="rp-banner-tag">{overall === 'ok' ? 'All clear' : overall === 'critical' ? 'Action required' : 'Attention'}</span>
+        <span className="rp-banner-tag">{overall === 'ok' ? HEADLINE.none : overall === 'critical' ? HEADLINE.critical : L.rung !== 'none' ? L.headline : HEADLINE.warning}</span>
         <span className="rp-banner-text">
           {lead ? <><b>{lead.what}</b> — {lead.why}</> : 'No faults found in the key-on scan, the drive or the engine signature.'}
         </span>
@@ -404,13 +406,13 @@ function Sheet({ latest, rows, events, wr, now }) {
                   <line x1={(m * 60 / duration) * 400} x2={(m * 60 / duration) * 400} y1="13" y2="21" className="rp-track" vectorEffect="non-scaling-stroke" />
                 </g>
               ))}
-              {alerts.map((a) => <circle key={a.title} cx={(a.t / duration) * 400} cy="17" r="5" fill={COL[a.severity]} />)}
+              {alerts.map((a) => <circle key={a.raw} cx={(a.t / duration) * 400} cy="17" r="5" fill={COL[a.severity]} />)}
             </svg>
             <div className="rp-axis mono"><span>0 min</span><span>{(duration / 120).toFixed(0)}</span><span>{(duration / 60).toFixed(0)}</span></div>
             {alerts.length === 0 ? <div className="rp-empty">No safety rule fired during the drive.</div> : (
               <div className="rp-events">
                 {alerts.map((a) => (
-                  <div key={a.title} className="rp-event" style={{ '--c': COL[a.severity] }}>
+                  <div key={a.raw} className="rp-event" style={{ '--c': COL[a.severity] }}>
                     <span className="mono rp-event-t">{fmtT(a.t)}</span>
                     <div><b>{a.title}</b><div className="rp-small">{a.message}</div></div>
                     <Pill status={a.severity} />
