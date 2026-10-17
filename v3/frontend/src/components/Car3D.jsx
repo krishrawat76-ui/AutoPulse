@@ -16,6 +16,7 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { dequantize } from '../lib/dequantize.js';
 
 // Colours come from the theme tokens in styles.css (--car-*, and the ISA-18.2 priorities --p1/--p2/--p4;
 // healthy stays grey), read when the model is built, so it is rebuilt when the theme changes.
@@ -276,7 +277,8 @@ function styled(scene, zones, opts) {
 }
 
 function Model({ type, zones, onCenters, hideZones = false }) {
-  const { scene } = useGLTF(`/models/${type}.glb`);
+  const { scene: gltf } = useGLTF(`/models/${type}.glb`);
+  const scene = useMemo(() => dequantize(gltf), [gltf]);   // the GLBs are meshopt-quantized
   const key = JSON.stringify(zones || {});
   const theme = useTheme();
   const built = useMemo(() => styled(scene, zones, { hideZones }), [scene, key, hideZones, theme]); // eslint-disable-line

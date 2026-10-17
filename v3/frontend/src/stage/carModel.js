@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { dequantize } from '../lib/dequantize.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
@@ -22,18 +23,6 @@ import { cssVar } from '../theme.js';
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();                     // url -> Promise<THREE.Group>, so re-pairing a previous car is instant
 const aborts = new Map();                    // url -> AbortController while its download runs
-
-/** Positions as plain floats (meshopt-quantized models store normalized integers; the CPU code reads xyz). */
-function dequantize(root) {
-  root.traverse((o) => {
-    const a = o.geometry?.attributes?.position;
-    if (!a || (a.array instanceof Float32Array && !a.normalized && !a.isInterleavedBufferAttribute)) return;
-    const f = new Float32Array(a.count * 3);
-    for (let i = 0; i < a.count; i++) { f[3 * i] = a.getX(i); f[3 * i + 1] = a.getY(i); f[3 * i + 2] = a.getZ(i); }
-    o.geometry.setAttribute('position', new THREE.BufferAttribute(f, 3));
-  });
-  return root;
-}
 
 /** The parsed glTF scene for one URL, fetched once per session. onStage(name): timing marks. */
 export function loadScene(url, { onStage } = {}) {
