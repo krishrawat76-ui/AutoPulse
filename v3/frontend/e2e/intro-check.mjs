@@ -53,7 +53,7 @@ for (const [W, H] of [[1440, 900], [1280, 800]]) {
   await ctx.addInitScript(recorder);
   const page = await ctx.newPage();
   const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('pageerror', (e) => errors.push(`${e} @ ${page.url()} ${(e.stack ?? '').split('\n').slice(1, 4).join(' ')}`));
 
   // ---- first launch: full intro, from the middle of the page, through the nav link
   const { clickedAt, landingDots } = await launchFromLanding(page);

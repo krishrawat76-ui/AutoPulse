@@ -9,7 +9,7 @@ import { line } from 'd3-shape';
 import { useWidth } from '../../components/charts/useWidth.js';
 
 const SPAN = 180;
-const M = { l: 64, r: 18, t: 44, b: 26 };            // left gutter: the lane axes and their labels fit inside the card
+const M = { l: 64, r: 18, t: 50, b: 26 };            // top: two rows of event labels; left gutter: the lane axes and their labels fit inside the card
 const DEV_H = 112, GAP = 22, CLS_H = 52, STRIP = 8;
 const SEV = { critical: 'var(--p1)', warning: 'var(--p2)', info: 'var(--p4)' };
 
@@ -42,21 +42,26 @@ function firstCrossing(rows, thr, onset) {
 
 /**
  * Event labels without collisions (B14): each label is kept inside [x0, x1]; one that would overlap a label
- * already placed moves one line down (up to `drop` lines), else it is left out. Higher priority goes first.
+ * already placed tries the other side of its line, then one line down (up to `drop` lines), else it is left out.
+ * Higher priority goes first. A line is 15 px: an 11 px mono label's box is about 14 px tall.
  * labels: [{ key, x, y, text, anchor: 'start' | 'end', prio, cls }] -> the placed ones, with their final x/y.
  */
 const textW = (t, px = 6.6) => t.length * px + 4;
-function placeLabels(labels, x0, x1, { line = 12, drop = 2 } = {}) {
+function placeLabels(labels, x0, x1, { line = 15, drop = 1 } = {}) {
   const out = [];
+  // a label's left edge on one side of its line, kept inside the card
+  const fit = (l, anchor, w) => {
+    const at = anchor === l.anchor ? l.x : l.flipX ?? l.x;
+    return [anchor, Math.min(Math.max(anchor === 'end' ? at - w : at, x0), x1 - w)];
+  };
   for (const l of [...labels].sort((a, b) => b.prio - a.prio)) {
     const w = textW(l.text);
-    let anchor = l.anchor;
-    let left = anchor === 'end' ? l.x - w : l.x;
-    if (left < x0) { anchor = 'start'; left = Math.max(x0, l.flipX ?? left); }     // flip into the card
-    if (left + w > x1) { anchor = 'end'; left = Math.min(x1, l.flipX ?? x1) - w; }
-    for (let k = 0; k <= drop; k++) {
+    const other = l.anchor === 'end' ? 'start' : 'end';
+    const tries = [];
+    for (let k = 0; k <= drop; k++) for (const a of [l.anchor, other]) tries.push([k, ...fit(l, a, w)]);
+    for (const [k, anchor, left] of tries) {
       const y = l.y + k * line;
-      const box = [left, y - 9, left + w, y + 3];
+      const box = [left, y - 11, left + w, y + 4];
       if (!out.some((o) => box[0] < o.box[2] && box[2] > o.box[0] && box[1] < o.box[3] && box[3] > o.box[1])) {
         out.push({ ...l, y, anchor, tx: anchor === 'end' ? left + w : left, box });
         break;
@@ -108,7 +113,7 @@ export default function Timeline({ rows, frames, now, threshold, onset, inspect,
     // recent markers sit near the right edge: their labels go on the left of the line there
     ...markers.map(([c, label, prio]) => {
       const left = x(c) > W - 240;
-      return { key: label, x: left ? x(c) - 4 : x(c) + 4, flipX: left ? x(c) + 4 : x(c) - 4, y: M.t - 30, text: `${label} · ${ago(c)}`,
+      return { key: label, x: left ? x(c) - 4 : x(c) + 4, flipX: left ? x(c) + 4 : x(c) - 4, y: M.t - 38, text: `${label} · ${ago(c)}`,
         anchor: left ? 'end' : 'start', prio, cls: 'lab-tl__marker-label' };
     }),
     ...(seenFrom != null && seenFrom > now - SPAN ? [{ key: 'unseen', x: x(seenFrom) - 6, flipX: x(seenFrom) + 6, y: clsBot - 2,

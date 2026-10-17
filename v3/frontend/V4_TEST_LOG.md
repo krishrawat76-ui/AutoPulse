@@ -43,3 +43,65 @@ vibration live 19 frames · CSV analyze · Insights · Evidence 11 tables · Ask
 | Single-port mode (`:8000`) | `/` 200, `/dashboard` 200, `/models/paint/sedan.glb` 200 (1.97 MB), `/audio/idle.mp3` 200, `/audio/starter.mp3` 200 |
 | Lighthouse 12.8 desktop, `:8000/dashboard` | performance 83 (FCP 1.6 s, LCP 2.1 s, TBT 0 ms, CLS 0.002). The mobile preset (4x CPU, slow 4G) scores 23: the brief's target is a MacBook |
 | `git diff --stat main` outside `frontend/` | `blender/convert_models.py` (additive `--paint`), `docs/V4_BACKEND_CONTRACT.md` (new) |
+
+## Bug B6: the car takes too long to appear (17 Oct 2026)
+
+Measured with `node e2e/load-timing.mjs [--throttle]`: the median of 3 runs, in ms from DOMContentLoaded, on
+`/dashboard?page=overview`. The marks come from `src/lib/timing.js` (`window.__apTiming`). "Throttled" means 4x CPU
+and 40 Mbit/s with 20 ms latency. The ~8 s seen on the target laptop did not reproduce on this M4, so throttling is the
+stand-in for it.
+
+| Run (throttled) | Before: full fade-in | After: car visible | After: full fade-in |
+|---|---|---|---|
+| dev, cold cache | 2910 | 1410 | 1843 |
+| dev, warm | 1589 | — | 1064 |
+| single-port `:8000`, cold | 2395 | — | 1447 |
+| single-port `:8000`, warm | 1204 | — | 835 |
+| re-style hitch (zone or theme change) | ~300 | | 0 on 3 of 4 rows; 52 on dev cold, taken from the theme switch's style recalculation |
+
+Unthrottled, after the fix: dev cold 765, warm 703; single-port cold 690, warm 683; re-style hitch 0.
+
+There is one GLB request per run, and it starts before DOMContentLoaded (the `<link rel=preload>` in
+`dashboard.html`).
+
+What changed:
+- The last car type is preloaded.
+- The car is built once per type. Zone and theme changes only re-colour the materials.
+- Feature edges and silhouette adjacency are computed in a Web Worker. The outline then fades in over 0.2 s.
+- The first fade-in takes 0.5 s.
+- The x-ray GLBs are meshopt-compressed.
+
+| x-ray GLB | Original (`blender/out/`) | meshopt (`public/models/`) |
+|---|---|---|
+| coupe | 3.35 MB | 1.05 MB |
+| hatchback | 0.37 MB | 0.13 MB |
+| pickup | 0.86 MB | 0.31 MB |
+| sedan | 3.86 MB | 1.25 MB |
+| suv | 4.46 MB | 1.35 MB |
+| total | 12.9 MB | 4.1 MB |
+
+`scripts/build-xray.sh` rebuilds `public/models/` from `blender/out/`. The originals are what
+`blender/convert_models.py` writes, and they are also in git history. The new hashes:
+
+```
+12686f9c4eb96a73c85ec6fe3eb5886d774476b3  coupe.glb
+c2f2d2d8b36b9548bb632d23721b1ed9d3680e60  hatchback.glb
+21347de69617ee10df81261116f77a546dfb84df  pickup.glb
+69a68ded3c0818e30bad33fb1ebe6fd27dda739b  sedan.glb
+80c527ee9fe198de95d1d2875e985ce888bbcf22  suv.glb
+```
+
+Checks after the change:
+- `scripts/check-paint-alignment.mjs`: 5 / 5 within 0.02 cm.
+- Pinned-pose screenshots before and after meshopt: Cockpit 0.14 % and Signature dive 0.16 % of pixels differ by
+  more than 24/255. They look the same.
+- `tests/carGeometry.test.js`: the worker's feature edges match three's `EdgesGeometry` on 4 shapes.
+- `npm test`: 56 / 56.
+- `e2e/v4-check.mjs`: all passed.
+- `e2e/intro-check.mjs`: all passed (full intro 6.46 s).
+
+Fixed in the same commit:
+- Since B2, Escape and letter keys gave `Number(key)` = NaN, which passed the tab-key guard (a page error during the
+  intro skip).
+- The B14 event labels could still overlap when the two markers were about 10 s apart. Rows are now 15 px, and a
+  label tries the other side of its line before it drops a row.

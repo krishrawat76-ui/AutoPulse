@@ -49,9 +49,10 @@ function createStore() {
 
 /**
  * Wraps the shell. type: the paired car type (null before one is known); zones: the zone statuses the
- * pages already compute (after the severity ladder); theme: re-styles the linework; backdrop: drawn behind the canvas.
+ * pages already compute (after the severity ladder); theme: re-styles the linework; backdrop: drawn behind the canvas;
+ * hint: the last paired car type (localStorage), downloaded before the live link says which car this is.
  */
-export function CarStageProvider({ type, zones, theme, backdrop = null, children }) {
+export function CarStageProvider({ type, hint = null, zones, theme, backdrop = null, children }) {
   const store = useMemo(createStore, []);
   const zonesKey = JSON.stringify(zones ?? {});
   useEffect(() => {
@@ -61,7 +62,7 @@ export function CarStageProvider({ type, zones, theme, backdrop = null, children
     <StageCtx.Provider value={store}>
       {backdrop}
       <Suspense fallback={null}>
-        <StageCanvas store={store} type={type} zonesKey={zonesKey} theme={theme} />
+        <StageCanvas store={store} type={type} hint={hint} zonesKey={zonesKey} theme={theme} />
       </Suspense>
       {children}
     </StageCtx.Provider>

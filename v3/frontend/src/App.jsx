@@ -14,6 +14,7 @@ import { CarStageProvider, PageScope, useStage } from './stage/stage.jsx';
 import { transitionFor } from './stage/director.js';
 import Backdrop from './components/Backdrop.jsx';
 import { createScrollMemory } from './lib/scrollMemory.js';
+import { mark } from './lib/timing.js';
 import Doorway from './components/Doorway.jsx';
 import Credits from './components/Credits.jsx';
 import Intro, { INTRO_MODE, lastCar } from './intro/Intro.jsx';
@@ -156,7 +157,7 @@ function Shell() {
     const on = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || typing(document.activeElement)) return;
       const n = Number(e.key);
-      if (n < 1 || n > PAGES.length) return;
+      if (!(n >= 1 && n <= PAGES.length)) return;     // other keys (Escape, letters) are NaN: ignore them
       setPage(PAGES[n - 1].id);
       // B2: a tab chosen by key moves the keyboard focus with it, so the ring never sits on the old tab
       requestAnimationFrame(() => railBtns.current[n - 1]?.focus({ preventScroll: true }));
@@ -289,10 +290,11 @@ function StageRoot({ children }) {
   const theme = useTheme();
   const v = latest?.vehicle || link.vehicle;
   const zones = latest ? displayZones(latest) : {};
+  if (latest) mark('ws');
   useEffect(() => {                       // the launch intro shows this car before the live link says which is paired
     if (v?.car_type) { try { localStorage.setItem('ap-last-car', v.car_type); } catch { /* storage blocked */ } }
   }, [v?.car_type]);
-  return <CarStageProvider type={v?.car_type ?? (INTRO_MODE ? lastCar() : null)} zones={zones} theme={theme} backdrop={<Backdrop />}>{children}</CarStageProvider>;
+  return <CarStageProvider type={v?.car_type ?? (INTRO_MODE ? lastCar() : null)} hint={lastCar()} zones={zones} theme={theme} backdrop={<Backdrop />}>{children}</CarStageProvider>;
 }
 
 export default function App() {

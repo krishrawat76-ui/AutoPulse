@@ -6,10 +6,13 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { cssVar } from '../theme.js';
 import { Director, poseFor } from './director.js';
-import { applyLayers, buildCar, clipCar, disposeCar, geometryOf, loadScene, makeFloor, palette, xrayUrl } from './carModel.js';
+import { abortScene, applyLayers, buildCar, clipCar, disposeCar, geometryOf, loadScene, makeFloor, palette, styleCar, xrayUrl } from './carModel.js';
 import { createIntro } from '../intro/introScene.js';
+import { mark } from '../lib/timing.js';
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// a direct load of a tab without the car downloads nothing early (dashboard.html skips its preload too)
+const NO_CAR_START = /[?&]page=(drive|insights|evidence)(&|$)/.test(location.search);
 const SHOT_KEY = (s) => `${s.shot}:${s.zone ?? ''}`;
 
 /** The transition to play when a shot changes without a tab switch (pairing, a Health check selection…). */
@@ -22,7 +25,7 @@ function inferred(prev, next) {
   return { kind: 'glide', dur: 1200 };
 }
 
-function Scene({ store, type, zonesKey, theme, want, setLoop }) {
+function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
   const { scene, camera, size, gl } = useThree();
   const intro = useRef(null);          // the launch intro while it plays: { ctl, mode, start, handed }
   const [introOn, setIntroOn] = useState(false);
@@ -45,29 +48,55 @@ function Scene({ store, type, zonesKey, theme, want, setLoop }) {
     return () => { scene.remove(f.group); f.dispose(); scene.fog = null; };
   }, [scene, theme]);
 
-  // the car: only the paired type, only once a page wants it; zone or theme changes rebuild it in place,
+  const zonesRef = useRef(zonesKey);
+  zonesRef.current = zonesKey;
+
+  // B6: start the download as soon as any type is known: the last paired car (dashboard.html already preloads
+  // it) before the live link says which car this is. If the link reports another car, that download stops.
+  const early = useRef(null);
+  useEffect(() => {
+    if (type || !hint || NO_CAR_START) return;
+    early.current = hint;
+    loadScene(xrayUrl(hint), { onStage: mark }).catch(() => {});
+  }, [hint, type]);
+  useEffect(() => {
+    if (type && early.current && early.current !== type) abortScene(xrayUrl(early.current));
+    if (type) early.current = null;
+  }, [type]);
+
+  // the car: built once per type, only once a page wants it (zones and theme only re-style it, below);
   // a different type cross-fades (out 0.4 s, in 0.6 s)
   useEffect(() => {
     if (!type || !want) return undefined;
     let dead = false;
-    loadScene(xrayUrl(type)).then((gltf) => {
+    loadScene(xrayUrl(type), { onStage: mark }).then((gltf) => {
       if (dead) return;
-      const built = buildCar(gltf, JSON.parse(zonesKey), palette());
+      const built = buildCar(gltf, JSON.parse(zonesRef.current), palette());
+      mark('built');
       scene.add(built.root);
       const list = cars.current;
       const cur = list[list.length - 1];
       const entry = { built, geo: geometryOf(built), type, alpha: 1, target: 1 };
-      if (cur && cur.type === type) {              // same car, new styling: swap in place
+      if (cur && cur.type === type) {              // the same car again (should not happen): swap in place
         disposeCar(cur.built);
         list[list.length - 1] = entry;
       } else {
         if (cur) { cur.target = 0; entry.alpha = 0; }
         list.push(entry);
       }
+      built.ready.then(() => { mark('outlines'); store.wake(); });
       store.wake();
-    }, (e) => console.warn('car model failed to load', e));
+    }, (e) => { if (e?.name !== 'AbortError') console.warn('car model failed to load', e); });
     return () => { dead = true; };
-  }, [type, zonesKey, theme, want, scene, store]);
+  }, [type, want, scene, store]);
+
+  // zone statuses and the theme re-colour the car in place: no rebuild, no hitch
+  useEffect(() => {
+    const C = palette();
+    const zones = JSON.parse(zonesKey);
+    cars.current.forEach((c) => styleCar(c.built, zones, C));
+    store.wake();
+  }, [zonesKey, theme, store]);
 
   useEffect(() => () => cars.current.forEach((c) => disposeCar(c.built)), []);
 
@@ -90,7 +119,7 @@ function Scene({ store, type, zonesKey, theme, want, setLoop }) {
       if (reducedMotion() && t.kind !== 'slide') t = { ...t, kind: 'fade', dur: 250 };
       if (!director.state && spec.shot !== 'away') {                 // first car on screen: fade it in
         director.state = { ...poseFor(spec, ctx), opacity: 0 };
-        if (t.kind === 'slide' || t.kind === 'lightsDown' || t.kind === 'reframe') t = { kind: 'lightsUp', dur: 900 };
+        if (t.kind === 'slide' || t.kind === 'lightsDown' || t.kind === 'reframe') t = { kind: 'lightsUp', dur: 500 };   // B6: 0.5 s
       }
       if (SHOT_KEY(spec) !== SHOT_KEY(shotSeen.current) || store.pending) {
         director.set(spec, t, ctx, now);
@@ -117,6 +146,7 @@ function Scene({ store, type, zonesKey, theme, want, setLoop }) {
     syncControls(ctl.current, director, camera, now, ctx);
 
     const s = director.update(now, dt, ctx);
+    if (s && store.debugPose) Object.assign(s, store.debugPose);    // debug / e2e: pin the camera for comparable frames
     if (s) {
       const ce = Math.cos(s.el);
       camera.position.set(s.tx + s.dist * ce * Math.sin(s.az), s.ty + s.dist * Math.sin(s.el), s.tz + s.dist * ce * Math.cos(s.az));
@@ -135,8 +165,10 @@ function Scene({ store, type, zonesKey, theme, want, setLoop }) {
       const rate = c.target > c.alpha ? dt / 0.6 : dt / 0.4;
       if (c.alpha !== c.target) { c.alpha = c.target > c.alpha ? Math.min(c.target, c.alpha + rate) : Math.max(c.target, c.alpha - rate); fading = true; }
       const op = (s?.opacity ?? 0) * c.alpha;
+      if (op > 0.02) mark('visible');
+      if (op > 0.99 && !window.__apTiming?.full) { mark('full'); store.log.push({ kind: 'timing', ...window.__apTiming }); }
       if (op > 0.002) c.built.silhouettes.forEach((sil) => sil.update(camWorld));
-      applyLayers(c.built, s?.xray ?? 0, op, pulse);
+      if (applyLayers(c.built, s?.xray ?? 0, op, pulse)) fading = true;          // the outlines fading in
     }
     for (let i = list.length - 2; i >= 0; i--) {
       if (list[i].alpha <= 0) { disposeCar(list[i].built); list.splice(i, 1); }
@@ -361,7 +393,7 @@ function syncControls(c, director, camera, now, ctx) {
   }
 }
 
-export default function StageCanvas({ store, type, zonesKey, theme }) {
+export default function StageCanvas({ store, type, hint, zonesKey, theme }) {
   const [loop, setLoopState] = useState('always');
   const [want, setWant] = useState(false);
   const setLoop = (on) => setLoopState(on ? 'always' : 'demand');
@@ -383,7 +415,7 @@ export default function StageCanvas({ store, type, zonesKey, theme }) {
         gl.domElement.setAttribute('aria-label', 'The paired car, drawn as a see-through technical illustration');
       }}
       style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0 }}>
-      <Scene store={store} type={type} zonesKey={zonesKey} theme={theme} want={want} setLoop={setLoop} />
+      <Scene store={store} type={type} hint={hint} zonesKey={zonesKey} theme={theme} want={want} setLoop={setLoop} />
     </Canvas>
   );
 }

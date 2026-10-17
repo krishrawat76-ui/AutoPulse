@@ -7,27 +7,57 @@
 //   skins  fresnel skins (uniform k)                          lerp(1, 0.25, xray)
 //   hot    zone and tyre lines (not the pulsing ones)         min(1, base * lerp(1, 1.35, xray))
 // and one more multiplier on everything: the car's opacity (lights down / up, car-type cross-fade).
+// v4 bug B6: the car is built once per type. Zone statuses and the theme only re-style it (styleCar), and the
+// heavy geometry (feature edges, silhouette adjacency) is computed in a Web Worker: the design lines show at
+// once, the outlines and part edges fade in over 0.2 s when the worker is done.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { cssVar } from '../theme.js';
 
 // ------------------------------------------------------------------ loading: only the car that is paired
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();                     // url -> Promise<THREE.Group>, so re-pairing a previous car is instant
+const aborts = new Map();                    // url -> AbortController while its download runs
 
-/** The parsed glTF scene for one URL, fetched once per session. */
-export function loadScene(url) {
+/** Positions as plain floats (meshopt-quantized models store normalized integers; the CPU code reads xyz). */
+function dequantize(root) {
+  root.traverse((o) => {
+    const a = o.geometry?.attributes?.position;
+    if (!a || (a.array instanceof Float32Array && !a.normalized && !a.isInterleavedBufferAttribute)) return;
+    const f = new Float32Array(a.count * 3);
+    for (let i = 0; i < a.count; i++) { f[3 * i] = a.getX(i); f[3 * i + 1] = a.getY(i); f[3 * i + 2] = a.getZ(i); }
+    o.geometry.setAttribute('position', new THREE.BufferAttribute(f, 3));
+  });
+  return root;
+}
+
+/** The parsed glTF scene for one URL, fetched once per session. onStage(name): timing marks. */
+export function loadScene(url, { onStage } = {}) {
   if (!cache.has(url)) {
-    const p = new Promise((resolve, reject) => loader.load(url, (g) => resolve(g.scene), undefined, reject));
-    p.catch(() => cache.delete(url));
+    onStage?.('glbStart');
+    const ctl = new AbortController();
+    aborts.set(url, ctl);
+    const base = url.slice(0, url.lastIndexOf('/') + 1);
+    const p = fetch(url, { credentials: 'same-origin', signal: ctl.signal })
+      .then((r) => { if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`); return r.arrayBuffer(); })
+      .then((buf) => { onStage?.('glbFetched'); return loader.parseAsync(buf, base); })
+      .then((g) => { onStage?.('glbParsed'); aborts.delete(url); return dequantize(g.scene); });
+    p.catch(() => { cache.delete(url); aborts.delete(url); });
     cache.set(url, p);
   }
   return cache.get(url);
+}
+
+/** Stop a download that is no longer wanted (the live link reports a different car than the one preloaded). */
+export function abortScene(url) {
+  aborts.get(url)?.abort();
+  aborts.delete(url);
+  cache.delete(url);
+  document.querySelector(`link[rel="preload"][href="${url}"]`)?.remove();
 }
 export const xrayUrl = (type) => `/models/${type}.glb`;
 
@@ -54,19 +84,29 @@ export const palette = () => ({
   lightFront: cssVar('--car-light-front'), lightRear: cssVar('--car-light-rear'),
 });
 
-const styles = (c) => ({
-  outline: { color: c.ink, vis: [[5, 0.06], [2.2, 1]], hid: [[1.2, 0.16]] },
-  tyreOutline: { color: c.ink, vis: [[1.8, 0.92]], hid: [[1, 0.26]] },
-  body: { color: c.ink, vis: [[1, 0.5]], hid: [[1, 0.08]] },
-  flow: { color: c.ink, vis: [[0.8, 0.12]], hid: [] },
-  section: { color: c.ink, vis: [[0.8, 0.16]], hid: [[0.8, 0.04]] },
-  glass: { color: c.glass, vis: [[1, 0.6]], hid: [[1, 0.1]] },
-  interior: { color: c.interior, vis: [[1.1, 0.72]], hid: [[1, 0.24]] },
-  detail: { color: c.part, vis: [[1, 0.62]], hid: [[1, 0.16]] },
-  part: { color: c.part, vis: [[1.1, 0.8]], hid: [[1, 0.3]] },
-  zone: { color: c.zone, vis: [[1.1, 0.7]], hid: [[1, 0.36]] },
-});
-const badStyle = (c) => ({ color: c, vis: [[5, 0.25], [1.7, 1]], hid: [[5, 0.2], [1.5, 0.9]] });
+// [width px, opacity] per pass. v / gv: the line and its glow where the body does not hide it; h / gh: where
+// it does. A zone that is not OK draws every zone and tyre line with the alarm passes (BAD) in its colour.
+const NORMAL = {
+  outline: { gv: [5, 0.06], v: [2.2, 1], h: [1.2, 0.16] },
+  tyreOutline: { v: [1.8, 0.92], h: [1, 0.26] },
+  body: { v: [1, 0.5], h: [1, 0.08] },
+  flow: { v: [0.8, 0.12] },
+  section: { v: [0.8, 0.16], h: [0.8, 0.04] },
+  glass: { v: [1, 0.6], h: [1, 0.1] },
+  interior: { v: [1.1, 0.72], h: [1, 0.24] },
+  detail: { v: [1, 0.62], h: [1, 0.16] },
+  part: { v: [1.1, 0.8], h: [1, 0.3] },
+  zone: { v: [1.1, 0.7], h: [1, 0.36] },
+  lightFront: { gv: [3, 0.25], v: [1, 0.9], h: [1, 0.2] },
+  lightRear: { gv: [3, 0.25], v: [1, 0.9], h: [1, 0.2] },
+};
+const BAD = { gv: [5, 0.25], v: [1.7, 1], gh: [5, 0.2], h: [1.5, 0.9] };
+const STATUSFUL = new Set(['zone', 'part', 'tyreOutline']);     // these follow their zone's status
+const INK = { outline: 'ink', tyreOutline: 'ink', body: 'ink', flow: 'ink', section: 'ink', glass: 'glass', interior: 'interior',
+  detail: 'part', part: 'part', zone: 'zone', lightFront: 'lightFront', lightRear: 'lightRear' };
+const LAYER = { outline: 'shell', body: 'shell', glass: 'shell', detail: 'shell', lightFront: 'shell', lightRear: 'shell',
+  flow: 'flow', section: 'flow', interior: 'inner', zone: 'hot', part: 'hot', tyreOutline: 'hot' };
+const SLOTS = ['gv', 'v', 'gh', 'h'];
 
 function zoneOf(obj) {
   for (let o = obj; o; o = o.parent) {
@@ -90,7 +130,6 @@ function groupOf(o, zone) {
   if (zone) return zone.startsWith('tyre') ? 'part' : 'zone';
   return 'detail';
 }
-const LAYER_OF = { body: 'shell', glass: 'shell', detail: 'shell', flow: 'flow', section: 'flow', interior: 'inner', part: 'hot', zone: 'hot' };
 
 /** Linear fog, but fading alpha instead of tinting: lines dissolve into whatever is behind the canvas. */
 function fadeWithDepth(material) {
@@ -132,57 +171,48 @@ const skin = (color, base, rim) => new THREE.ShaderMaterial({
   uniforms: { color: { value: new THREE.Color(color) }, base: { value: base }, rim: { value: rim }, k: { value: 1 } },
   vertexShader: SKIN_VS, fragmentShader: SKIN_FS, transparent: true, depthWrite: false, clipping: true,
 });
-const positionsOf = (geo) => (geo.index ? geo.toNonIndexed() : geo).attributes.position.array;
+/** xyz as a fresh Float32Array (copies; works for indexed, interleaved and quantized attributes). */
+function floatPositions(attr) {
+  const f = new Float32Array(attr.count * 3);
+  for (let i = 0; i < attr.count; i++) { f[3 * i] = attr.getX(i); f[3 * i + 1] = attr.getY(i); f[3 * i + 2] = attr.getZ(i); }
+  return f;
+}
+/** Segment positions of a line object (LINES primitive, indexed or not). */
+function linePositions(geo) {
+  const p = geo.attributes.position;
+  if (!geo.index) return floatPositions(p);
+  const idx = geo.index.array;
+  const out = new Float32Array(idx.length * 3);
+  for (let i = 0; i < idx.length; i++) { out[3 * i] = p.getX(idx[i]); out[3 * i + 1] = p.getY(idx[i]); out[3 * i + 2] = p.getZ(idx[i]); }
+  return out;
+}
+const meshArrays = (g) => ({ pos: floatPositions(g.attributes.position), index: g.index ? Uint32Array.from(g.index.array) : null });
 
-/** View-dependent outline: edges where a face turned towards the camera meets one turned away. */
+// ------------------------------------------------------------------ the worker (one per session)
+let worker = null;
+let seq = 0;
+const pending = new Map();
+/** Run the heavy geometry jobs in the worker, or inline where workers are unavailable. */
+function runJobs(jobs) {
+  if (typeof Worker === 'undefined') return import('./carGeometry.js').then((m) => m.computeCar(jobs));
+  if (!worker) {
+    worker = new Worker(new URL('./carWorker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = (e) => { pending.get(e.data.id)?.(e.data.r); pending.delete(e.data.id); };
+  }
+  const id = ++seq;
+  const transfer = [];
+  for (const j of jobs.edges) { transfer.push(j.pos.buffer); if (j.index) transfer.push(j.index.buffer); }
+  for (const j of jobs.sils) for (const pt of j.parts) { transfer.push(pt.pos.buffer); if (pt.index) transfer.push(pt.index.buffer); }
+  return new Promise((resolve) => { pending.set(id, resolve); worker.postMessage({ id, jobs }, transfer); });
+}
+
+/** View-dependent outline: edges where a face turned towards the camera meets one turned away. The adjacency
+ *  comes precomputed (carGeometry.silhouetteData); each frame only the facing test runs. */
 class Silhouette {
-  constructor(meshes, host, style, layer, maxOut = 6000) {
-    const parts = meshes.map((m) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', m.geometry.attributes.position.clone());
-      if (m.geometry.index) g.setIndex(m.geometry.index.clone());
-      return g;
-    });
-    const g = mergeVertices(parts.length > 1 ? mergeGeometries(parts) : parts[0], 1e-4);
-    const P = g.attributes.position.array;
-    const I = g.index ? g.index.array : Uint32Array.from({ length: P.length / 3 }, (_, i) => i);
-    const nf = I.length / 3;
-    this.P = P;
-    this.N = new Float32Array(nf * 3);
-    this.C = new Float32Array(nf * 3);
-    const edges = new Map();
-    const ea = [], eb = [], f1 = [], f2 = [];
-    const v = (k) => [P[3 * k], P[3 * k + 1], P[3 * k + 2]];
-    for (let f = 0; f < nf; f++) {
-      const ia = I[3 * f], ib = I[3 * f + 1], ic = I[3 * f + 2];
-      const a = v(ia), b = v(ib), c = v(ic);
-      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-      const wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
-      this.N.set([uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx], 3 * f);
-      this.C.set([(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3], 3 * f);
-      for (const [p, q] of [[ia, ib], [ib, ic], [ic, ia]]) {
-        const key = p < q ? p * 4194304 + q : q * 4194304 + p;
-        const e = edges.get(key);
-        if (e === undefined) { edges.set(key, ea.length); ea.push(p); eb.push(q); f1.push(f); f2.push(-1); }
-        else if (f2[e] === -1) f2[e] = f;
-      }
-    }
-    g.dispose();
-    parts.forEach((x) => x.dispose());
-    Object.assign(this, { ea, eb, f1, f2, nf, facing: new Uint8Array(nf), host, max: maxOut });
+  constructor(data, host, maxOut = 6000) {
+    Object.assign(this, data, { facing: new Uint8Array(data.nf), host, max: maxOut });
     this.geo = new LineSegmentsGeometry().setPositions(new Float32Array(maxOut * 6));
     this.geo.instanceCount = 0;
-    this.lines = [];
-    for (const [passes, hidden] of [[style.vis, false], [style.hid, true]]) {
-      for (const [width, opacity] of passes) {
-        const m = lineMat(style.color, width, opacity, hidden);
-        layer.push([m, opacity]);
-        const l = new LineSegments2(this.geo, m);
-        l.renderOrder = hidden ? 2 : 4;
-        l.frustumCulled = false;
-        this.lines.push(l);
-      }
-    }
     this.cam = new THREE.Vector3();
     this.last = new THREE.Vector3(Infinity, 0, 0);
   }
@@ -210,37 +240,75 @@ class Silhouette {
   }
 }
 
+/** One line set's passes as LineSegments2 objects, registered for styling and fading. */
+function addLines(built, o, geo, role, zone, { child = true, phase2 = false, order = 3 } = {}) {
+  const slots = STATUSFUL.has(role) ? SLOTS : SLOTS.filter((k) => NORMAL[role][k]);
+  for (const slot of slots) {
+    const hidden = slot === 'h' || slot === 'gh';
+    const m = lineMat('#ffffff', 1, 0, hidden);
+    if (built.clip) m.clippingPlanes = built.clip;
+    const l = new LineSegments2(geo, m);
+    l.renderOrder = hidden ? 2 : order;
+    l.frustumCulled = false;
+    if (child) o.add(l);
+    else { l.position.copy(o.position); l.quaternion.copy(o.quaternion); l.scale.copy(o.scale); o.parent.add(l); }
+    built.owned.push(m);
+    built.lines.push({ m, obj: l, role, slot, zone, layer: LAYER[role], base: 0, bad: false, phase2 });
+  }
+}
+
 /**
- * Build the styled car from a loaded glTF scene and the zone statuses ({ engine: 'warning', … }).
- * Returns { root, layers, pulsing, centers, silhouettes, owned } where owned lists every geometry and
- * material created here (the glTF's own geometry is shared with the cache and never disposed).
+ * Colour the car for these zone statuses and this palette: line widths, opacities and colours, which passes
+ * show, the alarm fills, the skins. Cheap: nothing is rebuilt (zone changes and theme switches call it).
+ */
+export function styleCar(built, zones, C = palette()) {
+  built.zones = zones; built.C = C;
+  const statusOf = (z) => (z ? zones?.[z] || 'ok' : 'ok');
+  for (const e of built.lines) {
+    const status = statusOf(e.zone);
+    const bad = STATUSFUL.has(e.role) && status !== 'ok';
+    const st = bad ? BAD[e.slot] : NORMAL[e.role][e.slot];
+    e.obj.visible = !!st;
+    e.bad = bad;
+    if (!st) continue;
+    e.m.linewidth = st[0];
+    e.base = st[1];
+    e.m.color.set(bad ? C.status[status] || C.status.warning : C[INK[e.role]]);
+  }
+  for (const f of built.fills) {
+    const status = statusOf(f.zone);
+    f.bad = status !== 'ok';
+    f.mesh.visible = f.bad;
+    f.m.color.set(C.status[status] || C.status.ok);
+  }
+  for (const f of built.lightFills) f.m.color.set(C[f.role]);
+  for (const sk of built.skins) sk.m.uniforms.color.value.set(C[sk.role]);
+}
+
+/**
+ * Build the car from a loaded glTF scene. Returns at once with the cheap parts (skins, fills, design lines);
+ * built.ready resolves when the worker's part edges and outlines have been added (they fade in over 0.2 s).
+ * built: { root, lines, fills, lightFills, skins, centers, silhouettes, owned, ready }. owned lists every
+ * geometry and material created here (the glTF's own geometry is shared with the cache and never disposed).
  */
 export function buildCar(scene, zones, C = palette()) {
-  const STYLE = styles(C);
   const root = scene.clone(true);
-  const layers = { shell: [], flow: [], inner: [], hot: [], skins: [] };
-  const pulsing = [];
-  const centers = {};
-  const owned = [];
+  const built = { root, lines: [], fills: [], lightFills: [], skins: [], centers: {}, silhouettes: [], owned: [], clip: null, phase2At: 0 };
   const box = new THREE.Box3();
-  const jobs = [];
   const extra = [];
   const shell = [];
   const tyres = [];
+  const edgeJobs = [];
   let engineBox = null;
   root.updateMatrixWorld(true);
   root.traverse((o) => {
     const zone = zoneOf(o);
-    const status = zone ? zones?.[zone] || 'ok' : null;
-    const bad = !!status && status !== 'ok';
-    const sc = C.status[status] || C.status.ok;
     const group = groupOf(o, zone);
-    const style = bad ? badStyle(sc) : STYLE[group];
-    const layer = zone ? 'hot' : LAYER_OF[group];
-
-    if (o.isLine) {
+    if (o.isLine) {                                   // design lines from Blender: drawn at once
       o.visible = false;
-      jobs.push([o, positionsOf(o.geometry), style, bad, layer]);
+      const geo = new LineSegmentsGeometry().setPositions(linePositions(o.geometry));
+      built.owned.push(geo);
+      addLines(built, o, geo, group, zone, { child: false });
       return;
     }
     if (!o.isMesh) return;
@@ -248,7 +316,7 @@ export function buildCar(scene, zones, C = palette()) {
     if (zone && (mat === 'Zone' || mat === 'Tyre')) {
       box.setFromObject(o);
       const c = box.getCenter(new THREE.Vector3());
-      centers[zone] = mat === 'Tyre' || !centers[zone] ? c : centers[zone].lerp(c, 0.5);
+      built.centers[zone] = mat === 'Tyre' || !built.centers[zone] ? c : built.centers[zone].lerp(c, 0.5);
       if (zone === 'engine' && mat === 'Zone') engineBox = engineBox ? engineBox.union(box) : box.clone();
     }
     if (under(o, 'body')) {
@@ -256,98 +324,99 @@ export function buildCar(scene, zones, C = palette()) {
       if (mat === 'Glass') {
         o.material = skin(C.glass, 0.012, 0.16);
         o.renderOrder = 1;
-        layers.skins.push(o.material);
+        built.skins.push({ m: o.material, role: 'glass' });
       } else {
         o.material = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
         o.renderOrder = -1;
         const sk = new THREE.Mesh(o.geometry, skin(C.interior, 0.008, 0.13));
         sk.renderOrder = 1;
-        layers.skins.push(sk.material);
+        built.skins.push({ m: sk.material, role: 'interior' });
         extra.push([o, sk]);
       }
-      owned.push(o.material);
+      built.owned.push(o.material);
       return;
     }
     if (mat === 'Zone') {
-      o.material = new THREE.MeshBasicMaterial({ color: sc, transparent: true, opacity: 0.08, depthWrite: false, depthTest: false, visible: bad });
-      owned.push(o.material);
-      if (bad) pulsing.push(o.material);
-      jobs.push([o, positionsOf(new THREE.EdgesGeometry(o.geometry, 25)), style, bad, 'hot']);
+      o.material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.08, depthWrite: false, depthTest: false });
+      built.owned.push(o.material);
+      built.fills.push({ mesh: o, m: o.material, zone });
+      edgeJobs.push({ o, angle: 25, role: 'zone', zone });
     } else if (mat === 'Tyre') {
-      tyres.push([o, bad ? badStyle(sc) : STYLE.tyreOutline]);
-      if (bad) {
-        o.material = new THREE.MeshBasicMaterial({ color: sc, transparent: true, opacity: 0.16, depthWrite: false, depthTest: false });
-        owned.push(o.material);
-        pulsing.push(o.material);
-      } else o.visible = false;
+      tyres.push([o, zone]);
+      o.material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.16, depthWrite: false, depthTest: false });
+      built.owned.push(o.material);
+      built.fills.push({ mesh: o, m: o.material, zone });
     } else if (mat === 'LightFront' || mat === 'LightRear') {
-      const col = mat === 'LightFront' ? C.lightFront : C.lightRear;
-      o.material = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.18, depthWrite: false });
-      owned.push(o.material);
-      layers.shell.push([o.material, 0.18]);
-      jobs.push([o, positionsOf(new THREE.EdgesGeometry(o.geometry, 30)), { color: col, vis: [[3, 0.25], [1, 0.9]], hid: [[1, 0.2]] }, false, 'shell']);
+      const role = mat === 'LightFront' ? 'lightFront' : 'lightRear';
+      o.material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.18, depthWrite: false });
+      built.owned.push(o.material);
+      built.lightFills.push({ m: o.material, role, base: 0.18 });
+      edgeJobs.push({ o, angle: 30, role, zone: null });
     } else {                                            // mirrors, handles, grille, rails, silencer: outlines only
       o.material = new THREE.MeshBasicMaterial({ visible: false });
-      owned.push(o.material);
-      jobs.push([o, positionsOf(new THREE.EdgesGeometry(o.geometry, 30)), STYLE.detail, false, 'shell']);
+      built.owned.push(o.material);
+      edgeJobs.push({ o, angle: 30, role: 'detail', zone: null });
     }
   });
   extra.forEach(([o, sk]) => o.add(sk));
-  const silhouettes = [];
-  const attach = (meshes, style, layer) => {
-    const host = meshes[0];
-    const sil = new Silhouette(meshes, host, style, layers[layer]);
-    sil.lines.forEach((l) => {
-      l.position.copy(host.position); l.quaternion.copy(host.quaternion); l.scale.copy(host.scale);
-      host.parent.add(l);
-      owned.push(l.material);
-    });
-    owned.push(sil.geo);
-    silhouettes.push(sil);
+  built.skins.forEach((sk) => built.owned.push(sk.m));
+  if (engineBox) built.centers.engineBox = engineBox;
+  styleCar(built, zones, C);
+
+  // the heavy half, off the main thread: part edges and the outlines (body shell, each tyre)
+  const sils = [];
+  if (shell.length) sils.push({ id: 'shell', parts: shell.map((m) => meshArrays(m.geometry)), host: shell[0], role: 'outline', zone: null, order: 4 });
+  tyres.forEach(([t, zone], i) => sils.push({ id: `tyre${i}`, parts: [meshArrays(t.geometry)], host: t, role: 'tyreOutline', zone, order: 4 }));
+  const jobs = {
+    edges: edgeJobs.map((j, i) => ({ id: i, ...meshArrays(j.o.geometry), angle: j.angle })),
+    sils: sils.map(({ id, parts }) => ({ id, parts })),
   };
-  if (shell.length) attach(shell, STYLE.outline, 'shell');
-  tyres.forEach(([t, style]) => attach([t], style, 'hot'));
-  jobs.forEach(([o, pos, style, pulse, layer]) => {
-    const geo = new LineSegmentsGeometry().setPositions(pos);
-    owned.push(geo);
-    for (const [passes, hidden] of [[style.vis, false], [style.hid, true]]) {
-      for (const [width, opacity] of passes) {
-        const m = lineMat(style.color, width, opacity, hidden);
-        owned.push(m);
-        const l = new LineSegments2(geo, m);
-        l.renderOrder = hidden ? 2 : 3;
-        if (o.isMesh) o.add(l);
-        else { l.position.copy(o.position); l.quaternion.copy(o.quaternion); l.scale.copy(o.scale); o.parent.add(l); }
-        m.userData.base = opacity;
-        if (pulse) pulsing.push(m);
-        else layers[layer].push([m, opacity]);
-      }
-    }
+  built.ready = runJobs(jobs).then((res) => {
+    if (built.disposed) return built;
+    res.edges.forEach(({ id, seg }) => {
+      const j = edgeJobs[id];
+      const geo = new LineSegmentsGeometry().setPositions(seg);
+      built.owned.push(geo);
+      addLines(built, j.o, geo, j.role, j.zone, { phase2: true });
+    });
+    res.sils.forEach((d) => {
+      const s = sils.find((x) => x.id === d.id);
+      const sil = new Silhouette(d, s.host);
+      built.owned.push(sil.geo);
+      addLines(built, s.host, sil.geo, s.role, s.zone, { child: false, phase2: true, order: s.order });
+      built.silhouettes.push(sil);
+    });
+    styleCar(built, built.zones, built.C);
+    built.phase2At = performance.now();
+    return built;
   });
-  layers.skins.forEach((m) => owned.push(m));
-  if (engineBox) centers.engineBox = engineBox;
-  return { root, layers, pulsing, centers, silhouettes, owned };
+  return built;
 }
 
 const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
 
-/** Fade the layers for an x-ray amount and an overall opacity; pulse the faulty zones. k = pulse phase 0..1. */
+/**
+ * Fade the layers for an x-ray amount and an overall opacity; pulse the faulty zones (k = pulse phase 0..1).
+ * Returns true while the worker's lines are still fading in.
+ */
 export function applyLayers(built, xray, opacity, k) {
-  const shellK = lerp(1, 0.14, xray) * opacity;
-  const flowK = (1 - smoothstep(0, 0.6, xray)) * opacity;
-  const innerK = lerp(1, 0.08, xray) * opacity;
+  const f = { shell: lerp(1, 0.14, xray), flow: 1 - smoothstep(0, 0.6, xray), inner: lerp(1, 0.08, xray) };
   const hotK = lerp(1, 1.35, xray);
-  for (const [m, o] of built.layers.shell) m.opacity = o * shellK;
-  for (const [m, o] of built.layers.flow) m.opacity = o * flowK;
-  for (const [m, o] of built.layers.inner) m.opacity = o * innerK;
-  for (const [m, o] of built.layers.hot) m.opacity = Math.min(1, o * hotK) * opacity;
-  for (const m of built.layers.skins) m.uniforms.k.value = lerp(1, 0.25, xray) * opacity;
-  for (const m of built.pulsing) {
-    if (m.isLineMaterial) m.opacity = m.userData.base * (0.45 + 0.55 * k) * opacity;
-    else m.opacity = (0.03 + 0.08 * k + 0.08 * xray) * opacity;       // the faulty engine glows harder in the dive
+  const p2 = built.phase2At ? Math.min(1, (performance.now() - built.phase2At) / 200) : 0;
+  for (const e of built.lines) {
+    if (!e.obj.visible) continue;
+    let o;
+    if (e.bad) o = e.base * (0.45 + 0.55 * k);
+    else if (e.layer === 'hot') o = Math.min(1, e.base * hotK);
+    else o = e.base * f[e.layer];
+    e.m.opacity = o * opacity * (e.phase2 ? p2 : 1);
   }
+  for (const fl of built.fills) if (fl.bad) fl.m.opacity = (0.03 + 0.08 * k + 0.08 * xray) * opacity;   // the faulty engine glows harder in the dive
+  for (const lf of built.lightFills) lf.m.opacity = lf.base * f.shell * opacity;
+  for (const sk of built.skins) sk.m.uniforms.k.value = lerp(1, 0.25, xray) * opacity;
   built.root.visible = opacity > 0.002;
+  return built.phase2At > 0 && p2 < 1;
 }
 
 /** Plain-array geometry for the director: front axis, engine centre, zone centres, bounding radius. */
@@ -371,6 +440,7 @@ export function geometryOf(built) {
 
 /** Clip every material of the built car to these planes (null: none). Used by the launch intro's scan. */
 export function clipCar(built, planes) {
+  built.clip = planes;
   for (const m of built.owned) {
     if (!m.isMaterial) continue;
     m.clippingPlanes = planes;
@@ -380,6 +450,7 @@ export function clipCar(built, planes) {
 
 /** Free everything buildCar created (not the cached glTF geometry). */
 export function disposeCar(built) {
+  built.disposed = true;
   built.root.removeFromParent();
   for (const x of built.owned) x.dispose?.();
 }
