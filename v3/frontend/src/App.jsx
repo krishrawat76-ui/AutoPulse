@@ -201,7 +201,7 @@ function Shell() {
   return (
     <div className={`shell ${FIT.has(page) ? 'fit-page' : ''}`}>
       <aside className={`rail ${tipsOff ? 'tips-off' : ''}`} onPointerDown={() => setTipsOff(true)} onPointerLeave={() => setTipsOff(false)}>
-        <div className="rail-logo"><Logo /></div>
+        <a className="rail-logo" href="/" aria-label="AutoPulse home page" title="AutoPulse home page"><Logo /></a>
         <nav aria-label="Screens">
           <span className="rail-pill" aria-hidden style={{ '--k': PAGES.findIndex((x) => x.id === page) }} />
           {PAGES.map(({ id, name, icon: Icon }, i) => (
