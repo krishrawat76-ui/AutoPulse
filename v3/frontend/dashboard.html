@@ -25,7 +25,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <!-- Launch intro (TorqueTwin v4, spec 02 §2.1): on /dashboard?intro=1 the first paint is black with the two dots the
+    <!-- Launch intro (TorqueTwin v4, spec 02 §2.1): on /dashboard?intro=1 (or =full / =short) the first paint is black with the two dots the
          landing ended on, in the same pixels; the intro removes this once the WebGL headlights are lit on them. -->
     <div id="intro-veil" style="position:fixed;inset:0;background:#000;z-index:9999">
       <i class="dot" style="left:41.5vw;top:56vh"></i><i class="dot" style="left:58.5vw;top:56vh"></i>
@@ -35,7 +35,7 @@
     <script>
       (function () {
         var veil = document.getElementById('intro-veil');
-        if (!/[?&]intro=1(&|$)/.test(location.search)) { veil.remove(); return; }
+        if (!/[?&]intro=(1|full|short)(&|$)/.test(location.search)) { veil.remove(); return; }
         // the hand-off record (src/content/handoff.ts): the exact dots, if the window is the same size
         var r = null; try { r = JSON.parse(sessionStorage.getItem('tt-intro')); } catch (e) {}
         var w = innerWidth, h = innerHeight;

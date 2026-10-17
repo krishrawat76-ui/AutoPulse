@@ -5,9 +5,13 @@
 // - all 30 off-diagonal tab pairs play their named transition (read from the stage's debug log)
 // - Health check: the car stays inside its panel for every check
 // - tabs without the car: the stage stops rendering (frameloop demand)
+// - v4 bug fixes B1-B14 (see each block); B7 records the launch intro via e2e/intro-record.mjs
 // With --shots, frames of the dive and pull-out are saved.
-import { mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { RAIL, transitionFor } from '../src/stage/director.js';
 
@@ -180,6 +184,30 @@ await page.setViewportSize({ width: 1440, height: 900 });
   const text = await p2.locator('main').innerText();
   check(idle > 0 && /press Listen again/.test(text) && !/Start (microphone|again)/.test(text), `B13: idle caption and permission message both name "Listen"`);
   await c2.close();
+}
+
+// ---- B7: the launch intro, recorded at DPR 2 (e2e/intro-record.mjs): no black slab or leftover garage, the full
+//      version's beats in order, the short one shows the x-ray car under the headlights. ?intro=full plays the full
+//      version even after an intro has played in the tab.
+{
+  await page.goto('about:blank');                  // the recordings need the GPU to themselves (a rendering
+  const dir = mkdtempSync(join(tmpdir(), 'ap-intro-'));   // dashboard here halves their frame rate)
+  for (const mode of ['short', 'full']) {
+    let out = '', ok = true;
+    try { out = execFileSync('node', [fileURLToPath(new URL('./intro-record.mjs', import.meta.url)), join(dir, mode), mode, 'dark'], { encoding: 'utf8' }); }
+    catch (e) { out = String(e.stdout ?? ''); ok = false; }
+    const last = out.trim().split('\n').slice(-2).join(' · ');
+    check(ok, `B7 ${mode} intro: ${last}`);
+  }
+  const c3 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const p3 = await c3.newPage();
+  await p3.addInitScript(() => { try { sessionStorage.setItem('tt-intro-played', '1'); } catch { /* ignore */ } });
+  await p3.goto(`${BASE}/dashboard?intro=full`);
+  const mode = await p3.waitForFunction(() => window.__stage?.intro?.mode, null, { timeout: 15000 }).then((h) => h.jsonValue()).catch(() => null);
+  await p3.goto(`${BASE}/dashboard?intro=1`);
+  const again = await p3.waitForFunction(() => window.__stage?.intro?.mode, null, { timeout: 15000 }).then((h) => h.jsonValue()).catch(() => null);
+  check(mode === 'full' && again === 'short', `B7: ?intro=full forces the full intro after one has played (${mode}); ?intro=1 then plays the ${again}`);
+  await c3.close();
 }
 
 check(errors.length === 0, `no console errors${errors.length ? `: ${[...new Set(errors)].slice(0, 4).join(' | ')}` : ''}`);

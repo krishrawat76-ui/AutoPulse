@@ -27,7 +27,11 @@ const recorder = () => {
     }
   }, 2);
 };
-const waitEvent = (page, name, timeout = 15000) => page.waitForFunction((n) => window.__ev?.some((e) => e[0] === n), name, { timeout });
+const waitEvent = (page, name, timeout = 15000) => page.waitForFunction((n) => window.__ev?.some((e) => e[0] === n), name, { timeout })
+  .catch(async (e) => {                              // say what the intro did instead
+    const seen = await page.evaluate(() => ({ ev: window.__ev, url: location.href, intro: !!window.__stage?.intro, cls: document.documentElement.className })).catch(() => null);
+    throw new Error(`no '${name}' event within ${timeout} ms: ${JSON.stringify(seen)}`, { cause: e });
+  });
 const eventAt = (page, name) => page.evaluate((n) => window.__ev.find((e) => e[0] === n)?.[1], name);
 
 async function launchFromLanding(page, { scrollTo = 0.45 } = {}) {

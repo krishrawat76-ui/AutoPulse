@@ -204,7 +204,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
       const ctlr = createIntro({ gl, scene, camera, W, H, type: cur.type, geo: cur.geo, mode, cream: S.cream, emit: S.emit });
       const I = { ctl: ctlr, mode, start: null, ready: false, failed: false, handed: false };
       // compile every intro shader (paint, lamps, bloom, clipping) before the clock starts, so no beat stalls
-      ctlr.ready
+      I.compiled = ctlr.ready
         .then(() => (gl.compileAsync ? gl.compileAsync(scene, camera) : gl.compile(scene, camera)))
         .then(() => { I.ready = true; }, (e) => { console.warn('intro model failed to load', e); I.failed = true; });
       return I;
@@ -223,7 +223,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
         const since = S.clickAt ? (Date.now() - S.clickAt) / 1000 : 0.7 + (now - S.t0) / 1000;
         const speed = Math.max(1, I.ctl.beats.end / Math.max(0.1, 6.4 - since));
         if (I.mode === 'full' && speed > 1.6) {
-          I.ctl.dispose();
+          releaseIntro(I);
           I = intro.current = make('short');
           S.emit('short');
           return true;
@@ -234,7 +234,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
         S.emit('start');
       }
       else if (I.mode === 'full' && (I.failed || now - S.t0 > 2500)) {   // the painted car is late: short version
-        I.ctl.dispose();
+        releaseIntro(I);
         I = intro.current = make('short');
         S.emit('short');
         return true;
@@ -273,10 +273,18 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     return true;
   }
 
+  /** An intro out of the scene now; its materials are freed once gl.compileAsync is done with them (disposing them
+   *  mid-compile throws inside three: "reading 'isReady'"). I.compiled also settles if the model fails to load. */
+  function releaseIntro(I) {
+    I.disposed = true;
+    I.ctl.detach();
+    I.compiled.finally(() => I.ctl.dispose());
+  }
+
   function finishIntro(now, ctx, cur, skipped) {
     const S = store.intro;
     const I = intro.current;
-    if (I) { I.disposed = true; I.ctl.dispose(); }
+    if (I) releaseIntro(I);
     if (cur) clipCar(cur.built, null);
     intro.current = null;
     setIntroOn(false);
@@ -408,9 +416,10 @@ export default function StageCanvas({ store, type, hint, zonesKey, theme }) {
     <Canvas className="car-stage" frameloop={loop} dpr={[1, 2]}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       camera={{ fov: 30, near: 0.05, far: 100, position: [10, 3, 10] }}
-      onCreated={({ gl }) => {
+      onCreated={({ gl, scene }) => {
         gl.setClearColor(0x000000, 0);
         store.renderer = gl;                         // debug / e2e: renderer.info.memory
+        store.scene = scene;                         // debug / e2e: what is drawn
         gl.domElement.setAttribute('role', 'img');
         gl.domElement.setAttribute('aria-label', 'The paired car, drawn as a see-through technical illustration');
       }}

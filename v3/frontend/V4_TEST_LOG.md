@@ -105,3 +105,49 @@ Fixed in the same commit:
   intro skip).
 - The B14 event labels could still overlap when the two markers were about 10 s apart. Rows are now 15 px, and a
   label tries the other side of its line before it drops a row.
+
+## Bug B7: the launch intro's black slab, and the garage left over after D6 (17 Oct 2026)
+
+Each intro was recorded at DPR 2 with `node e2e/intro-record.mjs <dir> full|short dark|light`. The recorder takes
+every frame Chrome's screencast delivers: 35–55 fps when run alone, 19–24 fps inside `v4-check`. It flags:
+- **slab:** a straight hard edge between near-black and lit pixels, over 30 % of the frame and at least 3 px deep on
+  both sides;
+- **lingers:** more near-black than the settled cockpit 0.7 s after D6.
+
+It also checks:
+- that the full intro's beats arrive in order;
+- that the short intro shows the x-ray car under the headlights.
+
+| Recording | Before | After |
+|---|---|---|
+| short, dark | 63 frames flagged (slab, 77 % of the frame wide); car not visible | 0 flagged; car in 29 frames before D6 |
+| short, light | car not visible | 0 flagged; car in 13 frames (in daylight) |
+| full, dark | 11 frames flagged (black background and floor over the cockpit after D6) | 0 flagged; lamps > caption > scan > D6 |
+| full, light | (not recorded before) | 0 flagged; lamps > caption > scan > D6 |
+
+Causes:
+- **The slab.** In the short intro, `B.d3` is undefined, so the pool's opacity and `scene.environmentIntensity` were
+  NaN. The NaN pixels spread through the bloom's low-resolution mips as hard black blocks. The render size was
+  already correct.
+- **The haze.** The short intro's camera sits inside the low-beam cones, which washed the screen grey.
+- **The trapezoid.** The garage (black background, floor, pool) stayed until the end of the intro, 1 s after the
+  cockpit had assembled.
+
+Fixes:
+- The garage terms are 0 in the short intro, and the beams are full-intro only.
+- At D6 the floor, pool, strip, beams and scan are removed. The composer stops, and the background fades to
+  transparent over 0.5 s while the backdrop fades in.
+- The composer targets have 4x MSAA at size x DPR.
+- The short intro has fog set from the real camera distance, and daylight in the cream theme.
+- `?intro=full` and `?intro=short` force a version, documented in `docs/V4_NOTES.md`.
+- Switching from the full to the short intro mid-compile no longer disposes materials that `gl.compileAsync` is
+  still checking. This threw "reading 'isReady'" under load.
+
+Stills of each beat at DPR 2 (`e2e/intro-frames.mjs <dir> dark|light full|short 2`): edges are sharp, and the
+paint is antialiased.
+
+Checks:
+- `e2e/v4-check.mjs`: all passed, including B7 short and full, and `?intro=full` after an intro has played.
+- `e2e/intro-check.mjs`: all passed in 6 consecutive runs. The 2 runs straight after the StageCanvas edit timed out
+  waiting for the first headlights event. The likely cause is the dev server recompiling the edited modules on the
+  first load, but this isn't confirmed. On a timeout, the check now prints the events it did see.

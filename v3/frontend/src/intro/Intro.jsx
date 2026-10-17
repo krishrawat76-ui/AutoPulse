@@ -1,4 +1,4 @@
-// The launch intro's page side (TorqueTwin v4, spec 02). Mounted by the shell on /dashboard?intro=1. It:
+// The launch intro's page side (TorqueTwin v4, spec 02). Mounted by the shell on /dashboard?intro=1 (=full, =short). It:
 //   - hands the stage the intro (mode, car, theme, clock) before the 3-D chunk mounts;
 //   - keeps the inline #intro-veil (dashboard.html: black + the two dots) until the WebGL headlights are lit;
 //   - plays the starter and the idle (or offers a "Sound" button when the browser keeps audio suspended);
@@ -16,10 +16,16 @@ import * as sound from './sound.js';
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const storage = (fn, fallback = null) => { try { return fn(); } catch { return fallback; } };
 
-/** 'full' | 'short' | 'reduced' on /dashboard?intro=1 (decided once per page load), else null. */
+/**
+ * 'full' | 'short' | 'reduced' on /dashboard?intro=1 (decided once per page load), else null. The full intro plays
+ * once per browser tab (sessionStorage), then the short one. ?intro=full and ?intro=short force a version (v4 bug B7:
+ * for testing and the demo laptop); reduced motion still wins.
+ */
 export const INTRO_MODE = (() => {
-  if (new URLSearchParams(location.search).get(HANDOFF.param) !== '1') return null;
+  const p = new URLSearchParams(location.search).get(HANDOFF.param);
+  if (p !== '1' && p !== 'full' && p !== 'short') return null;
   if (reducedMotion()) return 'reduced';
+  if (p !== '1') return p;
   return storage(() => sessionStorage.getItem(HANDOFF.played)) ? 'short' : 'full';
 })();
 

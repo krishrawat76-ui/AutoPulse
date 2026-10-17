@@ -7,6 +7,8 @@
 //   D5 3.50 the scan: a plane sweeps nose to tail, paint gives way to the x-ray behind it
 //   D6 4.80 the stage's camera director takes over and glides into the Cockpit; lights and bloom fade
 // The short version (repeat launches): dots, headlights over the x-ray car, cockpit, in 1.8 s.
+// At D6 the garage is taken down (v4 bug B7): floor, pool, beams, strip light and the bloom composer go, the black
+// background fades to transparent so the page's backdrop comes up behind the car, and only the lamps fade out.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
@@ -117,9 +119,11 @@ export function createIntro(opts) {
   scene.environment = env;
   scene.environmentIntensity = 0;
 
-  // ---- post: bloom only while the intro runs
-  const composer = new EffectComposer(gl);
-  composer.setPixelRatio(gl.getPixelRatio());
+  // ---- post: bloom only while the intro runs (until D6). Its targets are full size x pixel ratio, with 4x MSAA:
+  //      without it the render pass has no antialiasing at all (B7's stair-stepped edges)
+  const dpr = gl.getPixelRatio();
+  const composer = new EffectComposer(gl, new THREE.WebGLRenderTarget(opts.W * dpr, opts.H * dpr, { type: THREE.HalfFloatType, samples: 4 }));
+  composer.setPixelRatio(dpr);
   composer.setSize(opts.W, opts.H);
   composer.addPass(new RenderPass(scene, opts.camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(opts.W, opts.H), 1.2, 0.6, 0.82);
@@ -290,9 +294,17 @@ export function createIntro(opts) {
    */
   function update(t, W, H, dt) {
     if (t0 == null) t0 = t;
-    if (!solved) solved = solve(W, H);
-    const s = solved;
     const full = mode === 'full';
+    if (!solved) {
+      solved = solve(W, H);
+      // short: the x-ray car's lines fade with depth from the real camera distance (the stage's 6-14 m fog would
+      // dissolve a car seen from ~10 m almost entirely)
+      if (!full && solved && prev.fog) scene.fog = new THREE.Fog(prev.fog.color, solved.dist, solved.dist + 8);
+    }
+    const s = solved;
+    // the garage's beats exist only in the full version (B.d3 is undefined in the short one: these must be 0, not
+    // NaN, or the NaN runs through the bloom chain as black blocks: B7's "slab")
+    const garage = (a, b) => (full ? band(t, B.d3 + a, B.d3 + b) : 0);
     // where the car is: 3.5 m back until D3, then rolls to the mark (easeOutCubic over 1.4 s)
     const roll = full ? easeOutCubic(band(t, B.d3, B.d3 + 1.4)) : 1;
     const offset = full ? -ROLL * (1 - roll) : 0;
@@ -309,8 +321,11 @@ export function createIntro(opts) {
     const d2 = band(t, B.d2, B.d2 + (full ? 0.35 : 0.2));
     const beamOn = full ? easeOutCubic(band(t, B.d2 + 0.3, B.d2 + 0.9)) : easeOutCubic(band(t, B.d2, B.d2 + 0.5));
     const lampsOut = full ? 1 - band(t, B.d5, B.d5 + 0.9) : 1 - band(t, B.d6, B.d6 + 0.4);
-    const daylight = opts.cream ? band(t, B.d3 + 0.34, B.d3 + 1.14) : 0;
+    // cream: daylight fills the garage (full: from 34 % of the flicker; short: as the x-ray car fades in, whose ink
+    // lines would not show on black)
+    const daylight = !opts.cream ? 0 : full ? garage(0.34, 1.14) : band(t, B.xray, B.xray + 0.5);
     for (const l of lamps) {
+      l.beam.visible = full;                         // short: the camera sits inside the cones, they would haze it all
       l.spot.intensity = 16 * beamOn * lampsOut;
       l.beam.material.uniforms.uAlpha.value = beamOn * lampsOut * (1 - 0.7 * daylight) * 2.2;
       const fl = beamOn < 1 ? lerp(0, 1, beamOn) : lerp(1, 0.6, band(t, B.d2 + 0.9, B.d2 + 1.3));
@@ -330,14 +345,15 @@ export function createIntro(opts) {
     strip.intensity = 4.5 * fk * fadeOut;
     tubeMat.color.copy(WARM).multiplyScalar(0.2 + 2.2 * fk * fadeOut);
     tube.visible = full && fk > 0;
-    scene.environmentIntensity = 0.45 * band(t, B.d3 + 0.34, B.d3 + 0.8) * fadeOut;
-    poolMat.opacity = 0.6 * band(t, B.d3 + 0.34, B.d3 + 0.9) * fadeOut;
+    scene.environmentIntensity = 0.45 * garage(0.34, 0.8) * fadeOut;
+    poolMat.opacity = 0.6 * garage(0.34, 0.9) * fadeOut;
+    pool.visible = full;
     // the beauty pass: the reflection slides 1.6 m along the paint
     const slide = full ? easeInOutSine(band(t, B.d4, B.d5)) : 0;
     strip.position.copy(fwd).multiplyScalar(lerp(0.8, -0.8, slide)).setY(3.2);
     tube.position.copy(strip.position);
     // cream: the garage fills with daylight from 34 % of the flicker
-    if (opts.cream) {
+    if (opts.cream && !handed) {
       scene.background.set('#000000').lerp(new THREE.Color('#F3EEE4'), daylight);
       floorMat.color.set('#0d0d0e').lerp(new THREE.Color('#e9e2d4'), daylight);
     }
@@ -398,12 +414,30 @@ export function createIntro(opts) {
       state.az += amp * Math.sin(t * 47.0);
       state.el += amp * Math.sin(t * 61.0 + 1.3);
     }
+    if (t >= B.d6 && !handed) handoff();
+    if (handed) gl.setClearColor(clearAtD6, 1 - band(t, B.d6, B.d6 + 0.5));   // the black (or daylight) fades out
     if (t >= B.d6 && !opts.handed) { opts.handed = true; opts.emit('d6'); }
     return { cam: state, xray, plane };
   }
 
+  /** D6: take the garage down (not just fade it): no floor, pool, beams, strip or scan; no composer from here. */
+  let handed = false;
+  const clearAtD6 = new THREE.Color();
+  function handoff() {
+    handed = true;
+    clearAtD6.copy(scene.background?.isColor ? scene.background : new THREE.Color(0, 0, 0));
+    group.remove(floor, pool, strip, tube, scanWide);
+    for (const l of lamps) l.beam.removeFromParent();
+    scene.background = prev.background;
+    scene.environment = prev.environment;
+    scene.environmentIntensity = prev.envI ?? 1;
+    scene.fog = prev.fog;
+  }
+
+  /** The intro's frame: through the bloom composer until D6, then the plain renderer (its clear colour fades). */
   function render(dt) {
-    composer.render(dt);
+    if (handed) gl.render(scene, opts.camera);
+    else composer.render(dt);
   }
 
   function setSize(W, H) {
@@ -412,13 +446,23 @@ export function createIntro(opts) {
     solved = null;
   }
 
-  function dispose() {
+  /** Out of the scene, the scene's state given back (once). GPU resources stay until dispose(). */
+  let detached = false;
+  function detach() {
+    if (detached) return;
+    detached = true;
     scene.remove(group);
+    gl.setClearColor(0x000000, 0);                    // the stage's own: transparent over the page
     scene.background = prev.background;
     scene.environment = prev.environment;
     scene.environmentIntensity = prev.envI ?? 1;
     scene.fog = prev.fog;
     gl.localClippingEnabled = prevClip;
+  }
+
+  /** Detach, then free the GPU side. Not while gl.compileAsync is checking these materials (the caller waits). */
+  function dispose() {
+    detach();
     paintMats.forEach((m) => m.dispose());
     lampMats.forEach((m) => m.dispose?.());
     disposables.forEach((d) => d.dispose?.());
@@ -428,5 +472,5 @@ export function createIntro(opts) {
     paint = null;
   }
 
-  return { ready, update, render, setSize, dispose, beats: B };
+  return { ready, update, render, setSize, detach, dispose, beats: B, get handed() { return handed; } };
 }
