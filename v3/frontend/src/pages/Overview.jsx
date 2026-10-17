@@ -3,14 +3,14 @@
 // screen: nothing on this page scrolls, and nothing is drawn over the car.
 import { useRef, useState } from 'react';
 import { Power, Wrench } from 'lucide-react';
-import Car3D from '../components/Car3D.jsx';
+import { useCarShot } from '../stage/stage.jsx';
 import { AlarmShape, LinearGauge, RANGES, Sparkline, prio, prioColor } from '../components/hmi.jsx';
 import { AlertCard, Tabs } from '../components/ui.jsx';
 import { CAR_INFO, carName } from '../cars.js';
 import { series, useLive } from '../live.jsx';
 import { Plot } from './Signatures.jsx';
 import { useSize } from '../components/charts/useWidth.js';
-import { agreeText, displaySystems, displayZones, ladder, modelsOf, recognitionName } from '../copy/ladder.js';
+import { agreeText, displaySystems, ladder, modelsOf, recognitionName } from '../copy/ladder.js';
 
 const SIG_VIEWS = [['time', 'Waveform'], ['spectrum', 'Spectrum'], ['spectrogram', 'Spectrogram'], ['orders', 'Orders'], ['crank', 'Crank']];
 const SIG_WHY = {
@@ -51,10 +51,11 @@ export default function Overview() {
   const { vehicle: v, row, alerts, engine, sig } = latest;
   const L = ladder(latest);                       // score, headline and colours from the one severity ladder
   const systems = displaySystems(latest);
-  const zones = displayZones(latest);
   const models = modelsOf(engine);
   const [view, setView] = useState('time');
   const sigBody = useRef(null);
+  const slot = useRef(null);
+  useCarShot(slot, { shot: 'turntable', anchor: 0.5 });      // the one persistent car stands in this slot
   const { h: sigH } = useSize(sigBody);
 
   const H = history.slice(-120);
@@ -72,7 +73,7 @@ export default function Overview() {
     .sort((a, b) => b.v - a.v).slice(0, 3) : [];
 
   return (
-    <div className="cockpit">
+    <div className="cockpit tl-auto">
       {/* LEFT: the key sensors */}
       <Section className="col-l" title="Sensors" meta="2 min">
         <div className="srows">
@@ -100,7 +101,7 @@ export default function Overview() {
             <div><span className="label">Engine</span><b className="num">{row.rpm?.toFixed(0) ?? '—'}</b><small>rpm</small></div>
           </div>
         </div>
-        <div className="stage-car" data-spot="car-stage"><Car3D type={v.car_type} zones={zones} distance={0.74} /></div>
+        <div className="stage-car car-slot" data-spot="car-stage" ref={slot} />
         <div className="stage-bottom">
           <div className="score" data-spot="health-score">
             <span className="label">Health</span>

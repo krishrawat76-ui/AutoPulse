@@ -1,8 +1,9 @@
 // Car type dropdown. The wireframe preview only exists while the menu is open, and follows
 // whichever option is hovered or focused, so it never sits on screen otherwise.
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Car, Check, ChevronDown } from 'lucide-react';
-import { CarThumb } from './Car3D.jsx';
+// the preview is three.js: loaded only when the picker opens, so it never weighs on the first paint
+const CarThumb = lazy(() => import('./Car3D.jsx').then((m) => ({ default: m.CarThumb })));
 import { CAR_INFO } from '../cars.js';
 
 export default function CarSelect({ value, onChange, disabled = false }) {
@@ -41,7 +42,7 @@ export default function CarSelect({ value, onChange, disabled = false }) {
             ))}
           </div>
           <div className="csel-peek">
-            <CarThumb type={peek} spin />
+            <Suspense fallback={null}><CarThumb type={peek} spin /></Suspense>
             <div className="eyebrow">{CAR_INFO[peek]?.name}</div>
           </div>
         </div>

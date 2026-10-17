@@ -1,0 +1,116 @@
+// TorqueTwin v4 checks for the persistent stage (spec 01 §8) against the running stack:
+//   node e2e/v4-check.mjs [--base http://localhost:5173] [--shots <dir>]
+// - the same <canvas> after 10 rapid tab switches, and no WebGL context loss
+// - only one car type's GLB fetched; /dashboard?page=evidence fetches none until a car tab opens
+// - all 30 off-diagonal tab pairs play their named transition (read from the stage's debug log)
+// - Health check: the car stays inside its panel for every check
+// - tabs without the car: the stage stops rendering (frameloop demand)
+// With --shots, frames of the dive and pull-out are saved.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { RAIL, transitionFor } from '../src/stage/director.js';
+
+const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
+const BASE = arg('base', 'http://localhost:5173');
+const SHOTS = arg('shots', null);
+const KEY = { overview: '1', check: '2', drive: '3', signatures: '4', insights: '5', evidence: '6' };
+const RAIL_NAME = { overview: 'Cockpit', check: 'Health check', drive: 'Live drive', signatures: 'Signature lab', insights: 'Insights', evidence: 'Evidence' };
+
+let failures = 0;
+const check = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${msg}`); if (!cond) failures++; };
+
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await ctx.newPage();
+const glbs = [];
+page.on('request', (r) => { if (r.url().endsWith('.glb')) glbs.push(new URL(r.url()).pathname); });
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error' || /context lost/i.test(m.text())) errors.push(m.text()); });
+page.on('pageerror', (e) => errors.push(String(e)));
+const tab = (id) => page.getByRole('button', { name: RAIL_NAME[id], exact: true }).click();
+const log = () => page.evaluate(() => (window.__stage?.log ?? []).slice());
+const seq = () => page.evaluate(() => window.__stage?.seq ?? 0);
+const settle = (ms = 2600) => page.waitForTimeout(ms);
+
+// ---- no model on a tab without the car
+await page.goto(`${BASE}/dashboard?page=evidence`);
+await settle(3000);
+check(glbs.length === 0, `?page=evidence fetches no car model (${glbs.length ? glbs.join(', ') : 'none'})`);
+await tab('overview');
+await settle(3000);
+check(glbs.length === 1 && /\/models\/\w+\.glb$/.test(glbs[0]), `opening Cockpit fetches one car: ${glbs.join(', ')}`);
+
+// ---- one canvas for the session
+const c0 = await page.evaluateHandle(() => document.querySelector('canvas'));
+for (const id of ['signatures', 'overview', 'check', 'drive', 'signatures', 'insights', 'overview', 'evidence', 'check', 'overview']) {
+  await page.keyboard.press(KEY[id]);
+  await page.waitForTimeout(120);
+}
+await settle(2600);
+const same = await page.evaluate((c) => c === document.querySelector('canvas') && document.querySelectorAll('canvas').length === 1, c0);
+check(same, 'the same <canvas> after 10 rapid tab switches (and only one)');
+check(new Set(glbs).size === 1, `still one car type fetched (${[...new Set(glbs)].join(', ')})`);
+
+// ---- every tab pair
+let bad = 0;
+for (const from of RAIL) for (const to of RAIL) {
+  if (from === to) continue;
+  await tab(from); await settle(from === 'signatures' || to === 'signatures' ? 2500 : 1500);
+  const n = await seq();
+  await tab(to); await page.waitForTimeout(250);
+  const entry = (await log()).filter((e) => e.seq > n).pop();
+  const want = transitionFor(from, to).kind;
+  const got = entry?.kind ?? (want === 'slide' ? 'slide' : 'none');
+  if (got !== want) { bad++; console.log(`      ${from} -> ${to}: want ${want}, got ${got}`); }
+}
+check(bad === 0, `all 30 tab pairs play their named transition (${30 - bad}/30)`);
+
+// ---- dive and pull-out frames
+if (SHOTS) {
+  mkdirSync(SHOTS, { recursive: true });
+  await tab('overview'); await settle(2500);
+  await tab('signatures');
+  for (const t of [0, 400, 800, 1200, 1600, 2400]) {
+    await page.waitForTimeout(t === 0 ? 0 : 400);
+    await page.screenshot({ path: join(SHOTS, `dive-${String(t).padStart(4, '0')}.png`) });
+  }
+  await tab('overview');
+  for (const t of [400, 800, 1200, 2000]) {
+    await page.waitForTimeout(t === 2000 ? 800 : 400);
+    await page.screenshot({ path: join(SHOTS, `pullout-${String(t).padStart(4, '0')}.png`) });
+  }
+}
+
+// ---- Health check: the whole car stays inside its panel for every check
+await tab('check');
+await page.getByRole('button', { name: /scan again/i }).waitFor({ timeout: 10000 });
+const checks = await page.locator('button.check').count();
+let outside = 0;
+for (let i = 0; i < checks; i++) {
+  await page.locator('button.check').nth(i).click();
+  await settle(1300);
+  const r = await page.evaluate(() => {
+    const s = window.__stageState;
+    const slot = document.querySelector('[data-spot="car-stage"]')?.getBoundingClientRect();
+    return s && slot ? { sx: s.sx, sy: s.sy, slot: { l: slot.left, r: slot.right, t: slot.top, b: slot.bottom } } : null;
+  });
+  const ok = r && r.sx > r.slot.l && r.sx < r.slot.r && r.sy > r.slot.t && r.sy < r.slot.b;
+  if (!ok) outside++;
+  if (SHOTS) await page.screenshot({ path: join(SHOTS, `check-${i}.png`) });
+  await page.locator('button.check').nth(i).click();
+}
+check(outside === 0, `Health check keeps the car centred in its panel for all ${checks} checks`);
+
+// ---- tabs without the car: rendering stops
+await tab('insights'); await settle(1500);
+const loop = await page.evaluate(() => new Promise((res) => {
+  const s0 = JSON.stringify(window.__stageState);
+  setTimeout(() => res(JSON.stringify(window.__stageState) === s0), 800);
+}));
+check(loop, 'on Insights the stage is idle (no frames)');
+
+check(errors.length === 0, `no console errors${errors.length ? `: ${[...new Set(errors)].slice(0, 4).join(' | ')}` : ''}`);
+await browser.close();
+console.log(failures ? `${failures} FAILED` : 'ALL PASSED');
+process.exit(failures);

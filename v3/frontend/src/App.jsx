@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AudioWaveform, ChevronRight, Ear, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Sun, TrendingUp } from 'lucide-react';
 import { setTheme, useTheme } from './theme.js';
 import { LiveProvider, useLive } from './live.jsx';
@@ -9,7 +9,9 @@ import { LinkButton } from './components/LinkPill.jsx';
 import { AlarmShape, PRIORITY, prio } from './components/hmi.jsx';
 import Ask from './assistant/Ask.jsx';
 import { goTo, spotlight } from './assistant/nav.js';
-import { ladder } from './copy/ladder.js';
+import { displayZones, ladder } from './copy/ladder.js';
+import { CarStageProvider, PageScope, useStage } from './stage/stage.jsx';
+import { transitionFor } from './stage/director.js';
 import Overview from './pages/Overview.jsx';
 import HealthCheck from './pages/HealthCheck.jsx';
 import LiveDrive from './pages/LiveDrive.jsx';
@@ -53,7 +55,7 @@ function NoVehicle({ onPair }) {
   const { link, stale } = useLive();
   const waiting = ['connecting', 'lost'].includes(link.state) || stale;
   return (
-    <div className="empty fade-in">
+    <div className="empty tl-auto">
       <div className="empty-ico"><Link2 size={28} strokeWidth={1.5} /></div>
       <h2>{waiting ? 'Waiting for the vehicle…' : 'No vehicle connected'}</h2>
       <p className="note">
@@ -71,9 +73,16 @@ const FIT = new Set(['overview', 'check', 'insights']);
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const typing = (el) => el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+
 function Shell() {
   const initial = new URLSearchParams(window.location.search).get('page');
-  const [page, setPage] = useState(PAGES.some((p) => p.id === initial) ? initial : 'overview');
+  const [page, setPageNow] = useState(PAGES.some((p) => p.id === initial) ? initial : 'overview');
+  const [leaving, setLeaving] = useState(null);   // the page whose panels are dropping out (kept mounted 180 ms)
+  const [trans, setTrans] = useState(null);       // the running tab transition (spec 01 §9): panel timing
+  const pageRef = useRef(page);
+  const stage = useStage();
   const [drawer, setDrawer] = useState(false);
   const [report, setReport] = useState(() => new URLSearchParams(window.location.search).has('report'));
   const [acked, setAcked] = useState(() => new Set());
@@ -85,6 +94,36 @@ function Shell() {
   const L = ladder(latest);                 // one severity ladder: banner, headline and score agree
   const top = L?.top ?? null;
   const topP = top ? prio(top.status) : null;
+  const carRef = useRef(false);
+  carRef.current = !!latest;
+
+  /** Every tab switch goes through here: the stage plays the matrix transition, the panels follow it. */
+  const setPage = useCallback((to) => {
+    const from = pageRef.current;
+    if (!to || to === from) return;                // clicking the current tab again does nothing
+    const t = transitionFor(from, to, { car: carRef.current, reduced: reducedMotion() });
+    pageRef.current = to;
+    stage?.navigate(t);
+    setTrans(t);
+    setLeaving(from);
+    setPageNow(to);
+    setTipsOff(true);
+  }, [stage]);
+  useEffect(() => {
+    if (!leaving) return undefined;
+    const id = setTimeout(() => setLeaving(null), 200);
+    return () => clearTimeout(id);
+  }, [leaving, page]);
+
+  useEffect(() => {                       // number keys 1-6 switch tabs, through the same transitions
+    const on = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(document.activeElement)) return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= PAGES.length) setPage(PAGES[n - 1].id);
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [setPage]);
 
   useEffect(() => {                       // Ask AutoPulse: go to the screen that holds the answer, then spotlight it
     const on = (e) => {
@@ -95,7 +134,20 @@ function Shell() {
     };
     window.addEventListener('autopulse:goto', on);
     return () => window.removeEventListener('autopulse:goto', on);
-  }, [page]);
+  }, [page, setPage]);
+
+  const renderPage = (id) => {
+    const live = PAGES.find((x) => x.id === id)?.live;
+    if (live && !latest && id !== 'signatures') return <NoVehicle onPair={() => setDrawer(true)} />;
+    switch (id) {
+      case 'overview': return <Overview go={setPage} />;
+      case 'check': return <HealthCheck />;
+      case 'drive': return <LiveDrive />;
+      case 'signatures': return <Signatures />;
+      case 'insights': return <Insights />;
+      default: return <Evidence />;
+    }
+  };
 
   useEffect(() => {                       // first visit with nothing paired: open the pairing drawer once
     if (ready && link.state === 'unpaired' && !sessionStorage.getItem('ap-paired-once')) {
@@ -109,6 +161,7 @@ function Shell() {
       <aside className={`rail ${tipsOff ? 'tips-off' : ''}`} onPointerDown={() => setTipsOff(true)} onPointerLeave={() => setTipsOff(false)}>
         <div className="rail-logo"><Logo /></div>
         <nav aria-label="Screens">
+          <span className="rail-pill" aria-hidden style={{ '--k': PAGES.findIndex((x) => x.id === page) }} />
           {PAGES.map(({ id, name, icon: Icon }, i) => (
             <button key={id} className={page === id ? 'on' : ''} onClick={() => setPage(id)} aria-label={name}
               aria-current={page === id ? 'page' : undefined}>
@@ -117,7 +170,7 @@ function Shell() {
             </button>
           ))}
         </nav>
-        <div className="rail-foot">v3</div>
+        <div className="rail-foot">v4</div>
       </aside>
 
       <header className="statusbar">
@@ -159,20 +212,25 @@ function Shell() {
       )}
 
       <main className="main">
-        <div className={`content ${FIT.has(page) ? 'fit' : ''}`} key={page}>
-          <div className="fade-in" style={FIT.has(page) ? { height: '100%' } : undefined}>
-            {P.live && !latest && page !== 'signatures' ? <NoVehicle onPair={() => setDrawer(true)} /> : (
-              <>
-                {page === 'overview' && <Overview go={setPage} />}
-                {page === 'check' && <HealthCheck />}
-                {page === 'drive' && <LiveDrive />}
-                {page === 'signatures' && <Signatures />}
-                {page === 'insights' && <Insights />}
-                {page === 'evidence' && <Evidence />}
-              </>
-            )}
-          </div>
-        </div>
+        {/* Nothing remounts on a tab switch (spec 01 §2): each page keeps its own keyed layer. The page being
+            left stays mounted for 180 ms while its panels drop out; the new one's panels rise in on the
+            transition's timing (--tl-base, --tl-step, --tl-dy). */}
+        {[leaving, page].filter((id, i, a) => id && a.indexOf(id) === i).map((id) => {
+          const on = id === page;
+          const timing = on && trans ? {
+            '--tl-base': `${trans.panelBase}s`, '--tl-step': `${trans.panelStep}s`,
+            '--tl-dy': `${trans.kind === 'slide' ? 16 * (trans.dir ?? 1) : 12}px`,
+          } : undefined;
+          return (
+            <div key={id} className={`content ${FIT.has(id) ? 'fit' : ''} ${on ? 'entering' : 'leaving'}`} style={timing} aria-hidden={on ? undefined : true}>
+              <PageScope active={on}>
+                <div className="page" style={FIT.has(id) ? { height: '100%' } : undefined}>
+                  {renderPage(id)}
+                </div>
+              </PageScope>
+            </div>
+          );
+        })}
       </main>
       {drawer && <PairDrawer onClose={() => setDrawer(false)} />}
       {report && <Report onClose={() => setReport(false)} />}
@@ -180,6 +238,15 @@ function Shell() {
   );
 }
 
+/** The persistent car stage, fed the paired car and the zone colours the ladder gives the pages. */
+function StageRoot({ children }) {
+  const { latest, link } = useLive();
+  const theme = useTheme();
+  const v = latest?.vehicle || link.vehicle;
+  const zones = latest ? displayZones(latest) : {};
+  return <CarStageProvider type={v?.car_type ?? null} zones={zones} theme={theme}>{children}</CarStageProvider>;
+}
+
 export default function App() {
-  return <LiveProvider><Shell /></LiveProvider>;
+  return <LiveProvider><StageRoot><Shell /></StageRoot></LiveProvider>;
 }

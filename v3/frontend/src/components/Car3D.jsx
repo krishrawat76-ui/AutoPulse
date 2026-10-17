@@ -25,8 +25,7 @@ const palette = () => ({
   interior: cssVar('--car-interior'), dots: cssVar('--car-dots'), fog: cssVar('--car-fog'),
   lightFront: cssVar('--car-light-front'), lightRear: cssVar('--car-light-rear'),
 });
-const TYPES = ['hatchback', 'sedan', 'suv', 'pickup', 'coupe'];
-TYPES.forEach((t) => useGLTF.preload(`/models/${t}.glb`));
+// Models load on demand, one car type at a time (v4: no module-level preload of all five cars).
 
 
 // [width px, opacity] passes where the line is in view, and where the body hides it

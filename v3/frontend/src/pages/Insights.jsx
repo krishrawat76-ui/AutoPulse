@@ -13,7 +13,7 @@ export default function Insights() {
   const [tab, setTab] = useState('baseline');
   useNavTarget('insights', 'tab', setTab);
   return (
-    <div className="ins" data-spot="insights-panel">
+    <div className="ins tl-auto" data-spot="insights-panel">
       <Tabs items={[['baseline', 'Adaptive baseline'], ['wear', 'Component wear'], ['vibration', 'Vibration analysis']]} value={tab} onChange={setTab} />
       {tab === 'baseline' ? <Baseline /> : tab === 'wear' ? <Wear /> : <div className="ins-scroll"><VibrationTab /></div>}
     </div>

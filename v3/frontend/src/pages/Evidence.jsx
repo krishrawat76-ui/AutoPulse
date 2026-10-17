@@ -27,7 +27,7 @@ export default function Evidence() {
   if (!data) return <div className="muted">Loading results…</div>;
   const r = data.real;
   return (
-    <div className="stack" style={{ gap: 28 }} data-spot="evidence-panel">
+    <div className="stack tl-auto" style={{ gap: 28 }} data-spot="evidence-panel">
       {r?.audio ? <Audio a={r.audio} /> : <div className="muted">Run evaluate_real.py audio to produce real engine-sound results.</div>}
       <Matlab m={data.matlab} />
       {r?.obd && <Obd o={r.obd} />}

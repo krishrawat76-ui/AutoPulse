@@ -36,7 +36,7 @@ export default function LiveDrive() {
   const V = VIEWS[view];
 
   return (
-    <div className="stack">
+    <div className="stack tl-auto">
       <UnsureBanner engine={engine} />
       <div className="grid3" style={{ gridTemplateColumns: 'repeat(6, 1fr)' }}>
         {KPIS.map(([k, name, unit, d]) => (

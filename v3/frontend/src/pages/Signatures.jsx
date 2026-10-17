@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Power } from 'lucide-react';
 import { useNavTarget } from '../assistant/nav.js';
 import LineChart from '../components/charts/LineChart.jsx';
@@ -19,6 +19,7 @@ import { describeCycle, foldCycle } from './lab/cycle.js';
 import Timeline from './lab/Timeline.jsx';
 import './lab/lab.css';
 import RealClip from './RealClip.jsx';
+import { useCarShot } from '../stage/stage.jsx';
 import LiveAudio from './LiveAudio.jsx';
 
 const VIEWS = [
@@ -47,7 +48,7 @@ export default function Signatures() {
   useNavTarget('signatures', 'mode', setPicked);
   const mode = picked || (latest ? 'live' : 'real');
   return (
-    <div className="stack">
+    <div className="stack tl-auto">
       <Tabs items={MODES} value={mode} onChange={setPicked} />
       {mode === 'real' ? <EngineAudio /> : latest ? <Lab /> : (
         <div className="empty fade-in">
@@ -85,6 +86,9 @@ function Lab() {
   // a past second picked on the timeline (row.clock), or null for live
   const [inspect, setInspect] = useState(null);
   const { sig, engine } = latest;
+  const slot = useRef(null);
+  // the persistent car dives into its engine bay here (x-ray); with the engine off it waits off stage
+  useCarShot(slot, { shot: engine.state === 'off' || !sig ? 'away' : 'engine-dive', anchor: 0.5 });
   const past = inspect == null ? null : frames.find((f) => f.clock === inspect) ?? null;
   const pastSig = useMemo(() => past && sigAt(past, store.axes, sig.orders.labels), [past, store.axes, sig?.orders.labels]);
   const shownSig = pastSig ?? sig;
@@ -130,6 +134,8 @@ function Lab() {
         {import.meta.env.DEV && !replay && <Recorder history={history} vehicle={latest.vehicle} />}
         <button className="btn" onClick={() => setDrawer(true)}>Model details</button>
       </header>
+
+      <div className="lab-stage car-slot" ref={slot} aria-hidden />
 
       <div className="lab-top" data-spot="sig-verdict">
         <Verdict latest={latest} frames={frames} ev={past ? chooseEvidence(sig, engine, store) : ev} />

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavTarget } from '../assistant/nav.js';
 import { Play, RotateCcw } from 'lucide-react';
-import Car3D from '../components/Car3D.jsx';
+import { useCarShot } from '../stage/stage.jsx';
 import { Ring, Status, StatusIcon, UnsureBanner } from '../components/ui.jsx';
-import { displaySystems, displayZones, ladder, modelsOf } from '../copy/ladder.js';
+import { displaySystems, ladder, modelsOf } from '../copy/ladder.js';
 import { carName } from '../cars.js';
 import { useLive } from '../live.jsx';
 
@@ -41,17 +41,18 @@ export default function HealthCheck() {
   const { vehicle: v, engine } = latest;
   const L = ladder(latest);                       // the same score and headline as the Cockpit and the banner
   const checks = displaySystems(latest);
-  const liveZones = displayZones(latest);
   const { names } = modelsOf(engine);
   const howOf = (id) => { const h = EXPLAIN[id]?.how; return typeof h === 'function' ? h(names.length ? names.join(', ') : 'the models') : h; };
   const revealed = step >= checks.length;
-  const zones = revealed ? liveZones : Object.fromEntries(Object.keys(liveZones).map((k) => [k, 'ok']));
   const selected = checks.find((c) => c.id === sel);
   const focusZone = selected?.zones.find((z) => FOCUS.includes(z)) || null;
   const st = L.status;
+  const slot = useRef(null);
+  // the car turns the selected part towards you; the target stays on the car, so it never leaves the panel
+  useCarShot(slot, { shot: focusZone ? 'focus' : 'inspect', zone: focusZone, drag: true, anchor: 0.5 });
 
   return (
-    <div className="grid2 fit-grid" style={{ gridTemplateColumns: '1.25fr 1fr' }}>
+    <div className="grid2 fit-grid tl-auto" style={{ gridTemplateColumns: '1.25fr 1fr' }}>
       <div className="panel" style={{ overflow: 'hidden', position: 'relative', minHeight: 0 }}>
         <div style={{ position: 'absolute', left: 18, top: 16, zIndex: 2 }}>
           <div className="eyebrow">X-ray view · drag to rotate</div>
@@ -60,7 +61,7 @@ export default function HealthCheck() {
         <div style={{ position: 'absolute', right: 18, bottom: 16, zIndex: 2, display: 'flex', gap: 14 }}>
           {['ok', 'warning', 'critical'].map((x) => <Status key={x} status={x} />)}
         </div>
-        <Car3D type={v.car_type} zones={zones} focus={focusZone} height="100%" autoRotate={!focusZone} />
+        <div ref={slot} className="car-slot" data-spot="car-stage" style={{ position: 'absolute', inset: 0 }} aria-label="Drag to rotate the car" />
       </div>
 
       <div className="stack" style={{ minHeight: 0 }}>
