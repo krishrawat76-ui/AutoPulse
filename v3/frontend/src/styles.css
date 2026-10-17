@@ -5,136 +5,141 @@
    - motion only for a change of state (alarm, live sweep), never decoration */
 :root {
   color-scheme: dark;
-  /* neutrals */
-  --bg-0: #0b0e12;
-  --bg-1: #10141a;
-  --bg-2: #161b22;
-  --bg-3: #1d232c;
-  --rule: #212831;
-  --rule-strong: #303845;
-  --text-dim: #7f8a98;
-  --text-2: #a5afbc;
-  --text-1: #dfe5ec;
-  --text-max: #f5f7fa;
+  /* v4 "night garage" (spec 03 §3): warm ink on near-black, orange accent, frosted glass */
+  --bg: #0B0B0C; --ink: #EEEAE3; --mute: #A29B90; --ok: #A8D08D; --amber: #E9B35A;
+  --glass: rgba(255, 250, 242, .045); --edge: rgba(255, 245, 230, .09); --hi: rgba(255, 245, 230, .08); --drop: rgba(0, 0, 0, .9);
+  --soft: rgba(255, 255, 255, .05); --softEdge: rgba(255, 255, 255, .08); --wash: rgba(255, 255, 255, .06); --on: rgba(255, 255, 255, .07);
+  --normal: rgba(168, 208, 141, .14);
+  /* neutrals (the names the v3 screens use) */
+  --bg-0: #0B0B0C;
+  --bg-1: #151413;
+  --bg-2: #1D1B19;
+  --bg-3: #282522;
+  --rule: rgba(255, 245, 230, .09);
+  --rule-strong: rgba(255, 245, 230, .18);
+  --text-dim: #A29B90;
+  --text-2: #C7C0B5;
+  --text-1: #EEEAE3;
+  --text-max: #FAF8F4;
   /* data ink */
-  --band: rgba(165, 175, 188, 0.10);
-  --band-edge: rgba(165, 175, 188, 0.28);
-  --trace: #c9d1db;
-  --trace-ref: #566070;
-  /* interactive accent: distinct from every alarm colour */
-  --accent: #7fd4ff;
-  --accent-soft: rgba(127, 212, 255, 0.12);
-  /* alarm priorities */
-  --p1: #f26d6d;
-  --p2: #f0a64a;
-  --p3: #e9cf6a;
-  --p4: #b49cff;
-  --p1-tint: rgba(242, 109, 109, 0.12);
-  --p2-tint: rgba(240, 166, 74, 0.12);
-  --p4-tint: rgba(180, 156, 255, 0.12);
+  --band: rgba(168, 208, 141, .12);
+  --band-edge: rgba(168, 208, 141, .34);
+  --trace: #DCD5CA;
+  --trace-ref: #6E675D;
+  --accent: #FF6A3D;
+  --accent-text: #FF6A3D;
+  --accent-soft: rgba(255, 106, 61, .12);
+  /* status: critical = accent, warning and moderate = amber, advisory = violet */
+  --p1: #FF6A3D;
+  --p2: #E9B35A;
+  --p3: #E9CF6A;
+  --p4: #B49CFF;
+  --p1-tint: rgba(255, 106, 61, .12);
+  --p2-tint: rgba(233, 179, 90, .12);
+  --p4-tint: rgba(180, 156, 255, .12);
 
-  /* the names the screens use, mapped onto the tokens */
   --page: var(--bg-0);
   --surface: var(--bg-1);
   --surface-2: var(--bg-2);
   --surface-3: var(--bg-3);
   --line: var(--rule);
   --line-2: var(--rule-strong);
-  --ink: var(--text-1);
   --ink-2: var(--text-2);
   --muted: var(--text-dim);
-  --grid: #20252b;
+  --grid: rgba(255, 245, 230, .06);
   --axis: var(--rule-strong);
-  --good: var(--text-2);               /* healthy is grey (ISA-101) */
+  --good: var(--text-2);
   --warning: var(--p2);
   --critical: var(--p1);
   --info: var(--p4);
   --s1: var(--trace);
   --s2: var(--accent);
-  --s3: #8a94a0;
-  --s4: #e2b8a0;
+  --s3: #8C857B;
+  --s4: #E2B8A0;
 
-  --sans: 'IBM Plex Sans', system-ui, 'Segoe UI', sans-serif;
-  --cond: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
-  --mono: 'IBM Plex Mono', Consolas, monospace;
-  --r: 2px;
+  --sans: 'Geist', system-ui, 'Segoe UI', sans-serif;
+  --cond: 'Geist', system-ui, 'Segoe UI', sans-serif;
+  --mono: 'Geist Mono', ui-monospace, Consolas, monospace;
+  --r: 10px;
   --rail-w: 64px;
-  --bar-h: 48px;
+  --bar-h: 56px;
   --dur-micro: 120ms;
   --dur-state: 240ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
 
-  /* small tokens that used to be literals in rules and components */
-  --dot: rgba(223, 229, 236, 0.085);   /* the dot grid */
-  --on-accent: #04202d;                /* text on an accent fill */
-  --on-alarm: #0b0e12;                 /* the number inside an alarm shape */
-  --hover-edge: rgba(255, 255, 255, 0.24);
-  --shadow: rgba(0, 0, 0, 0.45);
-  --pop: var(--bg-2);                  /* popovers and menus */
-  --scrim: rgba(0, 0, 0, 0.45);
-  /* the spectrogram ramp: one cool hue, low values recede into the surface */
-  --ramp-0: #10141a; --ramp-1: #122233; --ramp-2: #14304a; --ramp-3: #174163;
-  --ramp-4: #1d567f; --ramp-5: #2a6f9e; --ramp-6: #4b92c4; --ramp-7: #a6dcff;
-  /* the 3-D car's linework (Car3D reads these) */
-  --car-ink: #dfe5ec;
-  --car-glass: #7fd4ff;
-  --car-part: #a5afbc;
-  --car-zone: #8b96a4;
-  --car-interior: #c9d1db;
-  --car-dots: #39414d;
-  --car-fog: #10141a;
-  --car-light-front: #eef3ff;
-  --car-light-rear: #ff3b2f;
+  --dot: transparent;
+  --on-accent: #1A0A04;
+  --on-alarm: #0B0B0C;
+  --hover-edge: rgba(255, 245, 230, .26);
+  --shadow: rgba(0, 0, 0, .55);
+  --pop: #171615;
+  --scrim: rgba(0, 0, 0, .5);
+  /* the spectrogram ramp: warm, low values recede into the page */
+  --ramp-0: #0E0D0D; --ramp-1: #1F1712; --ramp-2: #332015; --ramp-3: #4D2B17;
+  --ramp-4: #6E3818; --ramp-5: #9A4719; --ramp-6: #D65B23; --ramp-7: #FFC2A3;
+  /* the 3-D car's linework */
+  --car-ink: #EEEAE3;
+  --car-glass: #C9DCE6;
+  --car-part: #A29B90;
+  --car-zone: #8C857B;
+  --car-interior: #D8D1C6;
+  --car-dots: #3A3631;
+  --car-fog: #0B0B0C;
+  --car-light-front: #FFF4E0;
+  --car-light-rear: #FF5A36;
 }
 
-/* Light theme, for bright rooms and projectors: the same roles, dark ink on paper. Lines and text keep
-   at least 3:1 (graphics) and 4.5:1 (text) against their surfaces. */
+/* v4 "cream" light theme: warm paper, not cold grey. Text keeps 4.5:1 on the page and on glass. */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg-0: #eef0f3;
-  --bg-1: #ffffff;
-  --bg-2: #f4f6f8;
-  --bg-3: #e4e8ed;
-  --rule: #d3d9e0;
-  --rule-strong: #a9b2be;
-  --text-dim: #566070;
-  --text-2: #3a4350;
-  --text-1: #171c23;
-  --text-max: #05080c;
-  --band: rgba(58, 67, 80, 0.10);
-  --band-edge: rgba(58, 67, 80, 0.36);
-  --trace: #1b222b;
-  --trace-ref: #8b95a3;
-  --accent: #0a6aa1;
-  --accent-soft: rgba(10, 106, 161, 0.10);
-  --p1: #c42b2b;
-  --p2: #964c00;
-  --p3: #7d6400;
-  --p4: #5f45c9;
-  --p1-tint: rgba(196, 43, 43, 0.10);
-  --p2-tint: rgba(150, 76, 0, 0.10);
-  --p4-tint: rgba(95, 69, 201, 0.10);
-  --grid: #e6e9ee;
-  --s3: #66717f;
-  --s4: #a3593a;
-  --dot: rgba(23, 28, 35, 0.10);
-  --on-accent: #ffffff;
-  --on-alarm: #ffffff;
-  --hover-edge: rgba(0, 0, 0, 0.32);
-  --shadow: rgba(16, 24, 40, 0.18);
-  --pop: #ffffff;
-  --scrim: rgba(16, 24, 40, 0.28);
-  --ramp-0: #ffffff; --ramp-1: #e5eef6; --ramp-2: #c6dbec; --ramp-3: #9fc3e0;
-  --ramp-4: #719fcd; --ramp-5: #457ab5; --ramp-6: #245694; --ramp-7: #0b2f63;
-  --car-ink: #1b222b;
-  --car-glass: #0a6aa1;
-  --car-part: #4a5460;
-  --car-zone: #66717f;
-  --car-interior: #3a4350;
-  --car-dots: #c3cad3;
-  --car-fog: #ffffff;
-  --car-light-front: #6a7a90;
-  --car-light-rear: #d0392b;
+  --bg: #F3EEE4; --ink: #23201B; --mute: #675F53; --ok: #7E9F2F; --amber: #B97A12;
+  --glass: rgba(255, 253, 248, .55); --edge: rgba(255, 255, 255, .78); --hi: rgba(255, 255, 255, .9); --drop: rgba(80, 50, 20, .38);
+  --soft: rgba(255, 255, 255, .62); --softEdge: rgba(35, 32, 27, .08); --wash: rgba(35, 32, 27, .06); --on: rgba(255, 255, 255, .8);
+  --normal: rgba(122, 154, 46, .16);
+  --bg-0: #F3EEE4;
+  --bg-1: #FBF8F2;
+  --bg-2: #EEE8DC;
+  --bg-3: #E3DBCB;
+  --rule: rgba(35, 32, 27, .10);
+  --rule-strong: rgba(35, 32, 27, .22);
+  --text-dim: #675F53;
+  --text-2: #4A443B;
+  --text-1: #23201B;
+  --text-max: #14120F;
+  --band: rgba(122, 154, 46, .14);
+  --band-edge: rgba(122, 154, 46, .45);
+  --trace: #2A2621;
+  --trace-ref: #A69C8B;
+  --accent: #C4501E;
+  --accent-text: #A03C12;
+  --accent-soft: rgba(196, 80, 30, .10);
+  --p1: #A03C12;
+  --p2: #8F5E06;
+  --p3: #7D6400;
+  --p4: #5F45C9;
+  --p1-tint: rgba(196, 80, 30, .10);
+  --p2-tint: rgba(185, 122, 18, .12);
+  --p4-tint: rgba(95, 69, 201, .10);
+  --grid: rgba(35, 32, 27, .07);
+  --s3: #7A7064;
+  --s4: #A3593A;
+  --on-accent: #FFFFFF;
+  --on-alarm: #FFFFFF;
+  --hover-edge: rgba(35, 32, 27, .3);
+  --shadow: rgba(80, 50, 20, .18);
+  --pop: #FBF8F2;
+  --scrim: rgba(35, 32, 27, .28);
+  --ramp-0: #FBF8F2; --ramp-1: #F4E6D8; --ramp-2: #EDCDB2; --ramp-3: #E4AE88;
+  --ramp-4: #D98B5E; --ramp-5: #C96A38; --ramp-6: #A9481B; --ramp-7: #5E220A;
+  --car-ink: #23201B;
+  --car-glass: #4C7896;
+  --car-part: #5E574C;
+  --car-zone: #8A8174;
+  --car-interior: #4A443B;
+  --car-dots: #CFC6B6;
+  --car-fog: #F3EEE4;
+  --car-light-front: #7A7064;
+  --car-light-rear: #C4501E;
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --dur-micro: 0ms; --dur-state: 0ms; }

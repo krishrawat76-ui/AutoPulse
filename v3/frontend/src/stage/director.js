@@ -95,7 +95,8 @@ export function poseFor(spec, ctx, cur) {
   switch (spec.shot) {
     case 'engine-dive': {
       const e = geo.engine;
-      return { az: diveAz(geo), el: 0.6, dist: base * (3.3 / 10.8), fov: 34, tx: e[0], ty: e[1] + 0.05, tz: e[2], xray: 1, opacity: 1, sx, sy };
+      // spec: 3.3 at a 10.8 turntable; a little further back so the bay stays inside the slot
+      return { az: diveAz(geo), el: 0.6, dist: base * 0.42, fov: 34, tx: e[0], ty: e[1] + 0.05, tz: e[2], xray: 1, opacity: 1, sx, sy };
     }
     case 'focus': {
       const z = geo.zones?.[spec.zone];

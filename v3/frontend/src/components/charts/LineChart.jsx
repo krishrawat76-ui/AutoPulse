@@ -17,7 +17,7 @@ function nearest(xs, v) {
 }
 
 export default function LineChart({
-  series, height = 280, yLog = false, xDomain, yDomain, markers = [], bands = [], hlines = [],
+  series, height = 280, yLog = false, xDomain, yDomain, markers = [], bands = [], hlines = [], guides = [],
   cursorX = null, fmtX = (v) => v, fmtY = (v) => v, xTitle, yTitle, legend = true,
 }) {
   const ref = useRef(null);
@@ -104,6 +104,8 @@ export default function LineChart({
             <text x={M.l - 8} y={y(v)} textAnchor="end" dominantBaseline="middle">{fmtY(v)}</text>
           </g>
         ))}
+        {/* faint unlabelled vertical guides, e.g. one per engine firing */}
+        {guides.map((g) => <line key={g} x1={x(g)} x2={x(g)} y1={M.t} y2={H - M.b} stroke="var(--grid)" strokeDasharray="2 3" />)}
         <line x1={M.l} x2={W - M.r} y1={H - M.b} y2={H - M.b} stroke="var(--axis)" />
         {xt.map((v) => <text key={v} x={x(v)} y={H - M.b + 16} textAnchor="middle">{fmtX(v)}</text>)}
         {xTitle && <text x={W - M.r} y={H - 2} textAnchor="end">{xTitle}</text>}

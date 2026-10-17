@@ -97,9 +97,10 @@ function Scene({ store, type, zonesKey, theme, want, setLoop }) {
       store.pending = null;
       store.dirty = false;
     } else if (store.dirty && !ctx.geo) {
-      shotSeen.current = { ...store.spec };
+      // no car yet: keep the shot pending (it is applied, fading in, the frame the model is ready);
+      // a tab transition chosen meanwhile no longer applies
       store.pending = null;
-      store.dirty = false;
+      if (store.spec.shot === 'away') { shotSeen.current = { ...store.spec }; store.dirty = false; }   // nothing to wait for
     }
     if (director.spec?.measure && director.spec.shot !== 'away') {
       const r = director.spec.measure();
@@ -137,6 +138,7 @@ function Scene({ store, type, zonesKey, theme, want, setLoop }) {
     if (floor.current) floor.current.set((s ? (1 - 0.75 * s.xray) * s.opacity : 0) * (cur?.alpha ?? 0));
 
     writePins(store, cur, s, camera, tmp, W, H);
+    writeBackdrop(store, director, ctx);
 
     // nothing moving and nothing visible: stop rendering until the next shot (spec 01 §7)
     const busy = director.active || fading || store.dirty;
@@ -158,6 +160,23 @@ function Scene({ store, type, zonesKey, theme, want, setLoop }) {
   return null;
 }
 
+/** The garage light follows where the car is going to stand (the CSS eases it there), and dims without it. */
+function writeBackdrop(store, director, ctx) {
+  const el = store.backdrop;
+  const spec = director.spec;
+  const on = !!(ctx.geo && spec && spec.shot !== 'away');
+  const root = document.documentElement;
+  if ((root.dataset.car === 'on') !== on) root.dataset.car = on ? 'on' : 'off';
+  if (!el || !on || !spec.rect) return;
+  const x = Math.round(spec.rect.x + spec.rect.w * (spec.anchor ?? 0.5));
+  const y = Math.round(spec.rect.y + spec.rect.h * 0.62);
+  if (x !== store.carX || y !== store.carY) {
+    store.carX = x; store.carY = y;
+    el.style.setProperty('--car-x', `${x}px`);
+    el.style.setProperty('--car-y', `${y}px`);
+  }
+}
+
 /** Move each registered pin to its zone's projected centre and draw its leader from the chip. */
 function writePins(store, cur, s, camera, v, W, H) {
   if (!store.pins.size) return;
@@ -167,7 +186,14 @@ function writePins(store, cur, s, camera, v, W, H) {
     const c = cur?.geo.zones[p.zone];
     const chip = p.chip?.current?.getBoundingClientRect();
     if (!c || !chip || show <= 0.01) { p.pin.style.opacity = '0'; p.path.style.opacity = '0'; continue; }
-    v.set(c[0], c[1], c[2]).project(camera);
+    v.set(c[0], c[1], c[2]);
+    if (p.at) {                                   // a point near the zone: [forward, up, side] in metres
+      const { fwd, side } = cur.geo;
+      v.x += fwd[0] * p.at[0] + side[0] * p.at[2];
+      v.y += p.at[1];
+      v.z += fwd[1] * p.at[0] + side[1] * p.at[2];
+    }
+    v.project(camera);
     const x = (v.x * 0.5 + 0.5) * W;
     const y = (-v.y * 0.5 + 0.5) * H;
     const vis = v.z < 1 ? show : 0;

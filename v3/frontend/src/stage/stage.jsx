@@ -49,9 +49,9 @@ function createStore() {
 
 /**
  * Wraps the shell. type: the paired car type (null before one is known); zones: the zone statuses the
- * pages already compute (after the severity ladder); theme: re-styles the linework.
+ * pages already compute (after the severity ladder); theme: re-styles the linework; backdrop: drawn behind the canvas.
  */
-export function CarStageProvider({ type, zones, theme, children }) {
+export function CarStageProvider({ type, zones, theme, backdrop = null, children }) {
   const store = useMemo(createStore, []);
   const zonesKey = JSON.stringify(zones ?? {});
   useEffect(() => {
@@ -59,6 +59,7 @@ export function CarStageProvider({ type, zones, theme, children }) {
   }, [store]);
   return (
     <StageCtx.Provider value={store}>
+      {backdrop}
       <Suspense fallback={null}>
         <StageCanvas store={store} type={type} zonesKey={zonesKey} theme={theme} />
       </Suspense>
@@ -104,17 +105,17 @@ export function useCarShot(slotRef, opts) {
 /**
  * Pins and leader lines that follow the car (spec 01 §4). The chips stay where the page put them; each frame
  * the stage projects the zone's centre and moves the pin, and redraws the curve from the chip to it.
- * items: [{ zone, status, chip: ref to the chip element }]
+ * items: [{ zone, status, chip: ref to the chip element, at: optional [forward, up, side] offset in metres }]
  */
 export function CarPins({ items }) {
   const store = useStage();
   const active = usePageActive();
   const pinRefs = useRef([]);
   const pathRefs = useRef([]);
-  const key = items.map((i) => `${i.zone}:${i.status}`).join('|');
+  const key = items.map((i) => `${i.id ?? i.zone}:${i.status}:${i.at ?? ''}`).join('|');
   useLayoutEffect(() => {
     if (!store || !active) return undefined;
-    const regs = items.map((it, i) => ({ zone: it.zone, pin: pinRefs.current[i], path: pathRefs.current[i], chip: it.chip }));
+    const regs = items.map((it, i) => ({ zone: it.zone, at: it.at, pin: pinRefs.current[i], path: pathRefs.current[i], chip: it.chip }));
     regs.forEach((r) => store.pins.add(r));
     store.wake();
     return () => regs.forEach((r) => store.pins.delete(r));
@@ -123,9 +124,9 @@ export function CarPins({ items }) {
   return createPortal(
     <div className="car-pins" aria-hidden>
       <svg className="car-leaders">
-        {items.map((it, i) => <path key={it.zone} ref={(el) => { pathRefs.current[i] = el; }} className={`leader s-${it.status ?? 'ok'}`} />)}
+        {items.map((it, i) => <path key={it.id ?? it.zone} ref={(el) => { pathRefs.current[i] = el; }} className={`leader s-${it.status ?? 'ok'}`} />)}
       </svg>
-      {items.map((it, i) => <i key={it.zone} ref={(el) => { pinRefs.current[i] = el; }} className={`car-pin s-${it.status ?? 'ok'}`} />)}
+      {items.map((it, i) => <i key={it.id ?? it.zone} ref={(el) => { pinRefs.current[i] = el; }} className={`car-pin s-${it.status ?? 'ok'}`} />)}
     </div>,
     document.body,
   );

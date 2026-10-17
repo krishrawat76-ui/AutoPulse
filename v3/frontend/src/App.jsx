@@ -12,6 +12,8 @@ import { goTo, spotlight } from './assistant/nav.js';
 import { displayZones, ladder } from './copy/ladder.js';
 import { CarStageProvider, PageScope, useStage } from './stage/stage.jsx';
 import { transitionFor } from './stage/director.js';
+import Backdrop from './components/Backdrop.jsx';
+import Doorway from './components/Doorway.jsx';
 import Overview from './pages/Overview.jsx';
 import HealthCheck from './pages/HealthCheck.jsx';
 import LiveDrive from './pages/LiveDrive.jsx';
@@ -69,7 +71,7 @@ function NoVehicle({ onPair }) {
 }
 
 // single-screen views fit the window exactly and never scroll
-const FIT = new Set(['overview', 'check', 'insights']);
+const FIT = new Set(['overview', 'check', 'drive', 'insights']);
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -82,7 +84,9 @@ function Shell() {
   const [leaving, setLeaving] = useState(null);   // the page whose panels are dropping out (kept mounted 180 ms)
   const [trans, setTrans] = useState(null);       // the running tab transition (spec 01 §9): panel timing
   const pageRef = useRef(page);
+  const mainRef = useRef(null);
   const stage = useStage();
+  useEffect(() => { document.documentElement.dataset.page = page; }, [page]);   // the backdrop follows the tab
   const [drawer, setDrawer] = useState(false);
   const [report, setReport] = useState(() => new URLSearchParams(window.location.search).has('report'));
   const [acked, setAcked] = useState(() => new Set());
@@ -114,6 +118,12 @@ function Shell() {
     const id = setTimeout(() => setLeaving(null), 200);
     return () => clearTimeout(id);
   }, [leaving, page]);
+
+  useEffect(() => {                       // Acknowledge from the Signature lab's diagnosis
+    const on = (e) => setAcked((s) => new Set(s).add(e.detail));
+    window.addEventListener('autopulse:ack', on);
+    return () => window.removeEventListener('autopulse:ack', on);
+  }, []);
 
   useEffect(() => {                       // number keys 1-6 switch tabs, through the same transitions
     const on = (e) => {
@@ -178,12 +188,11 @@ function Shell() {
         <ChevronRight size={14} className="crumb" />
         <span className="page-title">{P.name}</span>
         <span className="sep" />
-        {v ? (
-          <>
-            <span className="kv" title={CAR_INFO[v.car_type]?.spec}><b className="car">{carName(v.car_type)}</b><span className="muted">unit {v.unit}</span></span>
-            {latest && <span className="kv"><span className="label">Trip</span><b>{latest.row.ignition ? mmss(latest.row.t) : 'engine off'}</b></span>}
-          </>
-        ) : <span className="label">No vehicle</span>}
+        <div className="bar-pills" id="bar-pills" />
+        {!v ? <span className="hpill quiet">No vehicle</span> : !['overview', 'signatures'].includes(page) && (
+          <span className="hpill quiet" title={CAR_INFO[v.car_type]?.spec}>{carName(v.car_type)} · unit {v.unit}
+            {latest && <> · {latest.row.ignition ? <span className="num">{mmss(latest.row.t)}</span> : 'engine off'}</>}</span>
+        )}
         <div className="right">
           <button className="pill-btn sixth" onClick={() => goTo({ page: 'signatures', mode: 'real', audio: 'mic', arm: true })}
             title="Open Signature lab › Sixth sense and start listening">
@@ -211,7 +220,7 @@ function Shell() {
         </div>
       )}
 
-      <main className="main">
+      <main className="main" ref={mainRef}>
         {/* Nothing remounts on a tab switch (spec 01 §2): each page keeps its own keyed layer. The page being
             left stays mounted for 180 ms while its panels drop out; the new one's panels rise in on the
             transition's timing (--tl-base, --tl-step, --tl-dy). */}
@@ -231,6 +240,7 @@ function Shell() {
             </div>
           );
         })}
+        <Doorway page={page} go={setPage} mainRef={mainRef} />
       </main>
       {drawer && <PairDrawer onClose={() => setDrawer(false)} />}
       {report && <Report onClose={() => setReport(false)} />}
@@ -244,7 +254,7 @@ function StageRoot({ children }) {
   const theme = useTheme();
   const v = latest?.vehicle || link.vehicle;
   const zones = latest ? displayZones(latest) : {};
-  return <CarStageProvider type={v?.car_type ?? null} zones={zones} theme={theme}>{children}</CarStageProvider>;
+  return <CarStageProvider type={v?.car_type ?? null} zones={zones} theme={theme} backdrop={<Backdrop />}>{children}</CarStageProvider>;
 }
 
 export default function App() {

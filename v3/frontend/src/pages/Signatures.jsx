@@ -5,9 +5,11 @@ import LineChart from '../components/charts/LineChart.jsx';
 import Heatmap from '../components/charts/Heatmap.jsx';
 import { VBars } from '../components/charts/Bars.jsx';
 import { Tabs } from '../components/ui.jsx';
-import { useLive } from '../live.jsx';
+import BarPills from '../components/BarPills.jsx';
+import { prio, prioColor } from '../components/hmi.jsx';
+import { useLive, series } from '../live.jsx';
 import { baselineFor, labStore, sigAt, useLabStore } from './lab/labStore.js';
-import { contextWords, onset } from './lab/derive.js';
+import { contextWords, duration, faultShare, onset, shortClass } from './lab/derive.js';
 import Verdict from './lab/Verdict.jsx';
 import Detectors from './lab/Detectors.jsx';
 import ModelDrawer from './lab/ModelDrawer.jsx';
@@ -19,8 +21,9 @@ import { describeCycle, foldCycle } from './lab/cycle.js';
 import Timeline from './lab/Timeline.jsx';
 import './lab/lab.css';
 import RealClip from './RealClip.jsx';
-import { useCarShot } from '../stage/stage.jsx';
 import LiveAudio from './LiveAudio.jsx';
+import { CarPins, useCarShot } from '../stage/stage.jsx';
+import { FAULT_WORDS, displayZones, modelsOf } from '../copy/ladder.js';
 
 const VIEWS = [
   ['time', 'Waveform'], ['spectrum', 'Spectrum'], ['spectrogram', 'Spectrogram'],
@@ -34,6 +37,17 @@ const WHY = {
   orders: 'Energy at multiples of crank speed. 0.5× rises with misfire, 1× with imbalance; 2× is normal firing.',
   crank: 'Speed change on every firing. A misfiring cylinder stops pushing, so the crank slows on its turn.',
 };
+// what each fault sounds like (the Fault library in the sidebar)
+const SOUND = {
+  healthy: 'Even firing, nothing ringing.',
+  knock: 'Sharp ringing at 5.5–8 kHz after firings.',
+  misfire: 'One cylinder skips: the crank slows once per cycle.',
+  valve_tick: 'A click once per engine cycle, 4–7 kHz.',
+  bearing: 'Impacts repeating at a bearing-defect rate.',
+  belt_squeal: 'A narrow tone near 3 kHz.',
+  imbalance: 'Strong vibration at crank speed.',
+};
+const SECTIONS = [['lab-cycle', 'Engine cycle'], ['lab-evidence', 'Evidence'], ['lab-why', 'Why · where · what next'], ['lab-timeline', 'Timeline'], ['lab-signals', 'Signals']];
 
 const MODES = [['live', 'Live engine'], ['real', 'Sixth sense']];
 const AUDIO = [['mic', 'Listen'], ['clip', 'Upload a clip']];
@@ -47,14 +61,16 @@ export default function Signatures() {
   const [picked, setPicked] = useState(null);
   useNavTarget('signatures', 'mode', setPicked);
   const mode = picked || (latest ? 'live' : 'real');
+  const tabs = <Tabs items={MODES} value={mode} onChange={setPicked} />;
+  if (mode === 'live' && latest) return <Lab modeTabs={tabs} />;
   return (
     <div className="stack tl-auto">
-      <Tabs items={MODES} value={mode} onChange={setPicked} />
-      {mode === 'real' ? <EngineAudio /> : latest ? <Lab /> : (
-        <div className="empty fade-in">
+      {tabs}
+      {mode === 'real' ? <EngineAudio /> : (
+        <div className="empty">
           <div className="empty-ico"><Power size={28} strokeWidth={1.5} /></div>
           <h2>No vehicle streaming</h2>
-          <p className="note">Connect a vehicle with the link icon at the top right, or switch to Engine audio.</p>
+          <p className="note">Connect a vehicle with the link icon at the top right, or switch to Sixth sense.</p>
         </div>
       )}
     </div>
@@ -75,7 +91,52 @@ function EngineAudio() {
   );
 }
 
-function Lab() {
+/** The last 60 s as a row of ticks (spec 03 §4 KPI row). values: 0..1 heights; hot: ticks drawn in colour. */
+function Barcode({ values, hot = () => false, color }) {
+  const v = values.slice(-60);
+  return (
+    <div className="barcode" aria-hidden style={color ? { '--bc': color } : undefined}>
+      {Array.from({ length: 60 - v.length }, (_, i) => <i key={`p${i}`} style={{ height: '2px', opacity: 0.2 }} />)}
+      {v.map((x, i) => <i key={i} className={hot(x, i) ? 'hot' : ''} style={{ height: `${Math.max(8, Math.min(1, x.h) * 100)}%` }} />)}
+    </div>
+  );
+}
+
+/** Model votes as a dot matrix: one row per model, one column per class, dot area = share. */
+function Votes({ engine }) {
+  const names = Object.keys(engine.votes ?? {});
+  const cls = (engine.classes ?? []).map((c) => shortClass(c).split(' / ')[0]);
+  if (!names.length || !cls.length) return <p className="note muted">No vote this second.</p>;
+  const color = prioColor(prio(engine.status)) ?? 'var(--text-max)';
+  return (
+    <div className="votes" style={{ gridTemplateColumns: `minmax(64px, auto) repeat(${cls.length}, minmax(0, 1fr))`, '--vc': color }}
+      role="table" aria-label="Each model's share for each class this second">
+      <span />
+      {cls.map((c) => <span key={c} className="c" title={c}>{c}</span>)}
+      {names.map((n) => {
+        const p = engine.votes[n];
+        const k = p.reduce((a, x, i) => (x > p[a] ? i : a), 0);
+        return [
+          <span key={`${n}-n`} className="m" title={n}>{n}</span>,
+          ...p.map((x, i) => {
+            const d = 4 + Math.sqrt(x) * 12;
+            return <span key={`${n}-${i}`} className={`d ${i === k ? 'top' : ''}`} title={`${n} · ${cls[i]} ${Math.round(x * 100)}%`} style={{ width: d, height: d }} />;
+          }),
+        ];
+      })}
+    </div>
+  );
+}
+
+// where each sensor sits on the engine, for its pin: [forward, up, side] from the engine centre (metres)
+const SENSOR_PINS = {
+  mic: [0.1, 0.32, 0.0],
+  accel: [-0.12, -0.06, 0.32],
+  crank: [0.05, -0.32, -0.05],
+  belt: [0.36, 0.04, 0.36],
+};
+
+function Lab({ modeTabs }) {
   const { latest, history, serviced, replay } = useLive();
   const store = useLabStore();
   const frames = store.frames;
@@ -87,8 +148,9 @@ function Lab() {
   const [inspect, setInspect] = useState(null);
   const { sig, engine } = latest;
   const slot = useRef(null);
+  const chips = { mic: useRef(null), accel: useRef(null), crank: useRef(null) };
   // the persistent car dives into its engine bay here (x-ray); with the engine off it waits off stage
-  useCarShot(slot, { shot: engine.state === 'off' || !sig ? 'away' : 'engine-dive', anchor: 0.5 });
+  useCarShot(slot, { shot: engine.state === 'off' || !sig ? 'away' : 'engine-dive', anchor: 0.68 });
   const past = inspect == null ? null : frames.find((f) => f.clock === inspect) ?? null;
   const pastSig = useMemo(() => past && sigAt(past, store.axes, sig.orders.labels), [past, store.axes, sig?.orders.labels]);
   const shownSig = pastSig ?? sig;
@@ -106,10 +168,13 @@ function Lab() {
 
   if (engine.state === 'off' || !sig) {
     return (
-      <div className="empty fade-in">
-        <div className="empty-ico"><Power size={28} strokeWidth={1.5} /></div>
-        <h2>Engine off</h2>
-        <p className="note">Start the engine on the vehicle laptop. Its block vibration streams here once a second.</p>
+      <div className="stack tl-auto">
+        {modeTabs}
+        <div className="empty">
+          <div className="empty-ico"><Power size={28} strokeWidth={1.5} /></div>
+          <h2>Engine off</h2>
+          <p className="note">Start the engine on the vehicle laptop. Its block vibration streams here once a second.</p>
+        </div>
       </div>
     );
   }
@@ -118,66 +183,151 @@ function Lab() {
   const cycleBase = baselineFor(store, shownEngine.context, 'cycle');
   const where = describeCycle(fold, shownSig.crank.dev, cycleBase.mean ? cycleBase : null);
   const ev = chooseEvidence(shownSig, shownEngine, store);
-  const fault = onset(frames, engine.fault ?? 'healthy');
+  const fault = engine.fault ?? 'healthy';
+  const start = onset(frames, fault);
+  const isFault = fault !== 'healthy' && fault !== 'unsure';
+  const zones = displayZones(latest);
+  const tone = prioColor(prio(zones.engine));
+  const { agree, total } = modelsOf(engine);
+  const H = history.slice(-60);
+  const rpmMax = Math.max(1000, ...series(H, 'rpm').filter(Number.isFinite));
+  const F = frames.slice(-60);
+  const beltish = fault === 'belt_squeal' || fault === 'bearing';
+  const pinItems = [
+    { id: 'mic', zone: 'engine', at: SENSOR_PINS.mic, status: zones.engine ?? 'ok', chip: chips.mic },
+    { id: 'accel', zone: 'engine', at: SENSOR_PINS.accel, status: zones.engine ?? 'ok', chip: chips.accel },
+    { id: beltish ? 'belt' : 'crank', zone: 'engine', at: beltish ? SENSOR_PINS.belt : SENSOR_PINS.crank, status: zones.engine ?? 'ok', chip: chips.crank },
+  ];
 
   return (
     <div className="lab">
-      <header className="lab-head">
-        <div className="lab-rpm" aria-label={`Engine speed ${sig.rpm} rpm`}>
-          <span className="num">{Math.round(sig.rpm).toLocaleString('en-US')}</span><small>rpm</small>
-        </div>
-        <div className="lab-context">
-          <span className="label">Engine state</span>
-          <span>{contextWords(engine.context)}</span>
-        </div>
-        <div className="spacer" />
-        {import.meta.env.DEV && !replay && <Recorder history={history} vehicle={latest.vehicle} />}
-        <button className="btn" onClick={() => setDrawer(true)}>Model details</button>
-      </header>
+      <BarPills>
+        <span className="hpill">{contextWords(engine.context)}</span>
+        <span className="hpill"><span className="num">{Math.round(sig.rpm).toLocaleString('en-US')}</span> rpm</span>
+        {engine.source === 'simulated' && <span className="hpill quiet">Illustrative data</span>}
+      </BarPills>
 
-      <div className="lab-stage car-slot" ref={slot} aria-hidden />
+      <div className="lh">
+        <aside className="lh-side glass tl" style={{ '--i': 0 }}>
+          {modeTabs}
+          <div>
+            <h3>Views</h3>
+            <nav className="lh-views" aria-label="Signature lab sections">
+              {SECTIONS.map(([id, name]) => (
+                <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{name}</a>
+              ))}
+              <button onClick={() => setDrawer(true)}>Model details</button>
+            </nav>
+          </div>
+          <div>
+            <h3>Fault library</h3>
+            <div className="lh-lib">
+              {Object.keys(SOUND).map((id) => (
+                <div key={id} className={`f ${fault === id ? 'on' : ''}`} style={fault === id && tone ? { '--fc': tone } : undefined}>
+                  <b>{FAULT_WORDS[id]}</b><span>{SOUND[id]}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          {import.meta.env.DEV && !replay && <Recorder history={history} vehicle={latest.vehicle} />}
+        </aside>
 
-      <div className="lab-top" data-spot="sig-verdict">
-        <Verdict latest={latest} frames={frames} ev={past ? chooseEvidence(sig, engine, store) : ev} />
-        <Detectors engine={engine} onServiced={onServiced} />
+        <div className="lh-slot car-slot" ref={slot}>
+          <div className="lh-head tl" style={{ '--i': 1 }} data-spot="sig-verdict">
+            <Verdict latest={latest} frames={frames} ev={past ? chooseEvidence(sig, engine, store) : ev} />
+          </div>
+          <span className="car-chip tl" ref={chips.mic} style={{ '--i': 2, right: '4%', top: '10%' }}>
+            <span className={`sdot s-${zones.engine ?? 'ok'}`} />Microphone<span className="v">engine sound</span>
+          </span>
+          <span className="car-chip tl" ref={chips.accel} style={{ '--i': 3, right: '2%', top: '46%' }}>
+            <span className={`sdot s-${zones.engine ?? 'ok'}`} />Accelerometer<span className="v">block, 24 kHz</span>
+          </span>
+          <span className="car-chip tl" ref={chips.crank} style={{ '--i': 4, left: '52%', bottom: '8%' }}>
+            <span className={`sdot s-${zones.engine ?? 'ok'}`} />{beltish ? 'Belt and pulley' : 'Crank speed'}<span className="v">{beltish ? 'accessory drive' : 'every firing'}</span>
+          </span>
+          <CarPins items={pinItems} />
+        </div>
+
+        <div className="lh-det tl" style={{ '--i': 2 }}>
+          <Detectors engine={engine} onServiced={onServiced} />
+        </div>
+
+        <div className="lh-kpis">
+          <div className="kpi4 glass tl" style={{ '--i': 3 }}>
+            <span className="label">Engine speed</span>
+            <span className="v num">{Math.round(sig.rpm).toLocaleString('en-US')}<small>rpm</small></span>
+            <Barcode values={H.map((r) => ({ h: (r.rpm ?? 0) / rpmMax }))} />
+          </div>
+          <div className="kpi4 glass tl" style={{ '--i': 4 }}>
+            <span className="label">Deviation</span>
+            <span className="v num">{(engine.anomaly ?? 0).toFixed(1)}<small>/ {engine.threshold}</small></span>
+            <Barcode values={H.map((r) => ({ h: (r.anomaly ?? 0) / 10, over: (r.anomaly ?? 0) > engine.threshold }))} hot={(x) => x.over} color="var(--p4)" />
+          </div>
+          <div className="kpi4 glass tl" style={{ '--i': 5 }}>
+            <span className="label">Model agreement</span>
+            <span className="v num">{agree}/{total}<small>models</small></span>
+            <Barcode values={F.map((f) => { const p = Object.values(f.picks ?? {}); return { h: p.length ? p.filter((k) => k === f.top).length / p.length : 0, fault: f.engine.fault !== 'healthy' }; })}
+              hot={(x) => x.fault} color={tone} />
+          </div>
+          <div className="kpi4 glass tl" style={{ '--i': 6 }}>
+            <span className="label">Since onset</span>
+            <span className="v num">{isFault && start ? duration(latest.row.clock - start.clock + 1) : '—'}<small>{isFault ? FAULT_WORDS[fault]?.toLowerCase() : 'no fault'}</small></span>
+            <Barcode values={F.map((f) => ({ h: f.engine.fault !== 'healthy' ? 1 : 0.18, fault: f.engine.fault !== 'healthy' }))} hot={(x) => x.fault} color={tone} />
+          </div>
+        </div>
+
+        <div className="lh-bottom">
+          <div data-doorway="lab" />
+          <section className="lh-votes glass tl" style={{ '--i': 7 }} aria-label="Model votes">
+            <div className="row"><span className="label">Model votes · this second</span><span className="spacer" />
+              <span className="muted num" style={{ fontSize: 12 }}>fault share {faultShare(engine).toFixed(2)}</span></div>
+            <Votes engine={engine} />
+          </section>
+        </div>
       </div>
 
-      {past && (
-        <div className="lab-inspect" role="status">
-          <span>Viewing <b className="num">−{latest.row.clock - inspect} s</b> · evidence and signals show that second; the verdict above stays live.</span>
-          <button className="btn" onClick={() => setInspect(null)}>Back to live</button>
+      <div className="lab-below">
+        {past && (
+          <div className="lab-inspect" role="status">
+            <span>Viewing <b className="num">−{latest.row.clock - inspect} s</b> · evidence and signals show that second; the verdict above stays live.</span>
+            <button className="btn" onClick={() => setInspect(null)}>Back to live</button>
+          </div>
+        )}
+        <div className="lab-l2">
+          <Cycle fold={fold} dev={shownSig.crank.dev} base={cycleBase.mean ? cycleBase : null} where={where}
+            ctxWords={contextWords(shownEngine.context).toLowerCase()} />
+          <Evidence sig={shownSig} engine={shownEngine} store={store} />
         </div>
-      )}
-      <div className="lab-l2">
-        <Cycle fold={fold} dev={shownSig.crank.dev} base={cycleBase.mean ? cycleBase : null} where={where}
-          ctxWords={contextWords(shownEngine.context).toLowerCase()} />
-        <Evidence sig={shownSig} engine={shownEngine} store={store} />
+
+        <div id="lab-why"><WhyWhere latest={latest} frames={frames} rows={history} ev={ev} where={where} onInspect={setInspect} /></div>
+
+        <Timeline rows={history} frames={frames} now={latest.row.clock} threshold={engine.threshold}
+          onset={isFault ? start?.clock : null} inspect={past ? inspect : null} onInspect={setInspect} />
+
+        <section id="lab-signals" className="panel panel-pad" aria-labelledby="lab-signals-title" data-spot="sig-plot">
+          <div className="row" style={{ marginBottom: 14 }}>
+            <h2 className="eyebrow lab-eyebrow" id="lab-signals-title">Signals</h2>
+            <Tabs items={VIEWS} value={view} onChange={setView} />
+          </div>
+          <Plot view={view} d={shownSig} />
+          <div className="chart-caption">{WHY[view]}</div>
+        </section>
       </div>
-
-      <WhyWhere latest={latest} frames={frames} rows={history} ev={ev} where={where} onInspect={setInspect} />
-
-      <Timeline rows={history} frames={frames} now={latest.row.clock} threshold={engine.threshold}
-        onset={engine.fault && engine.fault !== 'healthy' ? fault?.clock : null} inspect={past ? inspect : null} onInspect={setInspect} />
-
-      <section className="panel panel-pad" aria-labelledby="lab-signals-title" data-spot="sig-plot">
-        <div className="row" style={{ marginBottom: 14 }}>
-          <h2 className="eyebrow lab-eyebrow" id="lab-signals-title">Signals</h2>
-          <Tabs items={VIEWS} value={view} onChange={setView} />
-        </div>
-        <Plot view={view} d={shownSig} />
-        <div className="chart-caption">{WHY[view]}</div>
-      </section>
 
       {drawer && <ModelDrawer engine={engine} onClose={closeDrawer} />}
     </div>
   );
 }
 
-export function Plot({ view, d, height = 320 }) {
+/** One signal view. `firing`: faint guides at every firing on the waveform (Cockpit). */
+export function Plot({ view, d, height = 320, firing = false }) {
   // the backend sends log10 power (bels); the heatmap labels its values in dB
   const zDb = useMemo(() => d.spectrogram.z.map((r) => r.map((v) => 10 * v)), [d.spectrogram.z]);
   if (view === 'time') {
-    return <LineChart height={height} fmtX={(v) => `${v.toFixed(0)}`} xTitle="ms" fmtY={(v) => v.toFixed(1)} legend={false}
+    // a four-stroke four-cylinder fires twice per revolution: one impulse every 30000 / rpm ms
+    const step = d.rpm > 0 ? 30000 / d.rpm : 0;
+    const guides = firing && step > 2 ? Array.from({ length: Math.floor(200 / step) }, (_, k) => +((k + 1) * step).toFixed(2)) : [];
+    return <LineChart height={height} fmtX={(v) => `${v.toFixed(0)}`} xTitle="ms" fmtY={(v) => v.toFixed(1)} legend={false} guides={guides}
       series={[{ id: 'v', label: 'Block vibration', color: 'var(--s1)', x: d.time.t_ms, y: d.time.y, width: 1.2 }]} />;
   }
   if (view === 'spectrum') {

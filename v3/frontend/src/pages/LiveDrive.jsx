@@ -1,15 +1,14 @@
-import { useState } from 'react';
+// Live drive (v4, bug 8): a driving screen. Big speed and rpm on the left with the shift hint the active
+// alert gives, the signal chart across the middle, alerts and guidance on the right with the newest first.
+// No gear readout: the frame carries no gear, and the dashboard does not invent one.
+import { useRef, useState } from 'react';
 import { useNavTarget } from '../assistant/nav.js';
 import { CircleCheck } from 'lucide-react';
 import LineChart from '../components/charts/LineChart.jsx';
+import { useSize } from '../components/charts/useWidth.js';
 import { AlertCard, Tabs, UnsureBanner } from '../components/ui.jsx';
 import { series, useLive } from '../live.jsx';
-import { plainAlerts } from '../copy/ladder.js';
-
-const KPIS = [
-  ['speed_kph', 'Speed', 'km/h', 0], ['rpm', 'Engine', 'rpm', 0], ['coolant_c', 'Coolant', '°C', 0],
-  ['oil_pressure_bar', 'Oil pressure', 'bar', 1], ['battery_v', 'Battery', 'V', 1], ['fuel_level_pct', 'Fuel', '%', 1],
-];
+import { plainAlert, plainAlerts } from '../copy/ladder.js';
 
 const VIEWS = {
   coolant: { name: 'Coolant', series: [['coolant_c', 'Coolant temperature (°C)', 'var(--s1)']], hlines: [{ y: 112, label: 'Critical 112 °C' }], fmt: (v) => v.toFixed(0) },
@@ -18,61 +17,80 @@ const VIEWS = {
   tyres: { name: 'Tyres', series: [['tyre_fl_psi', 'Front-left', 'var(--s1)'], ['tyre_fr_psi', 'Front-right', 'var(--s2)'],
     ['tyre_rl_psi', 'Rear-left', 'var(--s3)'], ['tyre_rr_psi', 'Rear-right', 'var(--s4)']], hlines: [{ y: 22, label: 'Puncture below 22 psi' }], fmt: (v) => v.toFixed(0) },
   fuel: { name: 'Fuel', series: [['fuel_level_pct', 'Fuel level (%)', 'var(--s1)']], hlines: [], fmt: (v) => v.toFixed(1) },
-  speed: { name: 'Speed', series: [['speed_kph', 'Vehicle speed (km/h)', 'var(--s1)']], hlines: [], fmt: (v) => v.toFixed(0) },
+  speed: { name: 'Speed', series: [['speed_kph', 'Vehicle speed (km/h)', 'var(--s1)'], ['rpm', 'Engine speed (rpm ÷ 100)', 'var(--s2)']], hlines: [], fmt: (v) => v.toFixed(0), scale: { rpm: 0.01 } },
 };
 const WINDOWS = [['120', '2 min'], ['300', '5 min'], ['900', '15 min']];
-
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+const fmt = (v, d = 0) => (v == null || !Number.isFinite(v) ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }));
 
 export default function LiveDrive() {
-  const { latest, history } = useLive();
+  const { latest, history, events } = useLive();
   const [view, setView] = useState('coolant');
   const [win, setWin] = useState('300');
   useNavTarget('drive', 'tab', setView);
+  const body = useRef(null);
+  const { h } = useSize(body);
   const { row, alerts, engine } = latest;
   const H = history.slice(-Number(win));
   const x = series(H, 'clock');
   const end = row.clock;
   const V = VIEWS[view];
 
-  return (
-    <div className="stack tl-auto">
-      <UnsureBanner engine={engine} />
-      <div className="grid3" style={{ gridTemplateColumns: 'repeat(6, 1fr)' }}>
-        {KPIS.map(([k, name, unit, d]) => (
-          <div key={k} className="panel panel-pad" style={{ padding: '12px 14px' }}>
-            <div className="kpi-label">{name}</div>
-            <div className="kpi-value" style={{ fontSize: 22 }}>{row[k] == null ? '—' : row[k].toFixed(d)}<small>{unit}</small></div>
-          </div>
-        ))}
-      </div>
+  // active alerts, newest first (by when each one first fired this session)
+  const firstSeen = Object.fromEntries((events ?? []).map((e) => [e.title, e.t]));
+  const active = plainAlerts(alerts).sort((a, b) => (firstSeen[b.raw] ?? 0) - (firstSeen[a.raw] ?? 0));
+  // the shift hint is the worst active alert's own action, never a guess
+  const worst = plainAlerts(alerts).find((a) => a.rung !== 'none');
+  const hint = worst ? (worst.sub || worst.actions?.[0]) : null;
+  const hintTone = worst ? `var(--${worst.status === 'critical' ? 'p1' : worst.status === 'info' ? 'p4' : 'p2'})` : undefined;
 
-      <div className="grid2" style={{ gridTemplateColumns: '1.6fr 1fr', alignItems: 'start' }}>
-        <div className="panel panel-pad" data-spot="drive-chart">
-          <div className="row" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
-            <Tabs value={view} onChange={setView} items={Object.entries(VIEWS).map(([k, v]) => [k, v.name])} />
-            <div className="spacer" />
-            <Tabs value={win} onChange={setWin} items={WINDOWS} />
+  return (
+    <div className="ld">
+      <section className="ld-read glass tl" style={{ '--i': 0 }} aria-label="Readouts">
+        <div className="ld-big"><span className="label">Speed</span><b>{fmt(row.speed_kph)}</b><small>km/h</small></div>
+        <div className="ld-big"><span className="label">Engine</span><b>{fmt(row.rpm)}</b><small>rpm</small></div>
+        {hint && (
+          <div className="ld-hint" style={{ '--c': hintTone }}>
+            <span className="label">{plainAlert(worst).title}</span>
+            <b>{hint}</b>
           </div>
-          {H.length > 1 ? (
-            <LineChart height={340} xDomain={[end - Number(win), end]} hlines={V.hlines} fmtY={V.fmt}
+        )}
+        <UnsureBanner engine={engine} />
+        <div className="ld-small">
+          <div><span className="label">Coolant</span><b>{fmt(row.coolant_c)}<small className="muted"> °C</small></b></div>
+          <div><span className="label">Oil</span><b>{fmt(row.oil_pressure_bar, 1)}<small className="muted"> bar</small></b></div>
+          <div><span className="label">Battery</span><b>{fmt(row.battery_v, 1)}<small className="muted"> V</small></b></div>
+          <div><span className="label">Fuel</span><b>{fmt(row.fuel_level_pct)}<small className="muted"> %</small></b></div>
+        </div>
+      </section>
+
+      <section className="ld-chart glass tl" style={{ '--i': 1 }} data-spot="drive-chart">
+        <div className="row" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
+          <Tabs value={view} onChange={setView} items={Object.entries(VIEWS).map(([k, v]) => [k, v.name])} />
+          <div className="spacer" />
+          <Tabs value={win} onChange={setWin} items={WINDOWS} />
+        </div>
+        <div className="chart-body" ref={body}>
+          {H.length > 1 && h > 80 ? (
+            <LineChart height={h} xDomain={[end - Number(win), end]} hlines={V.hlines} fmtY={V.fmt}
               fmtX={(v) => (v >= end - 0.5 ? 'now' : `-${mmss(end - v)}`)}
-              series={V.series.map(([k, l, c]) => ({ id: k, label: l, color: c, x, y: series(H, k) }))} />
-          ) : <div className="muted" style={{ height: 340 }}>Collecting telemetry…</div>}
-          <div className="chart-caption">Streamed from the vehicle once a second. Dashed line: the hard limit the safety rules use.</div>
+              series={V.series.map(([k, l, c]) => ({ id: k, label: l, color: c, x, y: series(H, k).map((y) => (y == null ? y : y * (V.scale?.[k] ?? 1))) }))} />
+          ) : <div className="muted">Collecting telemetry…</div>}
         </div>
-        <div className="stack" data-spot="drive-alerts">
-          <div className="row">
-            <div className="eyebrow">Alerts & guidance</div>
-            <div className="spacer" />
-            <span className="muted" style={{ fontSize: 12 }}>{row.ignition ? `Trip ${mmss(row.t)}` : 'Engine off'}</span>
-          </div>
-          {alerts.length === 0 ? (
-            <div className="panel panel-pad row"><CircleCheck size={18} color="var(--good)" /><div><div style={{ fontWeight: 500 }}>All systems normal</div>
-              <div className="note">No hard limit, rule or engine model has fired.</div></div></div>
-          ) : plainAlerts(alerts).map((a) => <AlertCard key={a.raw} a={a} />)}
+        <div className="chart-caption">Streamed from the vehicle once a second. Dashed line: the hard limit the safety rules use.</div>
+      </section>
+
+      <section className="ld-alerts glass tl" style={{ '--i': 2 }} data-spot="drive-alerts" aria-label="Alerts and guidance">
+        <div className="row">
+          <span className="label">Alerts & guidance · newest first</span>
+          <div className="spacer" />
+          <span className="muted num" style={{ fontSize: 12 }}>{row.ignition ? `trip ${mmss(row.t)}` : 'engine off'}</span>
         </div>
-      </div>
+        {active.length === 0 ? (
+          <div className="row" style={{ alignItems: 'flex-start' }}><CircleCheck size={18} color="var(--ok)" /><div><div style={{ fontWeight: 500 }}>All systems normal</div>
+            <div className="note">No hard limit, rule or engine model has fired.</div></div></div>
+        ) : active.map((a) => <AlertCard key={a.raw} a={a} />)}
+      </section>
     </div>
   );
 }

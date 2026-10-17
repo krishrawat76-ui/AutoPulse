@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import { initTheme } from './theme.js';
 import './styles.css';
+import './v4.css';
 
 initTheme();                                           // before the first paint: no flash of the other theme
 createRoot(document.getElementById('root')).render(

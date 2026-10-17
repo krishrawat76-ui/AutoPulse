@@ -1,0 +1,71 @@
+// The doorway (spec 01 §5): one card that is the Cockpit's "Signature lab · Open →" at the bottom right and
+// becomes the Signature lab's Spectrum card at the bottom left. It is one element in the shell, so it
+// morphs (left / top / width / height, .8 s) instead of fading; each page marks where it goes with an
+// empty <div data-doorway="cockpit|lab" />. Clicking it on the Cockpit plays the dive.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { useLive } from '../live.jsx';
+import LineChart from './charts/LineChart.jsx';
+import { useSize } from './charts/useWidth.js';
+
+const kHz = (v) => `${(v / 1000).toFixed(0)}k`;
+
+export default function Doorway({ page, go, mainRef }) {
+  const { latest } = useLive();
+  const at = page === 'overview' ? 'cockpit' : page === 'signatures' ? 'lab' : null;
+  const [rect, setRect] = useState(null);
+  const [place, setPlace] = useState(null);       // the placeholder present on the current page, if any
+  const first = useRef(true);
+  const body = useRef(null);
+  const { h } = useSize(body);
+
+  // find this page's placeholder and follow it (resize, banner, scroll position inside .main)
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    if (!main || !at) { setPlace(null); return undefined; }
+    let raf = 0;
+    const measure = () => {
+      const el = main.querySelector(`.content.entering [data-doorway="${at}"]`);
+      setPlace(el ? at : null);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const m = main.getBoundingClientRect();
+      const next = { left: r.left - m.left + main.scrollLeft, top: r.top - m.top + main.scrollTop, width: r.width, height: r.height };
+      setRect((cur) => (cur && Math.abs(cur.left - next.left) < 0.5 && Math.abs(cur.top - next.top) < 0.5
+        && Math.abs(cur.width - next.width) < 0.5 && Math.abs(cur.height - next.height) < 0.5 ? cur : next));
+    };
+    const loop = () => { measure(); raf = requestAnimationFrame(loop); };
+    // keep measuring while the page lays out (its first second), then on resize only
+    loop();
+    const stop = setTimeout(() => cancelAnimationFrame(raf), 1500);
+    const ro = new ResizeObserver(measure);
+    ro.observe(main);
+    window.addEventListener('resize', measure);
+    return () => { cancelAnimationFrame(raf); clearTimeout(stop); ro.disconnect(); window.removeEventListener('resize', measure); };
+  }, [at, mainRef, latest == null]);
+
+  useEffect(() => { if (rect) { const t = setTimeout(() => { first.current = false; }, 50); return () => clearTimeout(t); } return undefined; }, [rect]);
+
+  const sig = latest?.sig;
+  const show = !!(at && place === at && rect && sig);
+  const lab = at === 'lab';
+  return (
+    <section className={`doorway glass ${show ? '' : 'hidden'} ${first.current ? 'instant' : ''}`} aria-label={lab ? 'Spectrum' : 'Signature lab'}
+      style={rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : { left: 0, top: 0, width: 0, height: 0 }}>
+      <div className="door-head">
+        <h2 className={`swap ${lab ? 'off' : ''}`}>Signature lab</h2>
+        <h2 className={`swap ${lab ? '' : 'off'}`}>Spectrum <span className="muted" style={{ fontWeight: 400, fontSize: 12.5 }}>· this second, knock band shaded</span></h2>
+        {!lab && <span className="row muted" style={{ gap: 4, fontSize: 12.5 }}>Open<ArrowRight size={14} /></span>}
+      </div>
+      <div className="door-chart" ref={body}>
+        {sig && h > 40 && (
+          <LineChart height={h} xDomain={[0, 10000]} fmtX={kHz} legend={false} fmtY={(v) => v.toFixed(0)}
+            xTitle={lab ? 'Hz' : undefined} bands={[{ x0: 5500, x1: 8000, label: lab ? 'knock band' : '' }]}
+            series={[{ id: 's', label: 'Power (dB)', color: 'var(--s1)', x: sig.spectrum.f, y: sig.spectrum.db, width: lab ? 1.6 : 1.2 }]} />
+        )}
+      </div>
+      <div className={`door-note swap ${lab ? 'off' : ''}`}>Hear it, then see why: the signal pipeline, the detectors and the evidence.</div>
+      {!lab && <button className="door-open" onClick={() => go('signatures')} aria-label="Open Signature lab" />}
+    </section>
+  );
+}

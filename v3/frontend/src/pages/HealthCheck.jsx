@@ -53,7 +53,7 @@ export default function HealthCheck() {
 
   return (
     <div className="grid2 fit-grid tl-auto" style={{ gridTemplateColumns: '1.25fr 1fr' }}>
-      <div className="panel" style={{ overflow: 'hidden', position: 'relative', minHeight: 0 }}>
+      <div className="panel car-panel" style={{ overflow: 'hidden', position: 'relative', minHeight: 0 }}>
         <div style={{ position: 'absolute', left: 18, top: 16, zIndex: 2 }}>
           <div className="eyebrow">X-ray view · drag to rotate</div>
           <div style={{ fontSize: 13, color: 'var(--ink-2)', marginTop: 4 }}>{carName(v.car_type)} · unit {v.unit}</div>

@@ -89,7 +89,8 @@ await step('Signature lab · Live engine verdict + detectors', async () => {
   await go('signatures');
   await page.locator('[data-spot="sig-verdict"]').waitFor({ timeout: 8000 });
   const txt = await page.locator('[data-spot="sig-verdict"]').innerText();
-  ok(/classifier/i.test(txt) && /deviation/i.test(txt), 'detectors missing');
+  const det = await page.locator('.lab-detectors').innerText();       // v3: one panel; v4: verdict over the car, detectors beside it
+  ok(/classifier/i.test(txt + det) && /deviation/i.test(txt + det), 'detectors missing');
   return txt.split('\n').filter(Boolean).slice(0, 2).join(' / ');
 });
 

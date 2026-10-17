@@ -27,7 +27,7 @@ export function AlarmShape({ priority, size = 16, flash = false }) {
     <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={`Priority ${priority} ${p.name}`}
       className={flash ? 'flash' : undefined} style={{ flex: 'none' }}>
       <path d={PATHS[p.shape]} fill={p.color} />
-      <text x="12" y={p.shape === 'triangle' ? 18 : 16.2} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontWeight="600"
+      <text x="12" y={p.shape === 'triangle' ? 18 : 16.2} textAnchor="middle" fontFamily="Geist Mono, ui-monospace, monospace" fontWeight="600"
         fontSize={p.shape === 'triangle' ? 10 : 11} fill="var(--on-alarm)">{priority}</text>
     </svg>
   );
