@@ -132,7 +132,7 @@ await page.keyboard.press('3'); await settle(900);
 const driveTop = await page.evaluate(() => document.querySelector('main.main').scrollTop);
 await page.keyboard.press('4'); await settle(2600);
 const back = await page.evaluate(() => document.querySelector('main.main').scrollTop);
-check(deep > 200 && driveTop === 0 && Math.abs(back - deep) <= 2, `B1: Live drive opens at its top (${driveTop}); Signature lab returns to ${back} of ${deep}`);
+check(deep > 200 && driveTop === 0 && Math.abs(back - deep) <= 2, `B1: Live drive opens at its top (${driveTop}); Signature lab returns to ${back} of ${deep}${deep <= 200 ? " (Signature lab too short to scroll: no live engine?)" : ""}`);
 
 // ---- B2: the focus ring follows the tab chosen by key
 await tab('check'); await settle(1500);
@@ -157,7 +157,9 @@ for (const [vw, vh] of [[1280, 800], [1440, 900]]) {
   await page.setViewportSize({ width: vw, height: vh });
   await tab('signatures'); await settle(2600);
   const r = await page.evaluate(() => {
-    const card = document.querySelector('.lh-votes'); const cr = card.getBoundingClientRect();
+    const card = document.querySelector('.lh-votes');
+    if (!card) return null;                           // no live engine: Signature lab opens on Sixth sense
+    const cr = card.getBoundingClientRect();
     const out = [...card.querySelectorAll('.votes > *, .link-btn')].filter((e) => { const b = e.getBoundingClientRect(); return b.right > cr.right + 1 || b.left < cr.left - 1 || b.bottom > cr.bottom + 1; }).length;
     const svg = document.querySelector('#lab-timeline svg'); const sw = svg.getBoundingClientRect();
     const texts = [...svg.querySelectorAll('text')].map((t) => t.getBoundingClientRect()).filter((b) => b.width > 0);
@@ -167,6 +169,7 @@ for (const [vw, vh] of [[1280, 800], [1440, 900]]) {
     const doubled = /[^.]\.\.(?!\.)/.test(document.querySelector('.lab-below').innerText);
     return { out, clipped, overlaps, doubled };
   });
+  if (!r) { check(false, `B4/B5/B14 at ${vw}x${vh}: no live engine on Signature lab (is the vehicle's engine running?)`); continue; }
   check(r.out === 0 && r.clipped === 0 && r.overlaps === 0 && !r.doubled, `B4/B5/B14 at ${vw}x${vh}: ${JSON.stringify(r)}`);
 }
 await page.setViewportSize({ width: 1440, height: 900 });

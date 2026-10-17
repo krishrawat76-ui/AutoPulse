@@ -38,13 +38,24 @@ export default function Doorway({ page, go, mainRef }) {
         && Math.abs(cur.width - next.width) < 0.5 && Math.abs(cur.height - next.height) < 0.5 ? cur : next));
     };
     const loop = () => { measure(); raf = requestAnimationFrame(loop); };
-    // keep measuring while the page lays out (its first second), then on resize only
+    // keep measuring while the page lays out (its first second), then on resize and on any change to the page's
+    // content: a sub-tab (Signature lab's Live engine / Sixth sense) removes the placeholder or moves it, and the
+    // card must follow (or hide) instead of staying over the new content
     loop();
     const stop = setTimeout(() => cancelAnimationFrame(raf), 1500);
-    const ro = new ResizeObserver(measure);
+    let queued = 0;
+    const soon = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; measure(); }); };
+    const ro = new ResizeObserver(soon);
     ro.observe(main);
-    window.addEventListener('resize', measure);
-    return () => { cancelAnimationFrame(raf); clearTimeout(stop); ro.disconnect(); window.removeEventListener('resize', measure); };
+    const content = main.querySelector('.content:not(.leaving)');
+    if (content) ro.observe(content);
+    const mo = new MutationObserver(soon);
+    mo.observe(main, { childList: true, subtree: true });
+    window.addEventListener('resize', soon);
+    return () => {
+      cancelAnimationFrame(raf); cancelAnimationFrame(queued); clearTimeout(stop);
+      ro.disconnect(); mo.disconnect(); window.removeEventListener('resize', soon);
+    };
   }, [at, mainRef, latest == null]);
 
   useEffect(() => {                                   // after the instant placement, later moves morph again
