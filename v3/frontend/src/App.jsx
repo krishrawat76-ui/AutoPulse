@@ -17,6 +17,8 @@ import { createScrollMemory } from './lib/scrollMemory.js';
 import { mark } from './lib/timing.js';
 import Doorway from './components/Doorway.jsx';
 import { DetailsProvider } from './components/details.jsx';
+import { Hint } from './components/Term.jsx';
+import { acknowledge, useAcked } from './lib/acks.js';
 import Credits from './components/Credits.jsx';
 import Intro, { INTRO_MODE, lastCar } from './intro/Intro.jsx';
 import Ignition from './intro/ignition/Ignition.jsx';
@@ -113,7 +115,7 @@ function Shell() {
   useEffect(() => { document.documentElement.dataset.page = page; }, [page]);   // the backdrop follows the tab
   const [drawer, setDrawer] = useState(false);
   const [report, setReport] = useState(() => new URLSearchParams(window.location.search).has('report'));
-  const [acked, setAcked] = useState(() => new Set());
+  const acked = useAcked();
   const [tipsOff, setTipsOff] = useState(false);   // rail tooltips hide on click and after navigation
   const [credits, setCredits] = useState(false);
   const live = useLive();
@@ -164,12 +166,6 @@ function Shell() {
     const id = setTimeout(() => setLeaving(null), ((trans?.panelLeave ?? 0) + 0.2) * 1000);
     return () => clearTimeout(id);
   }, [leaving, page, trans]);
-
-  useEffect(() => {                       // Acknowledge from the Signature lab's diagnosis
-    const on = (e) => setAcked((s) => new Set(s).add(e.detail));
-    window.addEventListener('autopulse:ack', on);
-    return () => window.removeEventListener('autopulse:ack', on);
-  }, []);
 
   useEffect(() => {                       // number keys 1-6 switch tabs, through the same transitions
     const on = (e) => {
@@ -265,9 +261,9 @@ function Shell() {
           <b>{top.title}</b>
           <span className="act">{top.sub}</span>
           <span className="ack row" style={{ gap: 10 }}>
-            <span className="ack-state">{acked.has(top.raw) ? 'Acknowledged' : 'Unacknowledged'}</span>
-            {!acked.has(top.raw) && <button className="btn primary" onClick={() => setAcked((s) => new Set(s).add(top.raw))}>Acknowledge</button>}
-            <button className="btn ghost" onClick={() => setPage('drive')}>Guidance</button>
+            {acked.has(top.raw) ? <span className="ack-state">Acknowledged</span>
+              : <Hint id="acknowledge"><button className="btn primary" onClick={() => acknowledge(top.raw)}>Acknowledge</button></Hint>}
+            <Hint id="guidance"><button className="btn ghost" onClick={() => setPage('drive')}>Guidance</button></Hint>
           </span>
         </div>
       )}

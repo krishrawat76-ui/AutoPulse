@@ -11,7 +11,7 @@
   --soft: rgba(255, 255, 255, .05); --softEdge: rgba(255, 255, 255, .08); --wash: rgba(255, 255, 255, .06); --on: rgba(255, 255, 255, .07);
   --normal: rgba(168, 208, 141, .14);
   /* neutrals (the names the v3 screens use) */
-  --bg-0: #0B0B0C;
+  --bg-0: #0B0B0C; --bg-rgb: 11 11 12;
   --bg-1: #151413;
   --bg-2: #1D1B19;
   --bg-3: #282522;
@@ -96,7 +96,7 @@
   --glass: rgba(255, 253, 248, .55); --edge: rgba(255, 255, 255, .78); --hi: rgba(255, 255, 255, .9); --drop: rgba(80, 50, 20, .38);
   --soft: rgba(255, 255, 255, .62); --softEdge: rgba(35, 32, 27, .08); --wash: rgba(35, 32, 27, .06); --on: rgba(255, 255, 255, .8);
   --normal: rgba(122, 154, 46, .16);
-  --bg-0: #F3EEE4;
+  --bg-0: #F3EEE4; --bg-rgb: 243 238 228;
   --bg-1: #FBF8F2;
   --bg-2: #EEE8DC;
   --bg-3: #E3DBCB;
@@ -520,7 +520,7 @@ button.link-pill:hover { border-color: var(--hover-edge); }
 
 /* ---------- charts ---------- */
 .chart { position: relative; width: 100%; }
-.chart svg text { font: 400 10.5px var(--mono); fill: var(--muted); }
+.chart svg text { font: 400 11px var(--mono); fill: var(--muted); }
 .chart .tip {
   position: absolute; pointer-events: none; z-index: 5; min-width: 140px; padding: 8px 10px; border-radius: 8px;
   background: color-mix(in srgb, var(--pop) 94%, transparent); border: 1px solid var(--line-2); font-size: 12px; box-shadow: 0 8px 24px var(--shadow);

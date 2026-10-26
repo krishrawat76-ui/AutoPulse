@@ -2,6 +2,12 @@
 import { Boxes, CircleCheck, CircleDot, CircleHelp, FlaskConical, Info, Syringe, LoaderCircle, MapPin, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { AlarmShape, prio } from './hmi.jsx';
 
+/** Mono only for numbers (spec 5B C2c): '1 min 21 s' -> 1 and 21 in .num, the words and units in the sans. */
+export function Nums({ children }) {
+  const parts = String(children).split(/([−+-]?\d[\d,.]*)/);
+  return parts.map((t, i) => (i % 2 ? <span key={i} className="num">{t}</span> : t));
+}
+
 export const STATUS_WORD = { ok: 'OK', info: 'Note', unsure: 'Unsure', warning: 'Check', critical: 'Fault', pending: 'Waiting', checking: 'Checking' };
 
 export function StatusIcon({ status, size = 16 }) {

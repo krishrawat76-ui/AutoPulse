@@ -20,6 +20,9 @@ const pairs = await page.evaluate(() => {
   const out = new Map();
   const root = document.querySelector('.main');
   const add = (el) => {
+    // a glyph inside an icon (the alarm shape's priority number) is part of the icon, not text
+    const svg = el.closest('svg');
+    if (svg && svg.getBoundingClientRect().width < 28) return;
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return;
     const r = el.getBoundingClientRect();

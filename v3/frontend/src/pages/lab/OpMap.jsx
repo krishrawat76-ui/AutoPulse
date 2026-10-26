@@ -1,9 +1,11 @@
 // Operating point: where the engine has been this session, rpm against throttle. Grey cells are where
 // the models called it healthy (from the backend's 15 min history); dots are seconds a fault was
-// confirmed (from the lab store, since this page opened); the bright dot with its trail is now. When
-// the action says to ease off, an arrow shows which way that moves the operating point.
+// confirmed (from the lab store, since this page opened); the bright dot with its trail is now (the legend's
+// hover cards say so on screen). When the action says to ease off, an arrow shows which way that moves the
+// operating point.
 import { scaleLinear } from 'd3-scale';
 import { engineAlert } from './labStore.js';
+import { Term } from '../../components/Term.jsx';
 
 const W = 340, H = 236;
 const M = { l: 40, r: 58, t: 14, b: 32 };      // the right margin holds the "ease off" arrow, off the data
@@ -60,8 +62,11 @@ export default function OpMap({ rows, frames, alert: alertList }) {
         <circle cx={ax} cy={ay} r="5" className="lab-opmap__now" />
       </svg>
       <figcaption>
-        Throttle against rpm, this session. Grey: where the models called it healthy (backend history, 15 min). Dots: seconds
-        a fault was confirmed (since this page opened). Bright dot and trail: the last 15 s.
+        <span><Term id="scatter">Throttle against rpm</Term>. Dots: seconds with a confirmed fault.</span>
+        <span className="lab-opmap__legend">
+          <span><i className="sw lab-opmap__sw-ok" /><Term id="scatterHealthy" /></span>
+          <span><i className="sw line lab-opmap__sw-trail" /><Term id="scatterTrail" /></span>
+        </span>
       </figcaption>
     </figure>
   );
