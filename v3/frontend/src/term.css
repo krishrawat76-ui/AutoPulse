@@ -1,0 +1,29 @@
+/* Spec 5B B3: hover cards. The trigger is the label itself with a quiet dotted underline; the card is solid glass
+   (the 5B Part A recipe, without backdrop-filter, because a fixed card can sit over the live car anywhere). */
+.term { all: unset; cursor: help; color: inherit; font: inherit; letter-spacing: inherit;
+  text-decoration: underline dotted var(--rule-strong) 1px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
+.term:hover { text-decoration-color: var(--text-dim); }
+.term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+/* the solid-glass surface, in every browser: the same tint, rim, sheen and grain as html.glass-solid's cards */
+.solid-glass { background-color: var(--tip-solid, var(--glass-solid)); background-image: var(--glass-sheen), var(--glass-noise);
+  border: 1px solid var(--edge); box-shadow: var(--glass-rim), 0 18px 40px -22px var(--drop); }
+
+.term-card { position: fixed; z-index: 60; max-width: 300px; padding: 10px 12px; border-radius: 14px; display: flex; flex-direction: column;
+  gap: 2px; font: 400 13.5px/1.5 var(--sans); letter-spacing: -.005em; color: var(--text-1); text-transform: none; text-align: left;
+  white-space: normal; pointer-events: auto; opacity: 0; transform: translateY(4px); transition: opacity .12s ease, transform .12s ease; }
+.term-card.up { transform: translateY(-4px); }
+.term-card.on { opacity: 1; transform: none; }
+.term-card b { font-weight: 500; color: var(--text-max); }
+.term-card .term-more { all: unset; cursor: pointer; align-self: flex-start; margin-top: 4px; font: 500 12.5px var(--sans); color: var(--text-dim); }
+.term-card .term-more:hover { color: var(--text-max); }
+.term-card .term-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) { .term-card, .term-card.up { transition: none; transform: none; } }
+
+/* the details drawer's sections (one per card) */
+.lab-drawer .details-h { margin: 0; font: 600 14px var(--sans); color: var(--text-max); }
+.lab-drawer .details-term { display: flex; flex-direction: column; gap: 2px; }
+.lab-drawer .details-term b { font: 500 13.5px var(--sans); color: var(--text-1); }
+.lab-drawer .details-sub { display: flex; flex-direction: column; gap: 8px; }
+.lab-drawer .details-sub h4 { margin: 0; font: 500 12.5px var(--sans); color: var(--text-dim); }
+.lab-drawer .details-on b { color: var(--accent); }

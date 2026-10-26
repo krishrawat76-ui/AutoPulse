@@ -54,7 +54,7 @@
 .lab-drawer { width: min(480px, 100vw); overflow-y: auto; }
 .lab-drawer section { display: flex; flex-direction: column; gap: 10px; }
 .lab-drawer__title { margin: 0; font: 600 16px var(--cond); letter-spacing: .04em; text-transform: uppercase; color: var(--text-max); }
-.lab-drawer__note { margin: 0; font-size: 12.5px; color: var(--lab-caption); }
+.lab-drawer__note { margin: 0; font-size: 12.5px; color: var(--lab-caption, var(--text-dim)); }
 .lab-votes td.num { color: var(--text-dim); }
 .lab-votes td.lab-votes__pick { color: var(--text-max); font-weight: 600; }
 

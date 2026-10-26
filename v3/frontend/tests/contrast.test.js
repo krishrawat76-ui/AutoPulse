@@ -44,3 +44,26 @@ for (const [name, T] of [['night garage', dark], ['cream', light]]) {
     }
   });
 }
+
+// spec 5B: hover cards and chart tooltips sit on solid glass (v4.css --glass-solid, or --tip-solid when set)
+const v4 = readFileSync(new URL('../src/v4.css', import.meta.url), 'utf8');
+const solidOf = (sel) => {
+  const i = v4.indexOf(sel);
+  const body = v4.slice(i, v4.indexOf('}', i));
+  return (body.match(/--tip-solid:\s*([^;]+);/) ?? body.match(/--glass-solid:\s*([^;]+);/))[1].trim();
+};
+for (const [name, T, sel] of [['night garage', dark, ':root { --glass-solid'], ['cream', light, ':root[data-theme="light"] { --glass-solid']]) {
+  test(`${name}: hover-card text keeps 4.5:1 on solid glass, over the page and over a blob`, () => {
+    const solid = solidOf(sel);
+    const page = parse(T['--bg-0']).slice(0, 3);
+    const [bc, ba] = BLOB[name === 'cream' ? 'light' : 'dark'];
+    const blobbed = parse(bc).slice(0, 3).map((v, i) => v * ba + page[i] * (1 - ba));
+    for (const tok of ['--text-dim', '--text-1', '--text-max']) {
+      const fg = parse(T[tok]).slice(0, 3);
+      for (const [where, under] of Object.entries({ page, blob: blobbed })) {
+        const r = ratio(fg, over(solid, under));
+        assert.ok(r >= 4.5, `${name} ${tok} on solid glass over ${where}: ${r.toFixed(2)}:1`);
+      }
+    }
+  });
+}

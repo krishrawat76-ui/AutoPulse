@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Power } from 'lucide-react';
 import { useNavTarget } from '../assistant/nav.js';
 import LineChart from '../components/charts/LineChart.jsx';
@@ -12,7 +12,7 @@ import { baselineFor, labStore, sigAt, useLabStore } from './lab/labStore.js';
 import { contextWords, duration, faultShare, onset, shortClass } from './lab/derive.js';
 import Verdict from './lab/Verdict.jsx';
 import Detectors from './lab/Detectors.jsx';
-import ModelDrawer from './lab/ModelDrawer.jsx';
+import { useDetails } from '../components/details.jsx';
 import Evidence, { chooseEvidence } from './lab/Evidence.jsx';
 import Cycle from './lab/Cycle.jsx';
 import WhyWhere from './lab/WhyWhere.jsx';
@@ -146,9 +146,9 @@ function Lab({ modeTabs }) {
   const frames = store.frames;
   const [view, setView] = useState('spectrum');
   useNavTarget('signatures', 'tab', setView);          // Ask AutoPulse can open a signal view
-  const [drawer, setDrawer] = useState(false);
+  const details = useDetails();
+  const drawer = !!details?.isOpen;
   const [allVotes, setAllVotes] = useState(false);
-  const closeDrawer = useCallback(() => setDrawer(false), []);
   // a past second picked on the timeline (row.clock), or null for live
   const [inspect, setInspect] = useState(null);
   const { sig, engine } = latest;
@@ -221,7 +221,7 @@ function Lab({ modeTabs }) {
               {SECTIONS.map(([id, name]) => (
                 <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{name}</a>
               ))}
-              <button onClick={() => setDrawer(true)}>Model details</button>
+              <button onClick={() => details?.open('models')}>Model details</button>
             </nav>
           </div>
           <div>
@@ -324,7 +324,6 @@ function Lab({ modeTabs }) {
         </section>
       </div>
 
-      {drawer && <ModelDrawer engine={engine} onClose={closeDrawer} />}
     </div>
   );
 }
