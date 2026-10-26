@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AutoPulse · engine off</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#020203}
+a{color:#C7C0B5}a:hover{color:#FAF8F4}
+.scene{position:relative;width:100%;height:100vh;min-height:640px;background:#020203;overflow:hidden;color:#EEEAE3;font-family:'Geist',system-ui,sans-serif}
+.distant{position:absolute;left:50%;top:96%;width:120%;height:70%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(226,230,240,.07),rgba(226,230,240,.025) 55%,rgba(226,230,240,0));pointer-events:none}
+.stage{position:absolute;left:50%;top:50%;width:min(1260px,97vw);transform:translate(-50%,-58%) scale(.5);transition:transform 2.8s cubic-bezier(.3,.05,.15,1)}
+.rolled .stage{transform:translate(-50%,-50%) scale(.8)}
+.car{position:relative;display:block;width:100%;height:auto}
+
+.fogWrap{position:absolute;inset:0;pointer-events:none;transition:transform 2.8s cubic-bezier(.3,.05,.15,1)}
+.rolled .fogWrap{transform:scale(1.15) translateY(2vh)}
+.rolled .fogWrap.front{transform:scale(1.4) translateY(6vh)}
+.fog{position:absolute;left:0;right:0;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 0%,#000 55%,#000 100%);mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 0%,#000 55%,#000 100%)}
+.fog svg{display:block;width:200%;height:100%;will-change:transform}
+.fog.back{top:44%;bottom:0;opacity:.18}
+.fog.back svg{animation:flow 80s linear infinite}
+.fog.mid{top:54%;bottom:0;opacity:.155}
+.fog.mid svg{animation:flow 52s linear infinite}
+.fog.front{top:66%;bottom:-4%;opacity:.18;-webkit-mask-image:radial-gradient(ellipse var(--hw) var(--hh) at 50% 16%,rgba(0,0,0,.18) 0%,rgba(0,0,0,.18) 50%,#000 100%),linear-gradient(to bottom,rgba(0,0,0,0) 0%,#000 45%,#000 100%);-webkit-mask-composite:source-in;mask-image:radial-gradient(ellipse var(--hw) var(--hh) at 50% 16%,rgba(0,0,0,.18) 0%,rgba(0,0,0,.18) 50%,#000 100%),linear-gradient(to bottom,rgba(0,0,0,0) 0%,#000 45%,#000 100%);mask-composite:intersect}
+.rolled .fog.front{animation:part 5.4s cubic-bezier(.3,.05,.15,1) forwards}
+.fog.front svg{animation:flow 34s linear infinite}
+.puff{position:absolute;left:-8%;top:34%;width:48vw;height:46vh;pointer-events:none;opacity:0;-webkit-mask-image:radial-gradient(closest-side,#000 20%,rgba(0,0,0,0) 100%);mask-image:radial-gradient(closest-side,#000 20%,rgba(0,0,0,0) 100%);animation:puff 18s ease-in-out infinite}
+.puff svg{display:block;width:100%;height:100%}
+.puff.two{left:62%;top:40%;width:42vw;animation-delay:-9s;animation-duration:22s}
+@keyframes flow{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes puff{0%{opacity:0;transform:translate(0,4vh) scale(.8)}30%{opacity:.11}70%{opacity:.08}100%{opacity:0;transform:translate(10vw,-6vh) scale(1.25)}}
+
+.beam{position:absolute;width:44%;height:120%;transform:translate(-50%,0);pointer-events:none;opacity:0;transition:opacity 1.4s ease 1.8s;mix-blend-mode:screen;-webkit-mask-image:radial-gradient(ellipse 50% 100% at 50% 0%,#000 0%,rgba(0,0,0,.55) 40%,rgba(0,0,0,0) 78%);mask-image:radial-gradient(ellipse 50% 100% at 50% 0%,#000 0%,rgba(0,0,0,.55) 40%,rgba(0,0,0,0) 78%)}
+.ph-catch .beam,.ph-lit .beam{opacity:1}
+.beam .glow{position:absolute;inset:0}
+.beam svg{position:absolute;left:0;top:0;display:block;width:200%;height:100%;opacity:.6;animation:flow 11s linear infinite;will-change:transform}
+
+.gloss{opacity:.1;transition:opacity 2.8s ease .3s}
+.rolled .gloss{opacity:1}
+.tint{opacity:0;transition:opacity 1.6s ease 1.2s}
+.ph-catch .tint,.ph-lit .tint{opacity:.55}
+.rolled .tint{opacity:1}
+.rim{opacity:.75;transition:opacity 2.8s}
+.rolled .rim{opacity:1}
+.floorspill{position:absolute;width:40%;height:40%;transform:translate(-50%,-50%);opacity:0;transition:opacity 1.6s ease 1.2s;pointer-events:none}
+.ph-catch .floorspill,.ph-lit .floorspill{opacity:1}
+.lit{opacity:.86;transition:opacity 1.4s ease .5s}
+.ph-catch .lit,.ph-lit .lit{opacity:1}
+.sweepRect{transform:translateX(0)}
+.ph-catch .sweepRect{animation:sweep 2.2s cubic-bezier(.45,0,.25,1) forwards}
+.ph-lit .sweepRect{transform:translateX(-420px)}
+.tip{opacity:0}
+.ph-catch .tip{animation:none}
+.lid{transform:translateY(84px)}
+.ph-catch .lid{animation:villain 2.4s cubic-bezier(.4,0,.2,1) forwards}
+.ph-lit .lid{transform:translateY(4px)}
+@keyframes villain{0%{transform:translateY(84px);animation-timing-function:cubic-bezier(.3,0,.2,1)}19%{transform:translateY(56px)}40%{transform:translateY(56px);animation-timing-function:cubic-bezier(.16,1,.3,1)}75%{transform:translateY(-26px);animation-timing-function:ease-in-out}100%{transform:translateY(4px)}}
+
+@property --hw{syntax:'<percentage>';inherits:false;initial-value:0%}
+@property --hh{syntax:'<percentage>';inherits:false;initial-value:0%}
+@keyframes part{0%{--hw:0%;--hh:0%}50%{--hw:36%;--hh:75%}100%{--hw:26%;--hh:58%}}
+.cam{position:absolute;inset:0;animation:camdrift 16s ease-in-out infinite alternate}
+@keyframes camdrift{from{transform:translate(0,0) scale(1)}to{transform:translate(-.6vw,.4vh) scale(1.015)}}
+.push{position:absolute;width:30vw;height:30vh;transform:translate(-50%,-50%) scale(.4);opacity:0;pointer-events:none;-webkit-mask-image:radial-gradient(closest-side,#000 15%,rgba(0,0,0,0) 100%);mask-image:radial-gradient(closest-side,#000 15%,rgba(0,0,0,0) 100%)}
+.push svg{display:block;width:100%;height:100%}
+.push.l{left:22%;top:72%}
+.push.r{left:78%;top:72%}
+.rolled .push.l{animation:pushL 3.2s cubic-bezier(.2,.6,.3,1) .5s forwards}
+.rolled .push.r{animation:pushR 3.2s cubic-bezier(.2,.6,.3,1) .5s forwards}
+@keyframes pushL{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:.11}100%{opacity:0;transform:translate(-110%,-75%) scale(1.5)}}
+@keyframes pushR{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:.11}100%{opacity:0;transform:translate(10%,-75%) scale(1.5)}}
+.grain{position:absolute;inset:-8%;opacity:.08;mix-blend-mode:overlay;pointer-events:none;animation:grain .6s steps(5) infinite}
+.grain svg{display:block;width:100%;height:100%}
+@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-2%,1%)}40%{transform:translate(1%,-2%)}60%{transform:translate(-1%,2%)}80%{transform:translate(2%,-1%)}100%{transform:translate(0,0)}}
+.vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 78% 72% at 50% 50%,rgba(0,0,0,0) 45%,rgba(0,0,0,.7) 100%)}
+.flare{position:absolute;width:80%;height:2px;transform:translate(-50%,-50%) scaleX(0);opacity:0;pointer-events:none;mix-blend-mode:screen;border-radius:2px}
+.ph-catch .flare{animation:flare 1.8s cubic-bezier(.2,.7,.2,1) 1.8s forwards}
+.ph-lit .flare{transform:translate(-50%,-50%) scaleX(.85);opacity:.3}
+@keyframes flare{0%{opacity:0;transform:translate(-50%,-50%) scaleX(0)}30%{opacity:.9;transform:translate(-50%,-50%) scaleX(1)}100%{opacity:.3;transform:translate(-50%,-50%) scaleX(.85)}}
+.top,.copy,.control{transition:opacity .7s ease}
+.ph-catch .top,.ph-catch .copy,.ph-catch .control{opacity:0}
+.top{position:absolute;top:28px;left:56px;right:56px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{font-weight:600;font-size:15px;letter-spacing:-.01em;color:#EEEAE3}
+.brand span{font-weight:300;color:#C7C0B5}
+.topright{display:flex;align-items:center;gap:20px}
+.rpm{font-family:'Geist Mono',ui-monospace,monospace;font-size:12.5px;color:#C7C0B5;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,245,230,.1);background:rgba(255,250,242,.04);font-variant-numeric:tabular-nums}
+.skip{font-size:13px;text-decoration:none}
+.bottom{position:absolute;left:56px;right:56px;bottom:48px;display:flex;align-items:flex-end;justify-content:space-between;gap:32px;flex-wrap:wrap}
+.copy{display:flex;flex-direction:column;gap:12px;max-width:560px}
+.eyebrow{display:flex;align-items:center;gap:10px;font-family:'Geist Mono',ui-monospace,monospace;font-size:12px;color:#A29B90;letter-spacing:.02em;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:3px 10px;border-radius:999px;border:1px solid rgba(255,245,230,.12);background:rgba(0,0,0,.35);color:#EEEAE3;font-family:'Geist',system-ui,sans-serif;font-size:12px;font-weight:500;letter-spacing:0}
+.dot{width:8px;height:8px;border-radius:50%}
+.headline{margin:0;font-weight:500;font-size:clamp(44px,5vw,72px);line-height:.95;letter-spacing:-.045em;color:#FAF8F4}
+.sub{margin:0;font-size:14px;line-height:1.5;color:#C7C0B5;max-width:460px}
+.control{display:flex;flex-direction:column;align-items:center;gap:12px}
+.start{position:relative;width:96px;height:96px;border-radius:50%;border:1px solid rgba(255,245,230,.16);background:radial-gradient(circle at 50% 32%,#24211e,#0c0b0a 70%);color:#EEEAE3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;font:500 12px 'Geist',system-ui,sans-serif;box-shadow:inset 0 1px 0 rgba(255,245,230,.1),0 24px 48px -24px #000;touch-action:none;user-select:none;-webkit-user-select:none;padding:0;transition:transform .2s cubic-bezier(.2,0,0,1),opacity .3s}
+.start:active{transform:scale(.97)}
+.start:focus-visible{outline:2px solid #FF6A3D;outline-offset:6px}
+.ph-crank .start,.ph-catch .start{opacity:.35;pointer-events:none}
+.ring{position:absolute;left:-7px;top:-7px;width:110px;height:110px;transform:rotate(-90deg);pointer-events:none}
+.ring-c{stroke-dasharray:1;stroke-dashoffset:1}
+.ph-arming .ring-c{animation:fill .6s linear forwards}
+.ph-crank .ring-c,.ph-catch .ring-c{stroke-dashoffset:0}
+.hint{font-family:'Geist Mono',ui-monospace,monospace;font-size:11.5px;color:#A29B90;text-align:center;line-height:1.5}
+.replay{height:36px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,245,230,.16);background:rgba(255,250,242,.06);color:#EEEAE3;font:500 13px 'Geist',system-ui,sans-serif;cursor:pointer}
+.replay:focus-visible{outline:2px solid #FF6A3D;outline-offset:3px}
+@keyframes sweep{from{transform:translateX(0)}to{transform:translateX(-420px)}}
+@keyframes tipmove{from{transform:translate(0,0)}to{transform:translate(-420px,-48px)}}
+@keyframes tipfade{0%{opacity:0}5%{opacity:1}55%{opacity:1}72%{opacity:0}100%{opacity:0}}
+@keyframes fill{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion: reduce){.fog svg,.beam svg,.puff,.cam,.grain,.push,.rolled .car,.rolled .fog.front{animation:none}.ph-catch .sweepRect{animation:none;transform:translateX(-420px)}.ph-catch .lid{animation:none;transform:translateY(4px)}.ph-catch .tip{animation:none}}
+@media (max-width:720px){.top,.bottom{left:20px;right:20px}.bottom{bottom:28px}}
+</style>
+</helmet>
+<main class="scene ph-{{phase}} {{rollClass}}">
+<svg width="0" height="0" style="position: absolute;" aria-hidden="true">
+<defs>
+<filter id="fogBack" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.0026 0.014" numOctaves="4" seed="3" stitchTiles="stitch"></feTurbulence><feColorMatrix type="matrix" values="0 0 0 0 0.86  0 0 0 0 0.88  0 0 0 0 0.92  1.8 0 0 0 -0.66"></feColorMatrix></filter>
+<filter id="fogMid" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.0038 0.02" numOctaves="4" seed="11" stitchTiles="stitch"></feTurbulence><feColorMatrix type="matrix" values="0 0 0 0 0.86  0 0 0 0 0.88  0 0 0 0 0.92  2.0 0 0 0 -0.78"></feColorMatrix></filter>
+<filter id="fogFront" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.0052 0.028" numOctaves="4" seed="23" stitchTiles="stitch"></feTurbulence><feColorMatrix type="matrix" values="0 0 0 0 0.88  0 0 0 0 0.9  0 0 0 0 0.94  2.2 0 0 0 -0.9"></feColorMatrix></filter>
+<filter id="fogPuff" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.009 0.011" numOctaves="4" seed="5"></feTurbulence><feColorMatrix type="matrix" values="0 0 0 0 0.88  0 0 0 0 0.9  0 0 0 0 0.94  2.0 0 0 0 -0.75"></feColorMatrix></filter>
+<filter id="grainF" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="9"></feTurbulence><feColorMatrix type="saturate" values="0"></feColorMatrix></filter>
+<filter id="fogBeam" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.014" numOctaves="4" seed="17" stitchTiles="stitch"></feTurbulence><feColorMatrix type="matrix" values="{{c.fogMatrix}}"></feColorMatrix></filter>
+</defs>
+</svg>
+
+<div class="cam">
+<div class="distant"></div>
+<div class="fogWrap">
+<div class="fog back"><svg viewBox="0 0 2400 300" preserveAspectRatio="none" aria-hidden="true"><rect id="tBack" x="0" y="0" width="1200" height="300" filter="url(#fogBack)"></rect><use href="#tBack" x="1200"></use></svg></div>
+<div class="puff"><svg viewBox="0 0 600 500" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="600" height="500" filter="url(#fogPuff)"></rect></svg></div>
+<div class="puff two"><svg viewBox="0 0 600 500" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="600" height="500" filter="url(#fogPuff)"></rect></svg></div>
+<div class="fog mid"><svg viewBox="0 0 2400 300" preserveAspectRatio="none" aria-hidden="true"><rect id="tMid" x="0" y="0" width="1200" height="300" filter="url(#fogMid)"></rect><use href="#tMid" x="1200"></use></svg></div>
+</div>
+
+<div class="stage">
+<svg class="car" viewBox="30 20 1140 380" role="img" aria-label="{{carLabel}}">
+<defs>
+<linearGradient id="paintG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E0F12"></stop><stop offset=".55" stop-color="#08090B"></stop><stop offset="1" stop-color="#040405"></stop></linearGradient>
+<linearGradient id="glassG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A0B0E"></stop><stop offset="1" stop-color="#050506"></stop></linearGradient>
+<radialGradient id="sheenG"><stop offset="0" stop-color="#F2F4F8" stop-opacity=".9"></stop><stop offset="1" stop-color="#F2F4F8" stop-opacity="0"></stop></radialGradient>
+<linearGradient id="streakG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F2F4F8" stop-opacity="0"></stop><stop offset=".5" stop-color="#F2F4F8" stop-opacity=".9"></stop><stop offset="1" stop-color="#F2F4F8" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="rimG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F0F2F8" stop-opacity="0"></stop><stop offset=".5" stop-color="#F0F2F8" stop-opacity=".9"></stop><stop offset="1" stop-color="#F0F2F8" stop-opacity="0"></stop></linearGradient>
+<radialGradient id="tintG"><stop offset="0" stop-color="{{c.bloom}}" stop-opacity=".3"></stop><stop offset="1" stop-color="{{c.bloom}}" stop-opacity="0"></stop></radialGradient>
+<linearGradient id="tintStreak" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{{c.tube}}" stop-opacity="0"></stop><stop offset=".5" stop-color="{{c.tube}}" stop-opacity=".9"></stop><stop offset="1" stop-color="{{c.tube}}" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="lens0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0C0C0E"></stop><stop offset="1" stop-color="#151518"></stop></linearGradient>
+<linearGradient id="streak" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0"></stop><stop offset=".35" stop-color="#FFFFFF" stop-opacity=".2"></stop><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"></stop></linearGradient>
+<radialGradient id="bowl"><stop offset="0" stop-color="#1A1A1E"></stop><stop offset=".7" stop-color="#0C0C0E"></stop><stop offset="1" stop-color="#0C0C0E" stop-opacity="0"></stop></radialGradient>
+<radialGradient id="proj" cx=".38" cy=".35" r=".75"><stop offset="0" stop-color="#2A2B30"></stop><stop offset=".6" stop-color="#0B0B0D"></stop><stop offset="1" stop-color="#050506"></stop></radialGradient>
+<radialGradient id="wash"><stop offset="0" stop-color="{{c.bloom}}" stop-opacity=".55"></stop><stop offset="1" stop-color="{{c.bloom}}" stop-opacity="0"></stop></radialGradient>
+<linearGradient id="strip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c.bloom}}" stop-opacity="0"></stop><stop offset=".72" stop-color="{{c.bloom}}" stop-opacity=".16"></stop><stop offset="1" stop-color="{{c.tube}}" stop-opacity=".5"></stop></linearGradient>
+<linearGradient id="coreG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{{c.core}}" stop-opacity=".5"></stop><stop offset=".55" stop-color="{{c.core}}" stop-opacity=".85"></stop><stop offset="1" stop-color="{{c.core}}" stop-opacity="1"></stop></linearGradient>
+<linearGradient id="sweepGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000000"></stop><stop offset=".07" stop-color="#FFFFFF"></stop><stop offset="1" stop-color="#FFFFFF"></stop></linearGradient>
+<linearGradient id="lidGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000"></stop><stop offset=".22" stop-color="#FFFFFF"></stop><stop offset=".78" stop-color="#FFFFFF"></stop><stop offset="1" stop-color="#000000"></stop></linearGradient>
+<filter id="lidBlur" filterUnits="userSpaceOnUse" x="-1000" y="-1000" width="3200" height="2600"><feGaussianBlur stdDeviation="5"></feGaussianBlur></filter>
+<mask id="sweep" maskUnits="userSpaceOnUse" x="-1000" y="-1000" width="3200" height="2600"><rect x="-1000" y="-1000" width="3200" height="2600" fill="#FFFFFF"></rect><g filter="url(#lidBlur)"><path class="lid" d="M -60 -400 L 460 -400 L 460 315 L -60 202 Z" fill="#000000"></path></g></mask>
+<clipPath id="lens"><path d="M 66 238 Q 70 231 83 233 L 318 284 Q 331 288 330 300 L 326 318 Q 323 327 311 326 L 92 301 Q 66 297 62 280 Z"></path></clipPath>
+<filter id="veil" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1800" height="1100"><feGaussianBlur stdDeviation="22"></feGaussianBlur></filter>
+<filter id="bloom" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1800" height="1100"><feGaussianBlur stdDeviation="5"></feGaussianBlur></filter>
+<filter id="soft" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1800" height="1100"><feGaussianBlur stdDeviation="1.6"></feGaussianBlur></filter>
+<filter id="softer" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1800" height="1100"><feGaussianBlur stdDeviation="4"></feGaussianBlur></filter>
+<filter id="crisp" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1800" height="1100"><feGaussianBlur stdDeviation=".45"></feGaussianBlur></filter>
+<linearGradient id="fadeV" gradientUnits="userSpaceOnUse" x1="0" y1="290" x2="0" y2="398"><stop offset="0" stop-color="#FFFFFF"></stop><stop offset="1" stop-color="#000000"></stop></linearGradient>
+<linearGradient id="fadeH" gradientUnits="userSpaceOnUse" x1="30" y1="0" x2="1170" y2="0"><stop offset="0" stop-color="#000000"></stop><stop offset=".07" stop-color="#FFFFFF"></stop><stop offset=".93" stop-color="#FFFFFF"></stop><stop offset="1" stop-color="#000000"></stop></linearGradient>
+<mask id="fadeVm" maskUnits="userSpaceOnUse" x="-200" y="-200" width="1600" height="1000"><rect x="-200" y="-200" width="1600" height="1000" fill="url(#fadeV)"></rect></mask>
+<mask id="fadeHm" maskUnits="userSpaceOnUse" x="-200" y="-200" width="1600" height="1000"><rect x="-200" y="-200" width="1600" height="1000" fill="url(#fadeH)"></rect></mask>
+</defs>
+
+<g mask="url(#fadeVm)"><g mask="url(#fadeHm)">
+<g class="body">
+<path d="M 400 60 Q 600 40 800 60 L 878 150 Q 940 182 990 210 Q 1080 226 1146 262 L 1168 430 L 32 430 L 54 262 Q 120 226 210 210 Q 260 182 322 150 Z" fill="url(#paintG)"></path>
+<path d="M 420 64 Q 600 46 780 64 L 862 150 Q 600 134 338 150 Z" fill="url(#glassG)"></path>
+<path d="M 486 240 L 714 240 Q 724 240 721 250 L 704 300 Q 701 308 692 308 L 508 308 Q 499 308 496 300 L 479 250 Q 476 240 486 240 Z" fill="#050506" stroke="rgba(235,238,245,.06)" stroke-width="1"></path>
+<path d="M 360 360 L 840 360 L 816 404 L 384 404 Z" fill="#040405" stroke="rgba(235,238,245,.05)" stroke-width="1"></path>
+</g>
+
+<g class="gloss" fill="none" stroke-linecap="round">
+<path d="M 476 70 L 566 70 L 476 146 L 396 146 Z" fill="#FFFFFF" opacity=".035" stroke="none"></path>
+<path d="M 604 68 L 640 68 L 560 146 L 528 146 Z" fill="#FFFFFF" opacity=".02" stroke="none"></path>
+<ellipse cx="600" cy="176" rx="250" ry="22" fill="url(#sheenG)" opacity=".16" stroke="none"></ellipse>
+<path d="M 380 168 Q 600 148 820 168" stroke="url(#streakG)" stroke-width="2.6" filter="url(#soft)" opacity=".55"></path>
+<path d="M 300 194 Q 600 166 900 194" stroke="url(#streakG)" stroke-width="1.6" filter="url(#soft)" opacity=".35"></path>
+<path d="M 486 180 Q 520 172 560 170" stroke="#F2F4F8" stroke-width="1.2" opacity=".35"></path>
+<path d="M 714 180 Q 680 172 640 170" stroke="#F2F4F8" stroke-width="1.2" opacity=".35"></path>
+<path d="M 110 240 Q 170 222 236 214" stroke="url(#streakG)" stroke-width="2.2" filter="url(#soft)" opacity=".45"></path>
+<path d="M 1090 240 Q 1030 222 964 214" stroke="url(#streakG)" stroke-width="2.2" filter="url(#soft)" opacity=".45"></path>
+<path d="M 60 272 Q 52 330 60 400" stroke="url(#streakG)" stroke-width="3" filter="url(#softer)" opacity=".3"></path>
+<path d="M 1140 272 Q 1148 330 1140 400" stroke="url(#streakG)" stroke-width="3" filter="url(#softer)" opacity=".3"></path>
+<path d="M 340 346 Q 600 358 860 346" stroke="url(#streakG)" stroke-width="3" filter="url(#softer)" opacity=".3"></path>
+<path d="M 492 254 L 708 254 M 497 270 L 703 270 M 502 286 L 698 286" stroke="rgba(242,244,248,.12)" stroke-width="1"></path>
+<path d="M 486 240 L 714 240" stroke="rgba(242,244,248,.35)" stroke-width="1.2"></path>
+</g>
+
+<g class="rim" fill="none" stroke-linecap="round">
+<path d="M 400 62 Q 600 40 800 62" stroke="rgba(235,238,245,.08)" stroke-width="1"></path>
+<path d="M 440 56 Q 600 38 760 56" stroke="url(#rimG)" stroke-width="3" opacity=".5" filter="url(#soft)"></path>
+<path d="M 440 56 Q 600 38 760 56" stroke="url(#rimG)" stroke-width="1.2" opacity=".75"></path>
+<path d="M 420 64 L 330 150" stroke="rgba(235,238,245,.05)" stroke-width="1"></path>
+<path d="M 780 64 L 870 150" stroke="rgba(235,238,245,.05)" stroke-width="1"></path>
+<path d="M 320 154 Q 600 136 880 154" stroke="rgba(235,238,245,.07)" stroke-width="1"></path>
+<path d="M 210 218 Q 600 186 990 218" stroke="url(#rimG)" stroke-width="2.4" opacity=".26" filter="url(#soft)"></path>
+<path d="M 210 218 Q 600 186 990 218" stroke="url(#rimG)" stroke-width="1" opacity=".42"></path>
+<path d="M 516 201 Q 530 192 544 199" stroke="rgba(240,242,248,.32)" stroke-width="1.6"></path>
+<path d="M 656 199 Q 670 192 684 201" stroke="rgba(240,242,248,.32)" stroke-width="1.6"></path>
+<circle cx="600" cy="222" r="8" stroke="rgba(235,238,245,.2)" stroke-width="1"></circle>
+<path d="M 595 218 Q 600 215 605 218" stroke="rgba(255,255,255,.42)" stroke-width="1"></path>
+</g>
+
+<g class="tint" fill="none" stroke-linecap="round">
+<ellipse cx="200" cy="320" rx="210" ry="80" fill="url(#tintG)" stroke="none"></ellipse>
+<ellipse cx="1000" cy="320" rx="210" ry="80" fill="url(#tintG)" stroke="none"></ellipse>
+<path d="M 236 222 Q 300 220 372 228" stroke="url(#tintStreak)" stroke-width="2" filter="url(#soft)" opacity=".55"></path>
+<path d="M 964 222 Q 900 220 828 228" stroke="url(#tintStreak)" stroke-width="2" filter="url(#soft)" opacity=".55"></path>
+<path d="M 110 352 Q 220 366 340 362" stroke="url(#tintStreak)" stroke-width="3" filter="url(#softer)" opacity=".5"></path>
+<path d="M 1090 352 Q 980 366 860 362" stroke="url(#tintStreak)" stroke-width="3" filter="url(#softer)" opacity=".5"></path>
+<path d="M 60 280 Q 54 320 58 360" stroke="url(#tintStreak)" stroke-width="2" filter="url(#softer)" opacity=".45"></path>
+<path d="M 1140 280 Q 1146 320 1142 360" stroke="url(#tintStreak)" stroke-width="2" filter="url(#softer)" opacity=".45"></path>
+</g>
+</g></g>
+
+<g class="unlit">
+<path d="M 66 238 Q 70 231 83 233 L 318 284 Q 331 288 330 300 L 326 318 Q 323 327 311 326 L 92 301 Q 66 297 62 280 Z" fill="url(#lens0)" stroke="rgba(255,255,255,.07)" stroke-width="1"></path>
+<g clip-path="url(#lens)" fill="none">
+<circle cx="134" cy="274" r="34" fill="url(#bowl)"></circle>
+<circle cx="256" cy="295" r="40" fill="url(#bowl)"></circle>
+<circle cx="134" cy="274" r="38" stroke="rgba(210,214,224,.09)" stroke-width="2.4"></circle>
+<circle cx="256" cy="295" r="44" stroke="rgba(210,214,224,.09)" stroke-width="2.4"></circle>
+<path d="M 92 299.5 L 311 324.5" stroke="rgba(210,214,224,.07)" stroke-width="2"></path>
+</g>
+<circle cx="134" cy="274" r="13" fill="url(#proj)" stroke="rgba(255,255,255,.06)"></circle>
+<circle cx="256" cy="295" r="14" fill="url(#proj)" stroke="rgba(255,255,255,.06)"></circle>
+<circle cx="130" cy="270" r="2.2" fill="#FFFFFF" opacity=".32"></circle>
+<circle cx="251" cy="290" r="2.4" fill="#FFFFFF" opacity=".32"></circle>
+<path d="M 84 236 L 300 282" stroke="url(#streak)" stroke-width="1.4" fill="none" filter="url(#crisp)"></path>
+</g>
+<g transform="translate(1200 0) scale(-1 1)">
+<g class="unlit">
+<path d="M 66 238 Q 70 231 83 233 L 318 284 Q 331 288 330 300 L 326 318 Q 323 327 311 326 L 92 301 Q 66 297 62 280 Z" fill="url(#lens0)" stroke="rgba(255,255,255,.07)" stroke-width="1"></path>
+<g clip-path="url(#lens)" fill="none">
+<circle cx="134" cy="274" r="34" fill="url(#bowl)"></circle>
+<circle cx="256" cy="295" r="40" fill="url(#bowl)"></circle>
+<circle cx="134" cy="274" r="38" stroke="rgba(210,214,224,.09)" stroke-width="2.4"></circle>
+<circle cx="256" cy="295" r="44" stroke="rgba(210,214,224,.09)" stroke-width="2.4"></circle>
+<path d="M 92 299.5 L 311 324.5" stroke="rgba(210,214,224,.07)" stroke-width="2"></path>
+</g>
+<circle cx="134" cy="274" r="13" fill="url(#proj)" stroke="rgba(255,255,255,.06)"></circle>
+<circle cx="256" cy="295" r="14" fill="url(#proj)" stroke="rgba(255,255,255,.06)"></circle>
+<circle cx="130" cy="270" r="2.2" fill="#FFFFFF" opacity=".32"></circle>
+<circle cx="251" cy="290" r="2.4" fill="#FFFFFF" opacity=".32"></circle>
+<path d="M 84 236 L 300 282" stroke="url(#streak)" stroke-width="1.4" fill="none" filter="url(#crisp)"></path>
+</g>
+</g>
+
+<g class="lit" style="mix-blend-mode: screen;">
+<g>
+<g filter="url(#veil)" opacity=".4"><g mask="url(#sweep)">
+<path d="M 66 238 Q 70 231 83 233 L 318 284 Q 331 288 330 300 L 326 318 Q 323 327 311 326 L 92 301 Q 66 297 62 280 Z" fill="{{c.bloom}}" opacity=".35"></path>
+<circle cx="134" cy="274" r="38" fill="none" stroke="{{c.bloom}}" stroke-width="10"></circle>
+<circle cx="256" cy="295" r="44" fill="none" stroke="{{c.bloom}}" stroke-width="10"></circle>
+</g></g>
+<g mask="url(#sweep)"><g clip-path="url(#lens)">
+<circle cx="134" cy="274" r="54" fill="url(#wash)" opacity=".55"></circle>
+<circle cx="256" cy="295" r="62" fill="url(#wash)" opacity=".55"></circle>
+<path d="M 66 238 Q 70 231 83 233 L 318 284 Q 331 288 330 300 L 326 318 Q 323 327 311 326 L 92 301 Q 66 297 62 280 Z" fill="url(#strip)"></path>
+</g></g>
+<g filter="url(#bloom)" opacity=".75"><g mask="url(#sweep)"><g clip-path="url(#lens)" fill="none">
+<circle cx="134" cy="274" r="38" stroke="{{c.bloom}}" stroke-width="7"></circle>
+<circle cx="256" cy="295" r="44" stroke="{{c.bloom}}" stroke-width="7"></circle>
+<path d="M 92 299.5 L 311 324.5" stroke="{{c.bloom}}" stroke-width="7"></path>
+</g></g></g>
+<g filter="url(#crisp)"><g mask="url(#sweep)"><g clip-path="url(#lens)" fill="none">
+<circle cx="134" cy="274" r="38" stroke="{{c.tube}}" stroke-width="3.2"></circle>
+<circle cx="256" cy="295" r="44" stroke="{{c.tube}}" stroke-width="3.2"></circle>
+<path d="M 92 299.5 L 311 324.5" stroke="{{c.tube}}" stroke-width="3"></path>
+</g></g></g>
+<g mask="url(#sweep)"><g clip-path="url(#lens)" fill="none">
+<circle cx="134" cy="274" r="38" stroke="url(#coreG)" stroke-width="1.2"></circle>
+<circle cx="256" cy="295" r="44" stroke="url(#coreG)" stroke-width="1.2"></circle>
+<path d="M 92 299.5 L 311 324.5" stroke="{{c.core}}" stroke-width="1.1" opacity=".9"></path>
+</g></g>
+<g filter="url(#soft)" opacity=".2"><g mask="url(#sweep)"><g clip-path="url(#lens)" fill="none">
+<circle cx="139" cy="279" r="38" stroke="{{c.tube}}" stroke-width="2"></circle>
+<circle cx="261" cy="300" r="44" stroke="{{c.tube}}" stroke-width="2"></circle>
+</g></g></g>
+<g mask="url(#sweep)">
+<circle cx="134" cy="274" r="13" fill="{{c.bloom}}" opacity=".16"></circle>
+<circle cx="256" cy="295" r="14" fill="{{c.bloom}}" opacity=".16"></circle>
+</g>
+</g>
+<g transform="translate(1200 0) scale(-1 1)">
+<g>
+<g filter="url(#veil)" opacity=".4"><g mask="url(#sweep)">
+<path d="M 66 238 Q 70 231 83 233 L 318 284 Q 331 288 330 300 L 326 318 Q 323 327 311 326 L 92 301 Q 66 297 62 280 Z" fill="{{c.bloom}}" opacity=".35"></path>
+<circle cx="134" cy="274" r="38" fill="none" stroke="{{c.bloom}}" stroke-width="10"></circle>
+<circle cx="256" cy="295" r="44" fill="none" stroke="{{c.bloom}}" stroke-width="10"></circle>
+</g></g>
+<g mask="url(#sweep)"><g clip-path="url(#lens)">
+<circle cx="134" cy="274" r="54" fill="url(#wash)" opacity=".55"></circle>
+<circle cx="256" cy="295" r="62" fill="url(#wash)" opacity=".55"></circle>
+<path d="M 66 238 Q 70 231 83 233 L 318 284 Q 331 288 330 300 L 326 318 Q 323 327 311 326 L 92 301 Q 66 297 62 280 Z" fill="url(#strip)"></path>
+</g></g>
+<g filter="url(#bloom)" opacity=".75"><g mask="url(#sweep)"><g clip-path="url(#lens)" fill="none">
+<circle cx="134" cy="274" r="38" stroke="{{c.bloom}}" stroke-width="7"></circle>
+<circle cx="256" cy="295" r="44" stroke="{{c.bloom}}" stroke-width="7"></circle>
+<path d="M 92 299.5 L 311 324.5" stroke="{{c.bloom}}" stroke-width="7"></path>
+</g></g></g>
+<g filter="url(#crisp)"><g mask="url(#sweep)"><g clip-path="url(#lens)" fill="none">
+<circle cx="134" cy="274" r="38" stroke="{{c.tube}}" stroke-width="3.2"></circle>
+<circle cx="256" cy="295" r="44" stroke="{{c.tube}}" stroke-width="3.2"></circle>
+<path d="M 92 299.5 L 311 324.5" stroke="{{c.tube}}" stroke-width="3"></path>
+</g></g></g>
+<g mask="url(#sweep)"><g clip-path="url(#lens)" fill="none">
+<circle cx="134" cy="274" r="38" stroke="url(#coreG)" stroke-width="1.2"></circle>
+<circle cx="256" cy="295" r="44" stroke="url(#coreG)" stroke-width="1.2"></circle>
+<path d="M 92 299.5 L 311 324.5" stroke="{{c.core}}" stroke-width="1.1" opacity=".9"></path>
+</g></g>
+<g filter="url(#soft)" opacity=".2"><g mask="url(#sweep)"><g clip-path="url(#lens)" fill="none">
+<circle cx="139" cy="279" r="38" stroke="{{c.tube}}" stroke-width="2"></circle>
+<circle cx="261" cy="300" r="44" stroke="{{c.tube}}" stroke-width="2"></circle>
+</g></g></g>
+<g mask="url(#sweep)">
+<circle cx="134" cy="274" r="13" fill="{{c.bloom}}" opacity=".16"></circle>
+<circle cx="256" cy="295" r="14" fill="{{c.bloom}}" opacity=".16"></circle>
+</g>
+</g>
+</g>
+</g>
+
+<g clip-path="url(#lens)"><g class="tip"><ellipse cx="340" cy="328" rx="22" ry="6" fill="{{c.core}}" filter="url(#soft)"></ellipse></g></g>
+<g class="tip" style="mix-blend-mode: screen;"><ellipse cx="340" cy="328" rx="46" ry="18" fill="{{c.bloom}}" filter="url(#veil)" opacity=".7"></ellipse></g>
+<g transform="translate(1200 0) scale(-1 1)">
+<g clip-path="url(#lens)"><g class="tip"><ellipse cx="340" cy="328" rx="22" ry="6" fill="{{c.core}}" filter="url(#soft)"></ellipse></g></g>
+<g class="tip" style="mix-blend-mode: screen;"><ellipse cx="340" cy="328" rx="46" ry="18" fill="{{c.bloom}}" filter="url(#veil)" opacity=".7"></ellipse></g>
+</g>
+</svg>
+<div class="beam" style="left: 15%; top: 70%;"><div class="glow" style="background: radial-gradient(ellipse 50% 100% at 50% 0%, {{c.beam}}, rgba(0,0,0,0) 80%);"></div><svg viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true"><rect id="tBeamL" x="0" y="0" width="600" height="600" filter="url(#fogBeam)"></rect><use href="#tBeamL" x="600"></use></svg></div>
+<div class="beam" style="left: 85%; top: 70%;"><div class="glow" style="background: radial-gradient(ellipse 50% 100% at 50% 0%, {{c.beam}}, rgba(0,0,0,0) 80%);"></div><svg viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true"><rect id="tBeamR" x="0" y="0" width="600" height="600" filter="url(#fogBeam)"></rect><use href="#tBeamR" x="600"></use></svg></div>
+<div class="flare" style="left: 14.6%; top: 68%; background: linear-gradient(90deg, rgba(0,0,0,0), {{c.tube}} 50%, rgba(0,0,0,0)); box-shadow: 0 0 14px 2px {{c.beam}};"></div>
+<div class="flare" style="left: 85.4%; top: 68%; background: linear-gradient(90deg, rgba(0,0,0,0), {{c.tube}} 50%, rgba(0,0,0,0)); box-shadow: 0 0 14px 2px {{c.beam}};"></div>
+<div class="floorspill" style="left: 15%; top: 108%; background: radial-gradient(closest-side, {{c.floor}}, rgba(0,0,0,0));"></div>
+<div class="floorspill" style="left: 85%; top: 108%; background: radial-gradient(closest-side, {{c.floor}}, rgba(0,0,0,0));"></div>
+</div>
+
+<div class="fogWrap front">
+<div class="fog front"><svg viewBox="0 0 2400 300" preserveAspectRatio="none" aria-hidden="true"><rect id="tFront" x="0" y="0" width="1200" height="300" filter="url(#fogFront)"></rect><use href="#tFront" x="1200"></use></svg></div>
+</div>
+<div class="push l"><svg viewBox="0 0 600 500" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="600" height="500" filter="url(#fogPuff)"></rect></svg></div>
+<div class="push r"><svg viewBox="0 0 600 500" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="600" height="500" filter="url(#fogPuff)"></rect></svg></div>
+</div>
+<div class="vig"></div>
+<div class="grain"><svg width="100%" height="100%" aria-hidden="true"><rect width="100%" height="100%" filter="url(#grainF)"></rect></svg></div>
+
+<header class="top">
+<div class="brand">Auto<span>Pulse</span></div>
+<div class="topright">
+<span class="rpm">{{rpmText}}</span>
+<a class="skip" href="#">Skip to dashboard</a>
+</div>
+</header>
+<section class="bottom">
+<div class="copy">
+<div class="eyebrow"><span>{{eyebrow}}</span><span class="chip"><span class="dot" style="background: {{c.tube}};"></span>{{c.word}}</span></div>
+<h1 class="headline">{{headline}}</h1>
+<p class="sub">{{sub}}</p>
+</div>
+<div class="control">
+<sc-if value="{{showStart}}" hint-placeholder-val="{{ true }}">
+<button class="start" type="button" aria-label="Hold to start the engine" onPointerDown="{{arm}}" onPointerUp="{{disarm}}" onPointerLeave="{{disarm}}" onPointerCancel="{{disarm}}" onKeyDown="{{keyDown}}" onKeyUp="{{keyUp}}">
+<svg class="ring" viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="52" fill="none" stroke="rgba(255,245,230,.08)" stroke-width="2"></circle><circle class="ring-c" cx="55" cy="55" r="52" fill="none" stroke="#FF6A3D" stroke-width="2.4" stroke-linecap="round" pathLength="1"></circle></svg>
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8"></path><path d="M6.3 6.8a8 8 0 1 0 11.4 0"></path></svg>
+<span>Start</span>
+</button>
+<div class="hint">Hold to start<br>or hold Space</div>
+</sc-if>
+<sc-if value="{{showReplay}}" hint-placeholder-val="{{ false }}">
+<button class="replay" type="button" onClick="{{replay}}">Replay</button>
+</sc-if>
+</div>
+</section>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"health":{"editor":"enum","options":["All systems normal","Unusual noise","Drive moderately","Stop safely"],"default":"Stop safely"},"headline":{"editor":"enum","options":["Give it a pulse.","Wake it up.","Find its heartbeat.","Bring the heat."],"default":"Give it a pulse."},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  ph() { return (this.state && this.state.phase) || 'idle'; }
+  later(fn, ms) { this.timers = this.timers || []; this.timers.push(setTimeout(fn, ms)); }
+  clearAll() {
+    (this.timers || []).forEach(function (t) { clearTimeout(t); });
+    this.timers = [];
+    if (this.iv) { clearInterval(this.iv); this.iv = null; }
+    if (this.armT) { clearTimeout(this.armT); this.armT = null; }
+  }
+  componentWillUnmount() { this.clearAll(); }
+  arm() {
+    if (this.ph() !== 'idle') return;
+    this.setState({ phase: 'arming' });
+    this.armT = setTimeout(() => { this.armT = null; this.start(); }, 600);
+  }
+  disarm() {
+    if (this.ph() === 'arming') {
+      if (this.armT) { clearTimeout(this.armT); this.armT = null; }
+      this.setState({ phase: 'idle' });
+    }
+  }
+  start() {
+    this.setState({ phase: 'crank', rpm: 190 });
+    this.iv = setInterval(() => this.setState({ rpm: Math.round(160 + Math.random() * 80) }), 80);
+    this.later(() => {
+      clearInterval(this.iv); this.iv = null;
+      this.setState({ phase: 'catch', rpm: 1240 });
+      [1180, 1080, 960, 880, 830, 800, 790, 785].forEach((r, i) => this.later(() => this.setState({ rpm: r }), 120 * (i + 1)));
+      this.later(() => this.setState({ rolled: true }), 2700);
+      this.later(() => {
+        this.setState({ phase: 'lit' });
+        this.iv = setInterval(() => this.setState({ rpm: Math.round(772 + Math.random() * 24) }), 450);
+      }, 5600);
+    }, 1100);
+  }
+  replay() { this.clearAll(); this.setState({ phase: 'idle', rpm: 0, rolled: false }); }
+  renderVals() {
+    const p = this.ph();
+    const rpm = (this.state && this.state.rpm) || 0;
+    const idleish = p === 'idle' || p === 'arming' || p === 'crank';
+    const fog = (r, g, b) => '0 0 0 0 ' + r + '  0 0 0 0 ' + g + '  0 0 0 0 ' + b + '  2.3 0 0 0 -0.82';
+    const palettes = {
+      'All systems normal': { word: 'All systems normal', core: '#FFFFFF', tube: '#E6EEFF', bloom: '#C9DBFF', floor: 'rgba(205,220,255,.10)', beam: 'rgba(214,226,255,.22)', fogMatrix: fog(0.86, 0.9, 1) },
+      'Unusual noise': { word: 'Unusual noise', core: '#F6F1FF', tube: '#B9A2FF', bloom: '#8461FF', floor: 'rgba(132,97,255,.12)', beam: 'rgba(150,118,255,.24)', fogMatrix: fog(0.62, 0.5, 1) },
+      'Drive moderately': { word: 'Drive moderately', core: '#FFFCE6', tube: '#FFE24A', bloom: '#FFC21A', floor: 'rgba(255,194,26,.12)', beam: 'rgba(255,200,60,.24)', fogMatrix: fog(1, 0.8, 0.25) },
+      'Stop safely': { word: 'Stop safely', core: '#FFD9D2', tube: '#FF3326', bloom: '#FF1608', floor: 'rgba(255,40,24,.14)', beam: 'rgba(255,46,28,.28)', fogMatrix: fog(1, 0.2, 0.12) }
+    };
+    const c = palettes[this.props.health ?? 'Stop safely'] || palettes['Stop safely'];
+    const r = rpm.toLocaleString('en-US');
+    let eyebrow = 'Sedan · unit 8 · engine off · last check';
+    let headline = this.props.headline ?? 'Give it a pulse.';
+    let sub = 'Hold Start, or hold Space. The lights come on the moment the car reports rpm.';
+    if (p === 'crank') { eyebrow = 'Sedan · unit 8 · cranking'; headline = 'Waiting for a pulse…'; sub = 'Cranking · ' + r + ' rpm · the lights wait for the engine to catch.'; }
+    if (p === 'catch' || p === 'lit') { eyebrow = 'Sedan · unit 8 · running'; headline = 'Pulse found.'; sub = 'Idle at ' + r + ' rpm · opening the cockpit.'; }
+    return {
+      phase: p,
+      rollClass: (this.state && this.state.rolled) ? 'rolled' : '',
+      c: c,
+      eyebrow: eyebrow,
+      headline: headline,
+      sub: sub,
+      rpmText: (p === 'idle' || p === 'arming' ? '0' : r) + ' rpm',
+      carLabel: idleish ? 'A dark car far away in a misty, unlit room, its headlamps off.' : 'The car with both headlamps lit, rolling forward through the mist. Light colour shows ' + c.word + '.',
+      showStart: p !== 'lit',
+      showReplay: p === 'lit',
+      arm: () => this.arm(),
+      disarm: () => this.disarm(),
+      keyDown: (e) => { if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) this.arm(); } },
+      keyUp: (e) => { if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); this.disarm(); } },
+      replay: () => this.replay()
+    };
+  }
+}
+</script>
+</body>
+</html>
