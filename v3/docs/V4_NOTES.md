@@ -26,3 +26,8 @@ To record the intro and check every frame (black shapes, the beats, the x-ray ca
 node e2e/intro-record.mjs <out dir> full dark      # or: short, light
 node e2e/intro-frames.mjs <out dir> dark full 2    # one still per beat, at DPR 2
 ```
+
+## Spec 5C §1: the sound icon
+The top bar's sound icon only muted the launch intro's engine sound (`intro/sound.js`, `localStorage['ap-sound']`).
+It never controlled Stethoscope (which has its own Listen button), and the dashboard has no alarm chimes. The icon
+is gone and the intro sound now defaults to off: it plays only if `ap-sound` is `'on'`.

@@ -42,3 +42,17 @@ export function LinkButton({ onClick }) {
     </button>
   );
 }
+
+/** The rail version (spec 5C §1b): the antenna and its status dot in the rail's bottom group, the state in the rail's
+ *  own hover label. It opens the vehicle link beside the rail. */
+export function RailLink({ onClick }) {
+  const live = useLive();
+  const { tone, text, spin } = linkView(live);
+  return (
+    <button className={`rail-link ${tone}`} onClick={onClick} aria-label={`Vehicle link: ${text}`}>
+      {spin ? <LoaderCircle size={19} strokeWidth={1.6} className="spin" /> : <RadioTower size={19} strokeWidth={1.6} />}
+      <i className="dot" />
+      <span className="tip">Vehicle link · {text}</span>
+    </button>
+  );
+}
