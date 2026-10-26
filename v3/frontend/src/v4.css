@@ -276,7 +276,11 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
    gradient on the page colour: no backdrop-filter, no filter, no blurred shadow (Part A's Safari rule). */
 .lab-glow { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 8px; }
 .lab-glow::before { content: ''; position: absolute; inset: -24px -48px; z-index: -1; pointer-events: none;
-  background: radial-gradient(ellipse at center, rgb(var(--bg-rgb) / .72) 0%, rgb(var(--bg-rgb) / .45) 45%, transparent 75%); }
+  background: radial-gradient(ellipse at center, rgb(var(--glow-rgb) / var(--glow-in)) 0%, rgb(var(--glow-rgb) / var(--glow-mid)) 45%, transparent 75%); }
+/* the spec's page colour at .72 / .45 in the dark. The cream needs more: the amber headline is only 4.8:1 on the
+   page itself, so over the peach garage light the glow is the cards' lighter cream, denser (e2e/layout-check.mjs) */
+:root { --glow-rgb: var(--bg-rgb); --glow-in: .72; --glow-mid: .45; }
+:root[data-theme="light"] { --glow-rgb: 255 253 248; --glow-in: .97; --glow-mid: .9; }
 .lh-head .row { gap: 8px; margin-top: 4px; }
 .lh-det { grid-column: 3; grid-row: 1; min-height: 0; }
 .lh-bottom { grid-column: 2 / span 2; grid-row: 2; display: grid; grid-template-columns: minmax(0, 640fr) minmax(0, 412fr); gap: 16px; min-height: 0; }
