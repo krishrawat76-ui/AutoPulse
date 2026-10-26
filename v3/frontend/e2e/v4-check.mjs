@@ -275,6 +275,15 @@ await page.setViewportSize({ width: 1440, height: 900 });
   await c3.close();
 }
 
+// ---- B15: no dark boxes while scrolling, switching tabs and idling, both themes (e2e/glass-check.mjs)
+{
+  let out = '', ok = true;
+  try { out = execFileSync('node', [fileURLToPath(new URL('./glass-check.mjs', import.meta.url)), '--base', BASE], { encoding: 'utf8' }); }
+  catch (e) { out = String(e.stdout ?? ''); ok = false; }
+  const fails = out.split('\n').filter((l) => l.startsWith('FAIL'));
+  check(ok, `B15: glass-check ${ok ? '8 / 8 (scroll, tabs, idle, canvas never hidden while shown; dark and light)' : fails.join(' | ')}`);
+}
+
 check(errors.length === 0, `no console errors${errors.length ? `: ${[...new Set(errors)].slice(0, 4).join(' | ')}` : ''}`);
 await browser.close();
 console.log(failures ? `${failures} FAILED` : 'ALL PASSED');

@@ -756,7 +756,9 @@ pre.vib-code { font: 12px var(--mono); background: var(--surface-2); border-radi
 /* ---------- v4: the persistent car stage and the tab transitions (spec 01) ---------- */
 /* One fixed canvas behind the shell; pages leave holes (.car-slot) where the car stands. */
 .shell { position: relative; z-index: 1; }
-.main { position: relative; }
+/* B15: the scroller and the fixed canvas don't share a backdrop root; the canvas is its own containment box */
+.main { position: relative; isolation: isolate; }
+.car-stage { contain: strict; }
 .car-slot { min-height: 0; }
 .lab-stage { height: clamp(260px, 38vh, 420px); flex: none; }
 
@@ -768,10 +770,12 @@ pre.vib-code { font: 12px var(--mono); background: var(--surface-2); border-radi
 /* panels: the page being left drops out in 0.18 s, starting --tl-leave-delay after the switch (B8: it ends as the
    new panels begin, so the screen is never left empty); the new one rises in on the transition's timing */
 .content.leaving { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+/* opacity and transform only (B15): a filter on a panel makes it the backdrop root of the glass inside it, which
+   then blurs nothing (dark rectangles), and it keeps the animation off the compositor */
 .content.leaving .tl, .content.leaving .tl-auto > * {
-  opacity: 0; transform: translateY(12px); filter: blur(4px); transition: opacity .18s, transform .18s, filter .18s;
+  opacity: 0; transform: translateY(12px); transition: opacity .18s, transform .18s;
   transition-delay: var(--tl-leave-delay, 0s); }
-@keyframes tl-in { from { opacity: 0; transform: translateY(var(--tl-dy, 12px)); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes tl-in { from { opacity: 0; transform: translateY(var(--tl-dy, 12px)); } to { opacity: 1; transform: none; } }
 .content.entering .tl, .content.entering .tl-auto > * {
   animation: tl-in .65s cubic-bezier(.16, 1, .3, 1) both;
   animation-delay: calc(var(--tl-base, 0s) + var(--i, 0) * var(--tl-step, .05s)); }
@@ -781,7 +785,7 @@ pre.vib-code { font: 12px var(--mono); background: var(--surface-2); border-radi
 @keyframes tl-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .content.entering .tl, .content.entering .tl-auto > * { animation: tl-fade .25s both; animation-delay: 0s; }
-  .content.leaving .tl, .content.leaving .tl-auto > * { transform: none; filter: none; }
+  .content.leaving .tl, .content.leaving .tl-auto > * { transform: none; }
   .rail-pill { transition: none; }
 }
 

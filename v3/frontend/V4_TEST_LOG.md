@@ -174,3 +174,33 @@ Checks:
   - Build OK; `pytest` unchanged (72 + 3 skipped); `v4-check` all passed twice with the engine running.
   - `intro-check` passed 1 of 3 runs. One full intro fell back to the short one because the painted SUV loaded
     late, and one short intro took 1.81 s against a 1.8 s cap. That intro is replaced by spec 5A.
+
+## Bug B15: dark boxes behind the glass (26 Oct 2026)
+
+**Changes:**
+- Panels animate `opacity` and `transform` only (no `filter: blur` on entry or exit).
+- `.main { isolation: isolate }` and `.car-stage { contain: strict }`.
+- The canvas is hidden (`visibility: hidden`) whenever the stage stops rendering. That only happens once nothing is
+  visible.
+- Any scroll of `.main` wakes the stage.
+- **Nested glass:** none found. On all six tabs no element with `backdrop-filter` sits inside another one, so the
+  "one level of glass" rule already held.
+- `isolation: isolate` doesn't change the glass. Screenshots with and without it differ less than two screenshots
+  400 ms apart (live data).
+
+**Check:** `node e2e/glass-check.mjs`, also run by v4-check, in both themes, 8 / 8. It records the screencast
+(~55 fps) while:
+- scrolling Signature lab top → bottom → top;
+- switching through all six tabs twice;
+- idling 20 s on Signature lab.
+
+It flags a solid box (≥ 36 blocks of 8 × 8 px, ≥ 48 px each way) that is more than 8 levels darker for one frame than
+the frames on either side. It also counts frames where the canvas is hidden while the car should show: 0.
+- **Self-test:** `--inject` flashes a half-black 400 × 300 box for one frame. It is caught in both themes.
+- **False positives:** looser settings flagged moving edges during switches and the 30 px Model agreement barcode
+  redrawing. Those are why the box size limits are where they are.
+
+**Composited layers on Signature lab (CDP LayerTree):**
+- With the old `.main` and `.car-stage` styles: 41. Now: 40 (light theme: 38).
+- Mid-switch: 51 both with the old blur keyframes and without.
+- So the change doesn't reduce layers much. Its effect is that panel animations no longer carry a `filter`.

@@ -180,7 +180,13 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
 
     // nothing moving and nothing visible: stop rendering until the next shot (spec 01 §7)
     const busy = director.active || fading || store.dirty;
-    if (busy !== loopOn.current) { loopOn.current = busy; setLoop(busy); }
+    if (busy !== loopOn.current) {
+      loopOn.current = busy;
+      setLoop(busy);
+      // B15: a canvas that stops rendering is hidden, so the compositor never shows a stale or cleared frame under
+      // the glass (it only stops once nothing is visible: the car is away and still)
+      gl.domElement.style.visibility = busy ? '' : 'hidden';
+    }
     if (s) {
       window.__stageState = s;
     }
@@ -189,10 +195,10 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
 
   // the frame loop restarts whenever the store has something new
   useEffect(() => {
-    const wake = () => { if (!loopOn.current) { loopOn.current = true; setLoop(true); } };
+    const wake = () => { if (!loopOn.current) { loopOn.current = true; gl.domElement.style.visibility = ''; setLoop(true); } };
     store.wakers.add(wake);
     return () => store.wakers.delete(wake);
-  }, [store, setLoop]);
+  }, [store, setLoop, gl]);
 
   useEffect(() => () => ctl.current.controls?.dispose(), []);
   useEffect(() => { intro.current?.ctl?.setSize(size.width, size.height); }, [size.width, size.height]);

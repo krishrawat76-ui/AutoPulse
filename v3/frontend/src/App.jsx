@@ -269,7 +269,8 @@ function Shell() {
         </div>
       )}
 
-      <main className="main" ref={mainRef}>
+      {/* B15: any scroll wakes the stage for a frame (cheap insurance against a stale canvas under the glass) */}
+      <main className="main" ref={mainRef} onScroll={() => stage?.wake()}>
         {/* Nothing remounts on a tab switch (spec 01 §2): each page keeps its own keyed layer. The page being
             left stays mounted while its panels drop out (0.18 s, starting --tl-leave-delay after the switch, so it
             ends as the new panels begin: v4 bug B8); the new one's panels rise in on the transition's timing
