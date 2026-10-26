@@ -16,6 +16,7 @@ import Backdrop from './components/Backdrop.jsx';
 import { createScrollMemory } from './lib/scrollMemory.js';
 import { mark } from './lib/timing.js';
 import Doorway from './components/Doorway.jsx';
+import { DetailsProvider } from './components/details.jsx';
 import Credits from './components/Credits.jsx';
 import Intro, { INTRO_MODE, lastCar } from './intro/Intro.jsx';
 import Ignition from './intro/ignition/Ignition.jsx';
@@ -289,7 +290,7 @@ function Shell() {
               style={timing} aria-hidden={on ? undefined : true}>
               <PageScope active={on}>
                 <div className="page" style={FIT.has(id) ? { height: '100%' } : undefined}>
-                  {renderPage(id)}
+                  <DetailsProvider page={id}>{renderPage(id)}</DetailsProvider>
                 </div>
               </PageScope>
             </div>
