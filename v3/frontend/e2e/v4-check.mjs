@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import sharp from 'sharp';
 import { RAIL, transitionFor } from '../src/stage/director.js';
 
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
@@ -57,18 +58,54 @@ check(same, 'the same <canvas> after 10 rapid tab switches (and only one)');
 check(new Set(glbs).size === 1, `still one car type fetched (${[...new Set(glbs)].join(', ')})`);
 
 // ---- every tab pair
+// B8: while each switch plays, every frame counts the panels on screen (opacity > 0.15, inside the viewport);
+// after the first 250 ms no frame may be empty until the transition ends
 let bad = 0;
+const gaps = [];
 for (const from of RAIL) for (const to of RAIL) {
   if (from === to) continue;
   await tab(from); await settle(from === 'signatures' || to === 'signatures' ? 2500 : 1500);
   const n = await seq();
-  await tab(to); await page.waitForTimeout(250);
+  const dur = transitionFor(from, to).dur + 300;
+  const samples = await page.evaluate(([name, ms]) => new Promise((done) => {
+    const out = [];
+    const t0 = performance.now();
+    const count = () => {
+      let k = 0;
+      for (const el of document.querySelectorAll('.content .tl, .content .tl-auto > *')) {
+        if (parseFloat(getComputedStyle(el).opacity) <= 0.15) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth) k++;
+      }
+      return k;
+    };
+    const tick = () => {
+      const t = performance.now() - t0;
+      out.push([Math.round(t), count()]);
+      if (t < ms) requestAnimationFrame(tick); else done(out);
+    };
+    document.querySelector(`.rail nav button[aria-label="${name}"]`).click();
+    requestAnimationFrame(tick);
+  }), [RAIL_NAME[to], dur]);
+  const empty = samples.filter(([t, k]) => t >= 250 && k === 0);
+  if (empty.length) gaps.push(`${from} -> ${to}: empty from ${empty[0][0]} to ${empty[empty.length - 1][0]} ms`);
   const entry = (await log()).filter((e) => e.seq > n).pop();
   const want = transitionFor(from, to).kind;
   const got = entry?.kind ?? (want === 'slide' ? 'slide' : 'none');
   if (got !== want) { bad++; console.log(`      ${from} -> ${to}: want ${want}, got ${got}`); }
 }
 check(bad === 0, `all 30 tab pairs play their named transition (${30 - bad}/30)`);
+check(gaps.length === 0, `B8: no empty screen after 250 ms in any of the 30 switches${gaps.length ? `: ${gaps.slice(0, 4).join('; ')}` : ''}`);
+// B17: the entry styles are gone once the panels are in
+{
+  const left = [];
+  for (const [a, b] of [['drive', 'overview'], ['overview', 'signatures'], ['signatures', 'evidence']]) {
+    await tab(a); await settle(1500); await tab(b); await page.waitForTimeout(4000);
+    const n = await page.evaluate(() => document.querySelectorAll('.content.entering').length);
+    if (n) left.push(`${a} -> ${b}: ${n}`);
+  }
+  check(left.length === 0, `B17: no .content.entering 4 s after a switch${left.length ? `: ${left.join('; ')}` : ''}`);
+}
 
 // ---- dive and pull-out frames
 if (SHOTS) {
@@ -143,6 +180,31 @@ for (const k of ['3', '5', '6']) {
   if (!f) strayFocus++;
 }
 check(strayFocus === 0, 'B2: the focus ring is only ever on the active tab');
+
+// ---- B10: after every car tab -> tab without the car, within 1 s: the log says lightsDown/away, rendering has
+//      stopped, and the canvas alone (everything else hidden) shows no car
+{
+  const bad10 = [];
+  for (const from of ['overview', 'check', 'signatures']) for (const to of ['drive', 'insights', 'evidence']) {
+    await tab(from); await settle(2600);
+    const n = await seq();
+    await tab(to); await page.waitForTimeout(1000);
+    const r = await page.evaluate(async (n) => {
+      const s = window.__stage;
+      const f0 = s.renderer.info.render.frame;
+      await new Promise((res) => setTimeout(res, 600));
+      const e = s.log.filter((x) => x.seq > n).pop();
+      return { frames: s.renderer.info.render.frame - f0, log: e ? `${e.kind}/${e.shot}` : 'none' };
+    }, n);
+    const probe = await page.addStyleTag({ content: '.shell, .backdrop, .car-pins, .doorway { visibility: hidden !important } html, body { background: #000 !important }' });
+    await page.waitForTimeout(60);
+    const g = await sharp(await page.screenshot()).greyscale().raw().toBuffer();
+    await probe.evaluate((el) => el.remove());
+    let lit = 0; for (const v of g) if (v > 24) lit++;
+    if (r.frames > 0 || r.log !== 'lightsDown/away' || lit > 0) bad10.push(`${from} -> ${to}: ${JSON.stringify({ ...r, lit })}`);
+  }
+  check(bad10.length === 0, `B10: the car is gone and rendering stopped 1 s after leaving a car tab (9 pairs)${bad10.length ? `: ${bad10.slice(0, 3).join('; ')}` : ''}`);
+}
 
 // ---- tabs without the car: rendering stops
 await tab('insights'); await settle(1500);

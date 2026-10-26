@@ -26,24 +26,31 @@ export const REF = { H: 900 };          // design reference viewport height
 // Fit: the car's bounding sphere spans this share of the slot (width, height), whichever is tighter.
 export const FIT = { kw: 0.8, kh: 1.28 };
 
-/** Panel entry timing per transition (seconds): base delay and stagger. */
-function panels(kind, to) {
+/**
+ * Panel entry timing per transition (seconds): base delay and stagger (v4 bug B8: the incoming panels start
+ * while the camera still moves, so the screen is never left with only the car for long).
+ */
+function panels(kind) {
   switch (kind) {
-    case 'dive': return { base: 1.25, step: 0.05 };
-    case 'pullout': return { base: 0.7, step: 0.05 };
-    case 'glide': return { base: to === 'signatures' ? 0.95 : 0.35, step: 0.05 };
-    case 'lightsDown': return { base: 0.25, step: 0.05 };
-    case 'lightsUp': return { base: to === 'signatures' ? 1.0 : 0.45, step: 0.05 };
-    case 'slide': return { base: 0.12, step: 0.04 };
+    case 'dive': return { base: 0.6, step: 0.05 };
+    case 'pullout': return { base: 0.35, step: 0.05 };
+    case 'glide': return { base: 0.15, step: 0.05 };
+    case 'lightsDown': return { base: 0.1, step: 0.05 };
+    case 'lightsUp': return { base: 0.25, step: 0.05 };
+    case 'slide': return { base: 0.05, step: 0.04 };
     default: return { base: 0, step: 0 };
   }
 }
+/** The outgoing panels start their 0.18 s fade 50 ms before the new ones start: a short cross-fade, never a gap. */
+export const LEAVE_FADE = 0.18;
+const leaveDelay = (base) => Math.max(0, +(base - 0.05).toFixed(3));
 
 /**
  * The transition between two tabs (spec 01 §9.3). `car` is false while no vehicle is paired (the car
  * tabs then show "No vehicle paired" and behave like tabs without the car).
  * -> { kind, dur (ms), sweep (rad, min orbit), dive (lights up straight into the bay), dir (slide: +1 down,
- *     -1 up), panelBase, panelStep, from, to } or null for the same tab.
+ *     -1 up), panelBase, panelStep, panelLeave (s before the old panels start fading), from, to } or null for the
+ *     same tab.
  */
 export function transitionFor(from, to, { car = true, reduced = false } = {}) {
   if (from === to) return null;
@@ -57,10 +64,10 @@ export function transitionFor(from, to, { car = true, reduced = false } = {}) {
   } else if (a) t = { kind: 'lightsDown', dur: 700 };
   else if (b) t = to === 'signatures' ? { kind: 'lightsUp', dur: 1800, dive: true, sweep: 0.6 * PI } : { kind: 'lightsUp', dur: 900 };
   else t = { kind: 'slide', dur: 550, dir: RAIL.indexOf(to) > RAIL.indexOf(from) ? 1 : -1 };
-  const p = panels(t.kind, to);
-  t = { ...t, from, to, panelBase: p.base, panelStep: p.step };
+  const p = panels(t.kind);
+  t = { ...t, from, to, panelBase: p.base, panelStep: p.step, panelLeave: leaveDelay(p.base) };
   // reduced motion: every type becomes a 0.25 s cross-fade, no camera move (slide keeps the car paused)
-  if (reduced) t = { ...t, kind: t.kind === 'slide' ? 'slide' : 'fade', named: t.kind, dur: 250, panelBase: 0, panelStep: 0 };
+  if (reduced) t = { ...t, kind: t.kind === 'slide' ? 'slide' : 'fade', named: t.kind, dur: 250, panelBase: 0, panelStep: 0, panelLeave: 0 };
   return t;
 }
 

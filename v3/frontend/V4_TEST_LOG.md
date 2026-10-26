@@ -151,3 +151,26 @@ Checks:
 - `e2e/intro-check.mjs`: all passed in 6 consecutive runs. The 2 runs straight after the StageCanvas edit timed out
   waiting for the first headlights event. The likely cause is the dev server recompiling the edited modules on the
   first load, but this isn't confirmed. On a timeout, the check now prints the events it did see.
+
+## Bugs B8, B10 and B17: tab switches (26 Oct 2026)
+
+- **B8:** `e2e/v4-check.mjs` now samples every frame of all 30 tab switches. It counts the panels on screen
+  (opacity above 0.15, inside the viewport). After the first 250 ms no frame may be empty: passed, 30 of 30.
+  - New base delays: dive 0.6, pull-out 0.35, glide 0.15, lights down 0.1, lights up 0.25, slide 0.05 s.
+  - The old panels' 0.18 s fade starts 50 ms before the new panels, so the two cross-fade (`panelLeave`).
+  - One run showed a 260 ms gap on Live drive → Signature lab while the vehicle's engine was switching off. That
+    swaps the Signature lab layout mid-transition. It didn't recur with the engine running.
+- **B17:** `.content.entering` never cleared. It is now removed when the last panel's entry animation ends, with a
+  timeout fallback. This was also the cause of most of B8's gaps: a page still carrying the entry animation lost
+  its panels at once when left. v4-check confirms no `.content.entering` remains 4 s after a switch.
+- **B10:** not reproduced. After each of the 9 car tab → no-car tab switches, within 1 s:
+  - the log says `lightsDown/away`;
+  - `renderer.info.render.frame` stops;
+  - a canvas-only screenshot (everything else hidden) has 0 lit pixels.
+
+  The check is in v4-check. No code change.
+- **Checks:**
+  - `npm test`: 57 / 57 (new B8 timing test).
+  - Build OK; `pytest` unchanged (72 + 3 skipped); `v4-check` all passed twice with the engine running.
+  - `intro-check` passed 1 of 3 runs. One full intro fell back to the short one because the painted SUV loaded
+    late, and one short intro took 1.81 s against a 1.8 s cap. That intro is replaced by spec 5A.

@@ -32,18 +32,32 @@ test('every one of the 30 tab pairs plays its named transition', () => {
 });
 
 test('durations, sweeps and panel timing follow §9.2', () => {
-  assert.deepEqual([transitionFor('overview', 'signatures').dur, transitionFor('overview', 'signatures').panelBase], [2300, 1.25]);
+  assert.deepEqual([transitionFor('overview', 'signatures').dur, transitionFor('overview', 'signatures').panelBase], [2300, 0.6]);
   assert.equal(transitionFor('check', 'signatures').dur, 2000);
   assert.equal(transitionFor('signatures', 'overview').dur, 1900);
   assert.equal(transitionFor('signatures', 'check').dur, 1700);
   assert.equal(transitionFor('overview', 'check').dur, 1200);
   assert.equal(transitionFor('overview', 'drive').dur, 700);
-  assert.equal(transitionFor('overview', 'drive').panelBase, 0.25);
+  assert.equal(transitionFor('overview', 'drive').panelBase, 0.1);
   const up = transitionFor('insights', 'signatures');
-  assert.deepEqual([up.dur, up.dive, up.panelBase], [1800, true, 1.0]);
+  assert.deepEqual([up.dur, up.dive, up.panelBase], [1800, true, 0.25]);
   assert.equal(transitionFor('drive', 'overview').dur, 900);
   assert.equal(transitionFor('drive', 'evidence').dir, 1);     // lower on the rail: rises from below
   assert.equal(transitionFor('evidence', 'drive').dir, -1);
+});
+
+test('B8: panel base delays, and the old panels cross-fade with the new ones', () => {
+  const base = (a, b) => transitionFor(a, b).panelBase;
+  assert.deepEqual([base('overview', 'signatures'), base('signatures', 'overview'), base('overview', 'check'),
+    base('overview', 'drive'), base('drive', 'overview'), base('drive', 'insights')], [0.6, 0.35, 0.15, 0.1, 0.25, 0.05]);
+  for (const [a, b] of [['overview', 'signatures'], ['overview', 'check'], ['drive', 'insights'], ['check', 'evidence']]) {
+    const t = transitionFor(a, b);
+    // the leave fade (0.18 s) starts no later than the first new panel and ends at least 0.1 s after it: the two
+    // cross-fade, so there is no empty screen between them
+    assert.ok(t.panelLeave >= 0 && t.panelLeave <= t.panelBase, `${a} -> ${b}: late`);
+    assert.ok(t.panelLeave + 0.18 >= t.panelBase + 0.1, `${a} -> ${b}: gap`);
+  }
+  assert.equal(transitionFor('overview', 'drive', { reduced: true }).panelLeave, 0);
 });
 
 test('without a paired vehicle the car tabs behave like tabs without the car', () => {

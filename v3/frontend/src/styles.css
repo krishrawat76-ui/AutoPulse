@@ -765,10 +765,12 @@ pre.vib-code { font: 12px var(--mono); background: var(--surface-2); border-radi
 .rail-pill { position: absolute; left: 0; width: 2px; height: 32px; background: var(--accent); pointer-events: none;
   top: calc(6px + 8px + var(--k, 0) * 48px); transition: top .5s cubic-bezier(.16, 1, .3, 1); }
 
-/* panels: the page being left drops out in 0.18 s; the new one rises in on the transition's timing */
+/* panels: the page being left drops out in 0.18 s, starting --tl-leave-delay after the switch (B8: it ends as the
+   new panels begin, so the screen is never left empty); the new one rises in on the transition's timing */
 .content.leaving { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .content.leaving .tl, .content.leaving .tl-auto > * {
-  opacity: 0; transform: translateY(12px); filter: blur(4px); transition: opacity .18s, transform .18s, filter .18s; }
+  opacity: 0; transform: translateY(12px); filter: blur(4px); transition: opacity .18s, transform .18s, filter .18s;
+  transition-delay: var(--tl-leave-delay, 0s); }
 @keyframes tl-in { from { opacity: 0; transform: translateY(var(--tl-dy, 12px)); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 .content.entering .tl, .content.entering .tl-auto > * {
   animation: tl-in .65s cubic-bezier(.16, 1, .3, 1) both;

@@ -100,6 +100,8 @@ function Shell() {
   const [page, setPageNow] = useState(PAGES.some((p) => p.id === initial) ? initial : 'overview');
   const [leaving, setLeaving] = useState(null);   // the page whose panels are dropping out (kept mounted 180 ms)
   const [trans, setTrans] = useState(null);       // the running tab transition (spec 01 §9): panel timing
+  const [entering, setEntering] = useState(false); // the new page's panels are still rising in (B17: then cleared)
+  const enteringEl = useRef(null);
   const pageRef = useRef(page);
   const mainRef = useRef(null);
   const scrolls = useRef(createScrollMemory());     // B1: each tab keeps its own scroll position
@@ -132,6 +134,7 @@ function Shell() {
     pageRef.current = to;
     stage?.navigate(t);
     setTrans(t);
+    setEntering(true);
     setLeaving(from);
     setPageNow(to);
     setTipsOff(true);
@@ -141,11 +144,24 @@ function Shell() {
     mainRef.current.scrollTop = scrolls.current.get(page);
     restore.current = null;
   }, [page]);
+  // B17: drop .entering once the last panel has risen in (animationend), or after the longest possible entry. A
+  // page left while it still carried the entry animation would otherwise lose its panels at once (B8's gap).
   useEffect(() => {
+    if (!entering || !trans) return undefined;
+    const el = enteringEl.current;
+    const done = () => setEntering(false);
+    const fallback = setTimeout(done, ((trans.panelBase ?? 0) + 8 * (trans.panelStep ?? 0) + 0.65) * 1000 + 150);
+    const onEnd = () => {
+      if (!el?.getAnimations({ subtree: true }).some((a) => a.animationName === 'tl-in' && a.playState !== 'finished')) done();
+    };
+    el?.addEventListener('animationend', onEnd);
+    return () => { clearTimeout(fallback); el?.removeEventListener('animationend', onEnd); };
+  }, [entering, trans, page]);
+  useEffect(() => {                       // B8: the old page goes once its panels have faded (they wait for the new ones)
     if (!leaving) return undefined;
-    const id = setTimeout(() => setLeaving(null), 200);
+    const id = setTimeout(() => setLeaving(null), ((trans?.panelLeave ?? 0) + 0.2) * 1000);
     return () => clearTimeout(id);
-  }, [leaving, page]);
+  }, [leaving, page, trans]);
 
   useEffect(() => {                       // Acknowledge from the Signature lab's diagnosis
     const on = (e) => setAcked((s) => new Set(s).add(e.detail));
@@ -255,17 +271,19 @@ function Shell() {
 
       <main className="main" ref={mainRef}>
         {/* Nothing remounts on a tab switch (spec 01 §2): each page keeps its own keyed layer. The page being
-            left stays mounted for 180 ms while its panels drop out; the new one's panels rise in on the
-            transition's timing (--tl-base, --tl-step, --tl-dy). */}
+            left stays mounted while its panels drop out (0.18 s, starting --tl-leave-delay after the switch, so it
+            ends as the new panels begin: v4 bug B8); the new one's panels rise in on the transition's timing
+            (--tl-base, --tl-step, --tl-dy). */}
         {[leaving, page].filter((id, i, a) => id && a.indexOf(id) === i).map((id) => {
           const on = id === page;
-          const timing = on && trans ? {
+          const timing = !trans ? undefined : on ? {
             '--tl-base': `${trans.panelBase}s`, '--tl-step': `${trans.panelStep}s`,
             '--tl-dy': `${trans.kind === 'slide' ? 16 * (trans.dir ?? 1) : 12}px`,
-          } : undefined;
+          } : { '--tl-leave-delay': `${trans.panelLeave ?? 0}s` };
           return (
             // the panel choreography is for tab switches: on a plain page load the panels are simply there
-            <div key={id} className={`content ${FIT.has(id) ? 'fit' : ''} ${on ? (trans ? 'entering' : 'shown') : 'leaving'}`} style={timing} aria-hidden={on ? undefined : true}>
+            <div key={id} ref={on ? enteringEl : undefined} className={`content ${FIT.has(id) ? 'fit' : ''} ${on ? (trans && entering ? 'entering' : 'shown') : 'leaving'}`}
+              style={timing} aria-hidden={on ? undefined : true}>
               <PageScope active={on}>
                 <div className="page" style={FIT.has(id) ? { height: '100%' } : undefined}>
                   {renderPage(id)}
