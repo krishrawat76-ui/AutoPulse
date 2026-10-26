@@ -277,3 +277,90 @@ The full bisect is in `docs/BLACKBOX_BISECT.md`.
     repro), `intro-check`, `npm test` 60 / 60, build and `pytest` all pass.
 - **Not reproduced in the ~5 fps window captures:** the dark patches behind the pins and the soft page while
   scrolling. Their likely causes are removed anyway; Krish to confirm by eye.
+
+## Spec 5B Parts B–E: glossary, declutter, chart hover, Stethoscope (27 Oct 2026)
+
+Part A (the black boxes) was already done and is skipped. No new black or grey boxes showed up during this work.
+The grey smudge at the left panel's edge in headless Chromium is the same on the base commit (3388499): it is the
+frosted panel blurring the bright car behind it.
+
+**Setup.** Run in a cloud container: Linux, headless Chromium with software WebGL, the full stack started as for
+`run.command 3`, and knock plus a front-left puncture injected on the vehicle node.
+
+- **Part B.**
+  - `src/copy/glossary.js`: one entry per term, with the spec's wording.
+  - `<Term>` / `<Hint>` hover cards on solid glass.
+  - A Details drawer on every tab: `components/details.jsx`, sections listed in `src/copy/details.js`.
+  - `tests/glossary.test.js` checks the wording, that every Details term has a detail, and jargon coverage (no acronym
+    in the pages' visible strings without an entry).
+- **Part C.**
+  - Signature lab per C2a/C2b; the KPI strip is removed.
+  - The headline glow: a plain radial gradient.
+    - Dark theme: the spec's page colour at .72 / .45.
+    - Light theme: the cards' lighter cream at .97 / .9. The amber headline is only 4.8:1 on the cream page itself.
+  - Mono only on numbers, and the lab's text in four styles.
+  - The other tabs per `docs/COPY_AUDIT.md`.
+- **Part D.** `charts/useChartHover.js`, applied to:
+  - LineChart: the Spectrum card, Signals, the Cockpit signature, Insights, Evidence, Vibration and Stethoscope clips.
+  - VBars, Heatmap, the Timeline, the operating-point scatter, the Evidence chart and the Cockpit sparklines.
+- **Part E.** "Sixth sense" is now Stethoscope (labels, comments, the e2e text matches).
+
+**Measured.**
+
+- **Words on screen** (`e2e/copy-audit.mjs`, base commit → this branch). The counts move a little with the live
+  state; these are the audit document's numbers.
+
+  | Tab | Before | After |
+  |---|---|---|
+  | Signature lab | 693 | 358 (48 % fewer; one later run gave 290) |
+  | Evidence | 1670 | 1144 |
+  | Insights | 168 | 136 |
+  | Health check | 111 | 91 |
+  | Live drive | 176 | 160 |
+  | Cockpit | 215 | 207 |
+
+- **Repeated sentences:**
+  - Signature lab: 1 → 0.
+  - Cockpit: 1 → 0.
+  - Live drive keeps "Puncture · front-left tyre" in both the banner and the alert list. The list is where Guidance
+    leads.
+- **Type** (`e2e/type-audit.mjs`, Signature lab, both themes).
+  - Before: 11 sizes (54.72, 24, 20, 15, 14, 13, 12.5, 12, 11, 10.5, 10 px).
+  - After: 5 sizes (54.72, 14, 13.5, 12.5, 11 px).
+  - Families: 2 before and after (Geist, Geist Mono).
+- **Mono → sans** (words only; numbers stay mono):
+  - the Diagnosis sub-line (via the `Nums` helper)
+  - the model names in Model votes
+  - the timeline marker labels
+  - the evidence chart's unit, bracket and marker labels
+  - the dial's F1–F4 labels
+  - the "ease off" label
+  - table headers
+  - heatmap category labels
+  - tooltip headers (digits only in mono)
+  - the Cockpit's "trim"
+- **`e2e/layout-check.mjs`** at 1280 × 800 and 1440 × 900, both themes:
+  - No overlapping blocks and no clipped text.
+  - Headline and sub-line contrast, as the share of the pixels behind the letters that keep 4.5:1. The car's
+    hairlines go down to 1.8:1 on single pixels.
+
+    | Theme | Headline | Sub-line |
+    |---|---|---|
+    | Dark | 6.2 to 6.5:1 | 5.0 to 5.3:1 |
+    | Light | 4.6 to 4.7:1 | 5.0 to 5.6:1 |
+
+- **Chart hover:**
+  - The tooltips read e.g. "5.86 kHz · This second −60.9 dB · inside knock band 5.5–8 kHz",
+    "Deviation · 2.9 · 3.5 line · −55 s" and "90 °C · −48 s".
+  - Keyboard (focus, ←, Shift+←, Esc) checked on Insights.
+  - Frame time on Insights: 16.7 ms idle, 17.3 ms mean (16.7 ms p95) while the pointer sweeps a chart.
+- **Unit tests and build:** `npm test` 68 / 68 (8 new), build OK. `pytest` 72 passed, 3 skipped (unchanged).
+
+**Not run to the end here.**
+
+- **`smoke.mjs` and `v4-check.mjs`** stop in this container on the base commit too, at the same step: a Playwright
+  click whose wait never finishes while the software-rendered car starves the animation frames. `v4-check` passes
+  its first four checks before that, on both the base commit and this branch. Krish to re-run both on a laptop with
+  Chrome.
+- **Safari:** not available on Linux. The hover cards and chart tooltips use solid glass in every browser (no
+  backdrop-filter), so they add nothing to Part A's WebKit concern.
