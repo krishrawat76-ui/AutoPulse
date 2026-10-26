@@ -220,7 +220,7 @@ for (const [vw, vh] of [[1280, 800], [1440, 900]]) {
   await tab('signatures'); await settle(2600);
   const r = await page.evaluate(() => {
     const card = document.querySelector('.lh-votes');
-    if (!card) return null;                           // no live engine: Signature lab opens on Sixth sense
+    if (!card) return null;                           // no live engine: Signature lab opens on Stethoscope
     const cr = card.getBoundingClientRect();
     const out = [...card.querySelectorAll('.votes > *, .link-btn')].filter((e) => { const b = e.getBoundingClientRect(); return b.right > cr.right + 1 || b.left < cr.left - 1 || b.bottom > cr.bottom + 1; }).length;
     const svg = document.querySelector('#lab-timeline svg'); const sw = svg.getBoundingClientRect();
@@ -291,7 +291,7 @@ await page.setViewportSize({ width: 1440, height: 900 });
   const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const p2 = await c2.newPage();
   await p2.goto(`${BASE}/dashboard?page=signatures`); await p2.waitForTimeout(2500);
-  await p2.getByRole('tab', { name: /sixth sense/i }).click();
+  await p2.getByRole('tab', { name: /stethoscope/i }).click();
   await p2.getByRole('tab', { name: /^listen$/i }).click();
   const idle = await p2.locator('.chart-caption', { hasText: 'Listen' }).count();
   await p2.getByRole('button', { name: /^listen$/i }).click();
