@@ -9,6 +9,8 @@ import { Director, poseFor } from './director.js';
 import { abortScene, applyLayers, buildCar, clipCar, disposeCar, geometryOf, loadScene, makeFloor, palette, styleCar, xrayUrl } from './carModel.js';
 import { createIntro } from '../intro/introScene.js';
 import { createIgnition } from '../intro/ignition/scene.js';
+import { DEBUG } from '../lib/debugFlags.js';
+import { MAX_DPR } from '../lib/engine.js';
 import { mark } from '../lib/timing.js';
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -183,7 +185,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     writeBackdrop(store, director, ctx);
 
     // nothing moving and nothing visible: stop rendering until the next shot (spec 01 §7)
-    const busy = director.active || fading || store.dirty;
+    const busy = director.active || fading || store.dirty || DEBUG.always;   // ?always: never pause (5B bisect)
     if (busy !== loopOn.current) {
       loopOn.current = busy;
       setLoop(busy);
@@ -449,7 +451,7 @@ export default function StageCanvas({ store, type, hint, zonesKey, theme }) {
     return () => store.wakers.delete(check);
   }, [store]);
   return (
-    <Canvas className="car-stage" frameloop={loop} dpr={[1, 2]}
+    <Canvas className="car-stage" frameloop={loop} dpr={[1, MAX_DPR]}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       camera={{ fov: 30, near: 0.05, far: 100, position: [10, 3, 10] }}
       onCreated={({ gl, scene }) => {

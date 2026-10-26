@@ -257,3 +257,23 @@ still plays on `?intro=1`.
   - The paired car during this phase was the SUV, so the framing was checked on it; the sedan comes with phase 2's
     lens work.
   - The dev-only `?ignOff=1` shows the engine-off hold while the vehicle runs.
+
+## Spec 5B Part A: the black boxes (27 Oct 2026)
+
+The full bisect is in `docs/BLACKBOX_BISECT.md`.
+
+- **Where it happens:** Safari (WebKit) only. Chrome is clean.
+- **The grey blob:** at the left panel's edge. It disappears only with `?noglass` or `?nocanvas`, so it is the
+  backdrop blur re-sampling the live WebGL canvas.
+- **The fix, Safari only:**
+  - Solid glass (`--glass-mode`) on everything that can sit over the car.
+  - The canvas pixel ratio capped at 1.5.
+  - For all browsers: blobs as gradients moved with `transform`, and the light cone as a baked image (no CSS filter
+    layers).
+- **Measured:**
+  - Safari, solid against the old frosted glass: worst grey smudge 22 vs 67, dark-patch frames 2 vs 31, 17 ms a
+    frame.
+  - Chrome: 0 dark boxes, 0 soft scroll frames and 17 ms a frame in both themes. `v4-check` (now with the Chrome
+    repro), `intro-check`, `npm test` 60 / 60, build and `pytest` all pass.
+- **Not reproduced in the ~5 fps window captures:** the dark patches behind the pins and the soft page while
+  scrolling. Their likely causes are removed anyway; Krish to confirm by eye.

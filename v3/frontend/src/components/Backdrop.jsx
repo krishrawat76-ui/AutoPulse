@@ -1,4 +1,4 @@
-// Behind everything (spec 03 §3; the blobs' places per tab are in v4.css, keyed on <html data-page>): three large blurred colour blobs tinted by the car's state, and in the dark
+// Behind everything (spec 03 §3; the blobs' places per tab are in v4.css, keyed on <html data-page>): three large soft colour blobs (radial gradients) tinted by the car's state, and in the dark
 // theme the night garage: an overhead strip light on a cable, its light cone and the pool on the floor.
 // The light follows the car: the stage writes --car-x / --car-y here and sets data-car / data-stage on
 // <html> for each tab transition, so the CSS turns it off with the car and flickers it back on with it.
@@ -25,7 +25,7 @@ export default function Backdrop() {
   const colours = [C[mood], C.a, C.b];
   return (
     <div className="backdrop" aria-hidden ref={(el) => { if (stage) stage.backdrop = el; }} style={{ '--spill': SPILL[mood] }}>
-      {colours.map((c, i) => <i key={i} className={`bd-blob b${i}`} style={{ background: c }} />)}
+      {colours.map((c, i) => <i key={i} className={`bd-blob b${i}`} style={{ '--blob': c }} />)}
       <div className={`bd-garage ${boot ? 'boot' : ''}`}>
         <div className="bd-pool" />
         <div className="bd-spill" />

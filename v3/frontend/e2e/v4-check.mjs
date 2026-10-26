@@ -334,6 +334,18 @@ await page.setViewportSize({ width: 1440, height: 900 });
   check(ok, `B15: glass-check ${ok ? '8 / 8 (scroll, tabs, idle, canvas never hidden while shown; dark and light)' : fails.join(' | ')}`);
 }
 
+// ---- 5B Part A: the black-box repro in Chrome (e2e/blackbox.mjs): no one-frame dark boxes, the page never goes
+//      soft while scrolling, 60 fps. Safari, where the artefacts were, is checked by e2e/blackbox-safari.mjs
+//      (needs safaridriver; see docs/BLACKBOX_BISECT.md).
+{
+  let out = '';
+  try { out = execFileSync('node', [fileURLToPath(new URL('./blackbox.mjs', import.meta.url)), '--quick', '--base', BASE], { encoding: 'utf8' }); }
+  catch (e) { out = String(e.stdout ?? ''); }
+  let r = null; try { r = JSON.parse(out.trim().split('\n').pop()); } catch { /* no summary */ }
+  check(!!r && r.dark === 0 && r.softScroll === 0 && r.frameMs?.avg < 18.5,
+    `5B: black-box repro in Chrome ${r ? `(dark boxes ${r.dark}, soft scroll frames ${r.softScroll}, ${r.frameMs?.avg} ms a frame)` : '(no result)'}`);
+}
+
 check(errors.length === 0, `no console errors${errors.length ? `: ${[...new Set(errors)].slice(0, 4).join(' | ')}` : ''}`);
 await browser.close();
 console.log(failures ? `${failures} FAILED` : 'ALL PASSED');

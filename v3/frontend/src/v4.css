@@ -19,6 +19,16 @@ table.data th { font: 500 12.5px var(--sans); color: var(--text-dim); }
   backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%);
 }
 .panel:has(> .phead) { border-top: 1px solid var(--edge); }
+/* 5B Part A, --glass-mode (lib/engine.js): 'solid' glass in WebKit, where a backdrop blur over the live WebGL canvas
+   re-samples the redrawing canvas (grey blobs bleeding in at the edges) and strains the GPU budget (stale or dropped
+   tiles). Same tint family, border and inner highlight, opaque enough to stand alone, a 2 % noise so it still reads
+   as frosted. Everything that can sit over the car goes solid: the page's cards and pills, the pin labels, the
+   doorway (not Health check's car panel: it is a clear window onto the car). The rail, the banner and the header
+   pills keep their blur (the car is never behind them). */
+:root { --glass-solid: rgba(22, 20, 18, .72); --glass-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .02 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+:root[data-theme="light"] { --glass-solid: rgba(255, 253, 248, .78); }
+html.glass-solid .main .glass:not(.car-panel), html.glass-solid .main .panel:not(.car-panel), html.glass-solid .main .hpill, html.glass-solid .car-chip, html.glass-solid .doorway {
+  backdrop-filter: none; -webkit-backdrop-filter: none; background-color: var(--glass-solid); background-image: var(--glass-noise); }
 .panel-pad { padding: 16px 18px; }
 .phead { border-bottom: 1px solid var(--line); }
 .sect-head { border-bottom: 0; }
@@ -78,31 +88,36 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 
 /* ---------- backdrop: state-tinted blobs, and the night garage in the dark theme (spec 03 §3) ---------- */
 .backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.bd-blob { position: absolute; border-radius: 50%; filter: blur(52px); opacity: .55; transform: translate(-50%, -50%);
-  transition: left .9s cubic-bezier(.16, 1, .3, 1), top .9s cubic-bezier(.16, 1, .3, 1), background 1.2s ease; }
+/* 5B: soft by construction (a radial gradient, no CSS filter: big filtered layers strain WebKit's GPU budget), placed
+   in viewport units and moved with transform (compositor only), the tint fading through a registered colour */
+@property --blob { syntax: '<color>'; inherits: false; initial-value: transparent; }
+.bd-blob { position: absolute; left: 0; top: 0; border-radius: 50%; opacity: .55;
+  background: radial-gradient(closest-side, var(--blob) 0%, var(--blob) 52%, transparent 100%);
+  transform: translate(calc(var(--bx, 50vw) - 50%), calc(var(--by, 50vh) - 50%));
+  transition: transform .9s cubic-bezier(.16, 1, .3, 1), --blob 1.2s ease; }
 :root[data-theme="light"] .bd-blob { opacity: .9; }
 /* blob positions per tab: they drift with the tab (.9 s) */
-.bd-blob.b0 { left: 62%; top: 42%; width: 640px; height: 640px; }
-.bd-blob.b1 { left: 22%; top: 78%; width: 520px; height: 520px; }
-.bd-blob.b2 { left: 88%; top: 18%; width: 420px; height: 420px; }
-:root[data-page="overview"] .bd-blob.b0 { left: 62%; top: 42%; width: 640px; height: 640px; }
-:root[data-page="overview"] .bd-blob.b1 { left: 22%; top: 78%; width: 520px; height: 520px; }
-:root[data-page="overview"] .bd-blob.b2 { left: 88%; top: 18%; width: 420px; height: 420px; }
-:root[data-page="check"] .bd-blob.b0 { left: 34%; top: 46%; width: 620px; height: 620px; }
-:root[data-page="check"] .bd-blob.b1 { left: 80%; top: 76%; width: 520px; height: 520px; }
-:root[data-page="check"] .bd-blob.b2 { left: 70%; top: 12%; width: 420px; height: 420px; }
-:root[data-page="signatures"] .bd-blob.b0 { left: 56%; top: 34%; width: 600px; height: 600px; }
-:root[data-page="signatures"] .bd-blob.b1 { left: 18%; top: 70%; width: 520px; height: 520px; }
-:root[data-page="signatures"] .bd-blob.b2 { left: 90%; top: 72%; width: 440px; height: 440px; }
-:root[data-page="drive"] .bd-blob.b0 { left: 50%; top: 50%; width: 560px; height: 560px; }
-:root[data-page="drive"] .bd-blob.b1 { left: 12%; top: 20%; width: 460px; height: 460px; }
-:root[data-page="drive"] .bd-blob.b2 { left: 90%; top: 86%; width: 420px; height: 420px; }
-:root[data-page="insights"] .bd-blob.b0 { left: 70%; top: 30%; width: 560px; height: 560px; }
-:root[data-page="insights"] .bd-blob.b1 { left: 20%; top: 80%; width: 480px; height: 480px; }
-:root[data-page="insights"] .bd-blob.b2 { left: 92%; top: 70%; width: 420px; height: 420px; }
-:root[data-page="evidence"] .bd-blob.b0 { left: 30%; top: 30%; width: 560px; height: 560px; }
-:root[data-page="evidence"] .bd-blob.b1 { left: 80%; top: 60%; width: 520px; height: 520px; }
-:root[data-page="evidence"] .bd-blob.b2 { left: 60%; top: 92%; width: 420px; height: 420px; }
+.bd-blob.b0 { --bx: 62vw; --by: 42vh; width: 640px; height: 640px; }
+.bd-blob.b1 { --bx: 22vw; --by: 78vh; width: 520px; height: 520px; }
+.bd-blob.b2 { --bx: 88vw; --by: 18vh; width: 420px; height: 420px; }
+:root[data-page="overview"] .bd-blob.b0 { --bx: 62vw; --by: 42vh; width: 640px; height: 640px; }
+:root[data-page="overview"] .bd-blob.b1 { --bx: 22vw; --by: 78vh; width: 520px; height: 520px; }
+:root[data-page="overview"] .bd-blob.b2 { --bx: 88vw; --by: 18vh; width: 420px; height: 420px; }
+:root[data-page="check"] .bd-blob.b0 { --bx: 34vw; --by: 46vh; width: 620px; height: 620px; }
+:root[data-page="check"] .bd-blob.b1 { --bx: 80vw; --by: 76vh; width: 520px; height: 520px; }
+:root[data-page="check"] .bd-blob.b2 { --bx: 70vw; --by: 12vh; width: 420px; height: 420px; }
+:root[data-page="signatures"] .bd-blob.b0 { --bx: 56vw; --by: 34vh; width: 600px; height: 600px; }
+:root[data-page="signatures"] .bd-blob.b1 { --bx: 18vw; --by: 70vh; width: 520px; height: 520px; }
+:root[data-page="signatures"] .bd-blob.b2 { --bx: 90vw; --by: 72vh; width: 440px; height: 440px; }
+:root[data-page="drive"] .bd-blob.b0 { --bx: 50vw; --by: 50vh; width: 560px; height: 560px; }
+:root[data-page="drive"] .bd-blob.b1 { --bx: 12vw; --by: 20vh; width: 460px; height: 460px; }
+:root[data-page="drive"] .bd-blob.b2 { --bx: 90vw; --by: 86vh; width: 420px; height: 420px; }
+:root[data-page="insights"] .bd-blob.b0 { --bx: 70vw; --by: 30vh; width: 560px; height: 560px; }
+:root[data-page="insights"] .bd-blob.b1 { --bx: 20vw; --by: 80vh; width: 480px; height: 480px; }
+:root[data-page="insights"] .bd-blob.b2 { --bx: 92vw; --by: 70vh; width: 420px; height: 420px; }
+:root[data-page="evidence"] .bd-blob.b0 { --bx: 30vw; --by: 30vh; width: 560px; height: 560px; }
+:root[data-page="evidence"] .bd-blob.b1 { --bx: 80vw; --by: 60vh; width: 520px; height: 520px; }
+:root[data-page="evidence"] .bd-blob.b2 { --bx: 60vw; --by: 92vh; width: 420px; height: 420px; }
 .bd-garage { position: absolute; inset: 0; display: none; }
 :root:not([data-theme="light"]) .bd-garage { display: block; }
 .bd-cable { position: absolute; top: 0; width: 1px; height: 46px; left: var(--car-x, 62%); background: #2A2826; transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s; }
@@ -110,9 +125,9 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
   transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s, opacity .7s ease; }
 .bd-tube { position: absolute; left: 12px; right: 12px; top: 2px; height: 6px; border-radius: 3px; background: #FFF6E8;
   box-shadow: 0 0 18px 4px rgba(255, 240, 214, .6), 0 0 90px 22px rgba(255, 236, 206, .2); }
-.bd-cone { position: absolute; top: 56px; left: var(--car-x, 62%); width: 760px; height: 430px; margin-left: -380px; filter: blur(6px);
-  clip-path: polygon(31.6% 0, 68.4% 0, 100% 100%, 0 100%);
-  background: linear-gradient(rgba(255, 240, 214, .17), rgba(255, 240, 214, .05) 60%, rgba(255, 240, 214, 0));
+.bd-cone { position: absolute; top: 56px; left: var(--car-x, 62%); width: 760px; height: 430px; margin-left: -380px;
+  /* 5B: the soft trapezoid is an image (blurred once, inside the SVG), not a clip-path plus a CSS filter on a layer */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 430' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFF0D6' stop-opacity='.17'/%3E%3Cstop offset='.6' stop-color='%23FFF0D6' stop-opacity='.05'/%3E%3Cstop offset='1' stop-color='%23FFF0D6' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b' x='-5%25' y='-5%25' width='110%25' height='110%25'%3E%3CfeGaussianBlur stdDeviation='6'/%3E%3C/filter%3E%3C/defs%3E%3Cpolygon points='240,0 520,0 760,430 0,430' fill='url(%23g)' filter='url(%23b)'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s, height .8s cubic-bezier(.16, 1, .3, 1), opacity .7s ease; }
 .bd-pool { position: absolute; top: var(--car-y, 58%); left: var(--car-x, 62%); width: 760px; height: 220px; margin: -40px 0 0 -380px; border-radius: 50%;
   background: radial-gradient(closest-side, rgba(255, 238, 212, .22), rgba(255, 238, 212, .07) 55%, rgba(255, 238, 212, 0));
