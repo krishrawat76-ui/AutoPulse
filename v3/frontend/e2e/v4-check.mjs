@@ -33,7 +33,7 @@ page.on('request', (r) => { if (r.url().endsWith('.glb')) glbs.push(new URL(r.ur
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error' || /context lost/i.test(m.text())) errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(String(e)));
-const tab = (id) => page.getByRole('button', { name: RAIL_NAME[id], exact: true }).click();
+const tab = (id) => page.locator('.rail').getByRole('button', { name: RAIL_NAME[id], exact: true }).click();
 const log = () => page.evaluate(() => (window.__stage?.log ?? []).slice());
 const seq = () => page.evaluate(() => window.__stage?.seq ?? 0);
 const settle = (ms = 2600) => page.waitForTimeout(ms);
