@@ -1,10 +1,13 @@
-// 02 / Detectors: the two independent detectors side by side, each against its own threshold, so the
-// verdict and the deviation chart can never seem to contradict each other (SIGNATURE_LAB_PLAN.md §1.5).
+// Detectors: the two independent detectors side by side, each against its own threshold, so the verdict and the
+// deviation chart can never seem to contradict each other (SIGNATURE_LAB_PLAN.md §1.5). The glance is a label and
+// a bar; what each one measures is in its hover card and the Details drawer (spec 5B).
 import { Wrench } from 'lucide-react';
+import { Hint, Term } from '../../components/Term.jsx';
+import { useDetailVars } from '../../components/details.jsx';
+import CardHead from './CardHead.jsx';
+import { detectorSentence } from '../../copy/detectors.js';
 import { contextWords, faultShare } from './derive.js';
 import { modelsOf } from '../../copy/ladder.js';
-
-const NOUN = { knock: 'knock', misfire: 'a misfire', valve_tick: 'valve tick', bearing: 'a bearing fault', belt_squeal: 'belt squeal', imbalance: 'an imbalance' };
 
 /** A labelled 0..max bar with a threshold tick; the fill turns to the excess tone above it. */
 function Meter({ value, max, threshold, label, fmt }) {
@@ -24,46 +27,34 @@ function Meter({ value, max, threshold, label, fmt }) {
 export default function Detectors({ engine, onServiced }) {
   const share = faultShare(engine);
   const dev = engine.anomaly ?? 0;
-  const confirmed = engine.fault && engine.fault !== 'healthy';
-  const devOver = dev >= engine.threshold;
   const { names, total } = modelsOf(engine);
-
-  let note;
-  if (confirmed && !devOver) note = `The classifier confirmed ${NOUN[engine.fault] ?? 'a fault'} while the deviation stays under its line. They measure different things, so both can be true.`;
-  else if (!confirmed && engine.status === 'info') note = 'The deviation has been above its threshold for 3 s while the classifier names no fault, so the verdict is an advisory, not an alarm.';
-  else if (!confirmed && devOver) note = 'The deviation is above its threshold but the classifier names no fault. If it stays above for 3 s, the verdict becomes an advisory.';
-  else if (confirmed) note = 'Both detectors see it: the classifier names the fault and the sound is outside this car\'s normal.';
-  else note = 'Both detectors read normal.';
+  useDetailVars('classifier', { names, total });
+  useDetailVars('deviation', { context: contextWords(engine.context).toLowerCase() });
 
   return (
     <section className="panel panel-pad lab-detectors" aria-labelledby="lab-detectors-title">
-      <h2 className="eyebrow lab-eyebrow" id="lab-detectors-title"><span className="num">02</span> / Detectors</h2>
+      <CardHead id="lab-detectors-title" title="Detectors" section="detectors" />
 
       <div className="lab-det">
         <div className="lab-det__head">
-          <b>Classifier</b>
+          <b><Term id="classifier" vars={{ names, total }} /></b>
           <span className="muted">raises the alarm</span>
         </div>
         <Meter value={share} max={1} threshold={0.5} label="Classifier: largest fault share" fmt={(v) => v.toFixed(2)} />
-        <p className="lab-det__def">Largest fault share of the {total} models' vote ({names.join(', ')}), averaged over 5 s. A fault is confirmed at 0.50 or more for 2 s in a row.</p>
       </div>
 
       <div className="lab-det">
         <div className="lab-det__head">
-          <b>Deviation from this car's normal</b>
+          <b><Term id="deviation" /></b>
           <span className="muted">advisory only</span>
         </div>
         <Meter value={dev} max={10} threshold={engine.threshold} label="Deviation from this car's normal" fmt={(v) => v.toFixed(1)} />
-        <p className="lab-det__def">
-          RMS of the 5 largest feature z-scores against what this car sounded like when healthy (max 10).
-          Normal for <b>{contextWords(engine.context).toLowerCase()}</b>, learned from {engine.learned} healthy s.
-        </p>
       </div>
 
-      <p className="lab-det__note">{note}</p>
-      <button className="btn ghost" onClick={onServiced} title="Forget the learned normal, e.g. after a service">
-        <Wrench size={15} />Mark serviced
-      </button>
+      <p className="lab-det__note" aria-live="polite">{detectorSentence(engine)}</p>
+      <Hint id="markServiced">
+        <button className="btn ghost" onClick={onServiced}><Wrench size={15} />Mark serviced</button>
+      </Hint>
     </section>
   );
 }

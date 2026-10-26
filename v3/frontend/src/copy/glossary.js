@@ -136,6 +136,14 @@ const ENTRIES = [
   { id: 'matlab', label: 'MATLAB', hover: 'Engineering software, used here to rebuild the features and engine models independently.' },
   { id: 'stft', label: 'STFT', hover: 'A spectrum taken over short, sliding slices of time: how a spectrogram is made.' },
   { id: 'dc', label: 'DC offset', hover: 'A constant shift in the signal, removed before analysis.' },
+  { id: 'ecu', label: 'ECU', hover: 'The engine\'s computer. It reports fault codes and sensor readings over OBD-II.' },
+  { id: 'rbf', label: 'RBF', hover: 'The kind of SVM used here: it draws curved boundaries between the faults.' },
+  { id: 'mlp', label: 'MLP', hover: 'A small neural network of stacked layers: the ANN model.' },
+  { id: 'lr', label: 'LR', hover: 'Logistic regression: the simplest model here, a straight-line boundary per fault.' },
+  { id: 'cv', label: 'CV', hover: 'Cross-validation: train on part of the data, test on the rest, and repeat.' },
+  { id: 'ci', label: 'CI', hover: 'Confidence interval: the range the true score is likely in.' },
+  { id: 'cwru', label: 'CWRU', hover: 'Case Western Reserve University\'s public bearing-fault recordings, a standard test set.' },
+  { id: 'frontLeft', label: 'FL', hover: 'Front-left: the tyre or wheel at the driver\'s front left.' },
 ];
 
 // what each fault sounds like (the Signature lab's fault library)
@@ -170,7 +178,7 @@ export const JARGON = {
   guidance: 'guidance', microphone: 'mic', accelerometer: 'accel',
   'crank speed': 'crank', stethoscope: 'stethoscope', PSD: 'spectrum', FFT: 'spectrum', 'model votes': 'modelVotes',
   'illustrative data': 'illustrative', OBD: 'obd', 'OBD-II': 'obd', PID: 'pid', ABS: 'abs', IMU: 'imu', TPMS: 'tpms',
-  MAP: 'map', CNN: 'cnn', F1: 'macroF1', FPR: 'fpr', DSP: 'dsp', MATLAB: 'matlab', STFT: 'stft', DC: 'dc',
+  MAP: 'map', CNN: 'cnn', ECU: 'ecu', RBF: 'rbf', MLP: 'mlp', LR: 'lr', CV: 'cv', CI: 'ci', CWRU: 'cwru', FL: 'frontLeft', F1: 'macroF1', FPR: 'fpr', DSP: 'dsp', MATLAB: 'matlab', STFT: 'stft', DC: 'dc',
 };
 
 /** Units and everyday abbreviations that need no entry. */

@@ -6,6 +6,9 @@ body { font: 400 13.5px/1.5 var(--sans); background: var(--bg-0); background-ima
 .label, .eyebrow, .kpi-label { font: 500 12.5px/1.35 var(--sans); letter-spacing: 0; text-transform: none; color: var(--text-dim); }
 .eyebrow.accent { color: var(--accent); }
 .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+/* 5B C2c: one style for secondary text (captions, sub-lines, units, legends, pin labels, fault descriptions) */
+:root { --text-secondary-size: 12.5px; --text-secondary-line: 1.45; --text-secondary-color: var(--text-dim); }
+.t-secondary { font-size: var(--text-secondary-size); line-height: var(--text-secondary-line); color: var(--text-secondary-color); }
 .big-num { font: 500 40px/1 var(--sans); letter-spacing: -.035em; font-variant-numeric: tabular-nums; color: var(--text-max); }
 .headline { font: 500 clamp(40px, 3.8vw, 56px)/.96 var(--sans); letter-spacing: -.045em; color: var(--text-max); margin: 0; }
 .status, .tabs button, .btn, .link-btn, .live-tag, .ask-q, .vl-help summary, table.data th, .veh-guide b { text-transform: none; letter-spacing: 0; }
@@ -26,12 +29,12 @@ table.data th { font: 500 12.5px var(--sans); color: var(--text-dim); }
    Everything that can sit over the car goes solid: the page's cards and pills, the pin labels, the doorway (not
    Health check's car panel: it is a clear window onto the car). The rail, the banner and the header pills keep their
    blur (the car is never behind them). */
-:root { --glass-solid: rgba(20, 19, 18, .66);
+:root { --glass-solid: rgba(20, 19, 18, .66); --tip-solid: rgba(24, 22, 20, .97);
   --glass-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .025 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --glass-sheen: radial-gradient(130% 70% at 12% -10%, rgba(255, 255, 255, .07), rgba(255, 255, 255, .02) 45%, transparent 70%),
     radial-gradient(90% 60% at 100% 110%, rgba(255, 255, 255, .02), transparent 70%);
   --glass-rim: inset 1px 1px 0 rgba(255, 255, 255, .12), inset -1px -1px 0 rgba(255, 255, 255, .035), inset 0 0 22px rgba(255, 255, 255, .02); }
-:root[data-theme="light"] { --glass-solid: rgba(255, 253, 248, .66);
+:root[data-theme="light"] { --glass-solid: rgba(255, 253, 248, .66); --tip-solid: rgba(255, 253, 248, .98);
   --glass-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3  0 0 0 0 .3  0 0 0 0 .3  0 0 0 .02 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --glass-sheen: radial-gradient(130% 70% at 12% -10%, rgba(255, 255, 255, .45), rgba(255, 255, 255, .12) 45%, transparent 70%),
     radial-gradient(90% 60% at 100% 110%, rgba(255, 255, 255, .18), transparent 70%);
@@ -45,7 +48,7 @@ html.glass-solid .main .glass:not(.car-panel), html.glass-solid .main .panel:not
 
 /* ---------- controls ---------- */
 .btn { height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--softEdge); background: var(--soft);
-  color: var(--text-1); font: 500 13px var(--sans); }
+  color: var(--text-1); font: 500 13.5px var(--sans); }
 .btn:hover { border-color: var(--hover-edge); color: var(--text-max); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.ghost { background: transparent; }
@@ -92,7 +95,9 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .pill-btn { background: var(--soft); border-color: var(--softEdge); }
 .banner { grid-column: 2; margin: 8px 16px 0 0; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: 16px;
   background: color-mix(in srgb, var(--c) 12%, var(--glass)); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); }
-.banner b { font: 600 15px var(--sans); letter-spacing: -.01em; }
+.banner b { font: 600 14px var(--sans); letter-spacing: -.01em; }
+.banner .act { font-size: 13.5px; }
+.pill-btn { font-size: 12.5px; }
 .main { grid-column: 2; }
 .content, .content.fit { padding: 8px 16px 16px 0; }
 
@@ -174,7 +179,6 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .car-chip { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px 0 10px; border-radius: 999px;
   background: var(--glass); border: 1px solid var(--edge); box-shadow: inset 0 1px 0 var(--hi); font: 500 12.5px var(--sans); color: var(--text-1); white-space: nowrap;
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
-.car-chip .v { color: var(--text-dim); font-weight: 400; }
 
 /* ---------- Cockpit (spec 03 §4) ---------- */
 .ck { display: grid; height: 100%; min-height: 0; gap: 16px;
@@ -237,7 +241,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .doorway button.door-open { all: unset; position: absolute; inset: 0; cursor: pointer; border-radius: 22px; }
 .doorway button.door-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .doorway .door-head { display: flex; align-items: center; gap: 8px; }
-.doorway .door-head h2 { margin: 0; flex: 1; font: 500 15px var(--sans); color: var(--text-max); letter-spacing: -.01em; }
+.doorway .door-head h2 { margin: 0; flex: 1; font: 600 14px var(--sans); color: var(--text-max); letter-spacing: -.01em; }
 .doorway .door-chart { flex: 1; min-height: 0; display: flex; }
 .doorway .door-chart > * { flex: 1; min-width: 0; }
 .doorway .door-note { font-size: 12.5px; color: var(--text-dim); }
@@ -250,39 +254,37 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
    rather than clipping "Mark serviced"; the side list scrolls inside its own box and never sets the row height */
 .lh { display: grid; gap: 16px; min-height: max(620px, calc(100vh - var(--bar-h) - 24px));
   grid-template-columns: clamp(220px, 17.2vw, 260px) minmax(0, 1fr) clamp(260px, 21.1vw, 320px);
-  grid-template-rows: minmax(min-content, 1fr) auto clamp(150px, 20vh, 180px); }
+  grid-template-rows: minmax(min-content, 1fr) clamp(150px, 20vh, 180px); }
 .lh-side { grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; gap: 16px; padding: 18px 16px; min-height: 0; overflow: auto; contain: size; }
 .lh-side h3 { margin: 0 0 6px; font: 500 12.5px var(--sans); color: var(--text-dim); }
 .lh-views { display: flex; flex-direction: column; gap: 2px; }
-.lh-views a, .lh-views button { all: unset; cursor: pointer; display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 10px; font-size: 13px; color: var(--text-1); }
+.lh-views a, .lh-views button { all: unset; cursor: pointer; display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 10px; font-size: 13.5px; color: var(--text-1); }
 .lh-views a:hover, .lh-views button:hover { background: var(--wash); }
 .lh-views a:focus-visible, .lh-views button:focus-visible { outline: 2px solid var(--accent); }
 .lh-lib { display: flex; flex-direction: column; gap: 4px; }
 .lh-lib .f { padding: 8px 10px; border-radius: 12px; border: 1px solid transparent; }
-.lh-lib .f b { display: block; font: 500 13px var(--sans); color: var(--text-1); }
-.lh-lib .f span { font-size: 12px; color: var(--text-dim); }
+.lh-lib .f b { display: block; font: 500 13.5px var(--sans); color: var(--text-1); }
+.lh-lib .f > span { display: block; font-size: var(--text-secondary-size); line-height: var(--text-secondary-line); color: var(--text-secondary-color); }
 .lh-lib .f.on { background: var(--soft); border-color: var(--softEdge); }
 .lh-lib .f.on b { color: var(--fc, var(--text-max)); }
 .lh-slot { grid-column: 2; grid-row: 1; position: relative; min-height: 0; }
 .lh-head { position: absolute; z-index: 3; left: 20px; top: 14px; width: min(340px, 46%); display: flex; flex-direction: column; gap: 8px; }
-.lh-head .evidence { margin: 0; font: 400 14px var(--mono); color: var(--text-1); font-variant-numeric: tabular-nums; }
-.lh-head .do { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--text-max); }
-.lh-head .do .label { color: var(--text-dim); }
+.lh-head .evidence { margin: 0; font: 400 var(--text-secondary-size)/var(--text-secondary-line) var(--sans); color: var(--text-secondary-color); }
+.lh-head .do { margin: 0; font: 600 14px/1.35 var(--sans); color: var(--text-max); }
+.lh-head .do.quiet { color: var(--text-1); }
+/* 5B C2c: a soft dark glow behind the headline block, so the wireframe car never runs through the words. A plain
+   gradient on the page colour: no backdrop-filter, no filter, no blurred shadow (Part A's Safari rule). */
+.lab-glow { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 8px; }
+.lab-glow::before { content: ''; position: absolute; inset: -24px -48px; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgb(var(--bg-rgb) / .72) 0%, rgb(var(--bg-rgb) / .45) 45%, transparent 75%); }
 .lh-head .row { gap: 8px; margin-top: 4px; }
 .lh-det { grid-column: 3; grid-row: 1; min-height: 0; }
-.lh-kpis { grid-column: 2 / span 2; grid-row: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.kpi4 { padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.kpi4 .v { font: 500 24px/1 var(--sans); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--text-max); }
-.kpi4 .v small { font: 400 12px var(--sans); color: var(--text-dim); margin-left: 4px; letter-spacing: 0; }
-.barcode { display: flex; align-items: flex-end; gap: 1px; height: 22px; }
-.barcode i { flex: 1; min-width: 1px; background: var(--text-dim); opacity: .55; border-radius: 1px; }
-.barcode i.hot { background: var(--bc, var(--amber)); opacity: 1; }
-.lh-bottom { grid-column: 2 / span 2; grid-row: 3; display: grid; grid-template-columns: minmax(0, 640fr) minmax(0, 412fr); gap: 16px; min-height: 0; }
+.lh-bottom { grid-column: 2 / span 2; grid-row: 2; display: grid; grid-template-columns: minmax(0, 640fr) minmax(0, 412fr); gap: 16px; min-height: 0; }
 .lh-votes { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: auto; align-items: flex-start; }
 .lh-votes > .row { align-self: stretch; }
 /* classes are rows (full names, wrapping if they must, never cut), models are columns */
 .votes { display: grid; gap: 4px 14px; align-items: center; font-size: 12.5px; align-self: stretch; }
-.votes .m { color: var(--text-dim); font: 400 11px var(--mono); text-align: center; white-space: nowrap; }
+.votes .m { color: var(--text-dim); font: 400 12.5px var(--sans); text-align: center; white-space: nowrap; }
 .votes .c { color: var(--text-2); line-height: 1.25; }
 .votes .c.win { color: var(--text-max); font-weight: 500; }
 .votes .dc { display: grid; place-items: center; min-height: 18px; }

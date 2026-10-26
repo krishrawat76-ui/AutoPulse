@@ -7,6 +7,7 @@ import { ArrowRight } from 'lucide-react';
 import { useLive } from '../live.jsx';
 import LineChart from './charts/LineChart.jsx';
 import { useSize } from './charts/useWidth.js';
+import { Term } from './Term.jsx';
 
 const kHz = (v) => `${(v / 1000).toFixed(0)}k`;
 
@@ -72,8 +73,8 @@ export default function Doorway({ page, go, mainRef }) {
       style={rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : { left: 0, top: 0, width: 0, height: 0 }}>
       <div className="door-head">
         <h2 className={`swap ${lab ? 'off' : ''}`}>Signature lab</h2>
-        <h2 className={`swap ${lab ? '' : 'off'}`}>Spectrum <span className="muted" style={{ fontWeight: 400, fontSize: 12.5 }}>· this second, knock band shaded</span></h2>
-        {!lab && <span className="row muted" style={{ gap: 4, fontSize: 12.5 }}>Open<ArrowRight size={14} /></span>}
+        <h2 className={`swap ${lab ? '' : 'off'}`}>{lab ? <Term id="spectrum" /> : 'Spectrum'}</h2>
+        {!lab && <span className="row muted t-secondary" style={{ gap: 4 }}>Open<ArrowRight size={14} /></span>}
       </div>
       <div className="door-chart" ref={body}>
         {sig && h > 40 && (

@@ -7,9 +7,10 @@ import { VBars } from '../components/charts/Bars.jsx';
 import { Tabs } from '../components/ui.jsx';
 import BarPills from '../components/BarPills.jsx';
 import { prio, prioColor } from '../components/hmi.jsx';
-import { useLive, series } from '../live.jsx';
+import { Term } from '../components/Term.jsx';
+import { useLive } from '../live.jsx';
 import { baselineFor, labStore, sigAt, useLabStore } from './lab/labStore.js';
-import { contextWords, duration, faultShare, onset, shortClass } from './lab/derive.js';
+import { contextShort, contextWords, onset } from './lab/derive.js';
 import Verdict from './lab/Verdict.jsx';
 import Detectors from './lab/Detectors.jsx';
 import { useDetails } from '../components/details.jsx';
@@ -19,35 +20,21 @@ import WhyWhere from './lab/WhyWhere.jsx';
 import Recorder from './lab/Recorder.jsx';
 import { describeCycle, foldCycle } from './lab/cycle.js';
 import Timeline from './lab/Timeline.jsx';
+import CardHead from './lab/CardHead.jsx';
 import './lab/lab.css';
 import RealClip from './RealClip.jsx';
 import LiveAudio from './LiveAudio.jsx';
 import { CarPins, useCarShot } from '../stage/stage.jsx';
-import { FAULT_WORDS, displayZones, modelsOf } from '../copy/ladder.js';
+import { FAULT_WORDS, displayZones } from '../copy/ladder.js';
+import { FAULT_SOUND, glossaryText } from '../copy/glossary.js';
 import { voteTable } from '../copy/votes.js';
 
 const VIEWS = [
   ['time', 'Waveform'], ['spectrum', 'Spectrum'], ['spectrogram', 'Spectrogram'],
   ['envelope', 'Envelope'], ['orders', 'Orders'], ['crank', 'Crank speed'],
 ];
-const WHY = {
-  time: 'First 200 ms of the window, every 6th sample (4 kHz, not anti-alias filtered: high-frequency ringing appears folded). One impulse per firing.',
-  spectrum: 'Where the energy sits. Knock lifts the 5.5–8 kHz band; belt squeal is a narrow tone at 2.5–3.5 kHz.',
-  spectrogram: 'How the spectrum changes inside one second. This image is what the CNN looks at.',
-  envelope: 'How often impacts repeat. A bearing defect shows as a peak at its defect frequency.',
-  orders: 'Energy at multiples of crank speed. 0.5× rises with misfire, 1× with imbalance; 2× is normal firing.',
-  crank: 'Speed change on every firing. A misfiring cylinder stops pushing, so the crank slows on its turn.',
-};
-// what each fault sounds like (the Fault library in the sidebar)
-const SOUND = {
-  healthy: 'Even firing, nothing ringing.',
-  knock: 'Sharp ringing at 5.5–8 kHz after firings.',
-  misfire: 'One cylinder skips: the crank slows once per cycle.',
-  valve_tick: 'A click once per engine cycle, 4–7 kHz.',
-  bearing: 'Impacts repeating at a bearing-defect rate.',
-  belt_squeal: 'A narrow tone near 3 kHz.',
-  imbalance: 'Strong vibration at crank speed.',
-};
+// each view's glossary entry: its one-line hover is the caption, its long text is in the Details drawer
+const VIEW_TERM = { time: 'waveform', spectrum: 'spectrum', spectrogram: 'spectrogram', envelope: 'envelope', orders: 'orders', crank: 'crank' };
 const SECTIONS = [['lab-cycle', 'Engine cycle'], ['lab-evidence', 'Evidence'], ['lab-why', 'Why · where · what next'], ['lab-timeline', 'Timeline'], ['lab-signals', 'Signals']];
 
 const MODES = [['live', 'Live engine'], ['real', 'Sixth sense']];
@@ -88,17 +75,6 @@ function EngineAudio() {
     <div className="stack">
       <div className="audio-switch"><Tabs items={AUDIO} value={src} onChange={setSrc} /></div>
       {src === 'clip' ? <RealClip /> : <LiveAudio autoStart={arm} />}
-    </div>
-  );
-}
-
-/** The last 60 s as a row of ticks (spec 03 §4 KPI row). values: 0..1 heights; hot: ticks drawn in colour. */
-function Barcode({ values, hot = () => false, color }) {
-  const v = values.slice(-60);
-  return (
-    <div className="barcode" aria-hidden style={color ? { '--bc': color } : undefined}>
-      {Array.from({ length: 60 - v.length }, (_, i) => <i key={`p${i}`} style={{ height: '2px', opacity: 0.2 }} />)}
-      {v.map((x, i) => <i key={i} className={hot(x, i) ? 'hot' : ''} style={{ height: `${Math.max(8, Math.min(1, x.h) * 100)}%` }} />)}
     </div>
   );
 }
@@ -193,10 +169,6 @@ function Lab({ modeTabs }) {
   const isFault = fault !== 'healthy' && fault !== 'unsure';
   const zones = displayZones(latest);
   const tone = prioColor(prio(zones.engine));
-  const { agree, total } = modelsOf(engine);
-  const H = history.slice(-60);
-  const rpmMax = Math.max(1000, ...series(H, 'rpm').filter(Number.isFinite));
-  const F = frames.slice(-60);
   const beltish = fault === 'belt_squeal' || fault === 'bearing';
   const pinItems = [
     { id: 'mic', zone: 'engine', at: SENSOR_PINS.mic, status: zones.engine ?? 'ok', chip: chips.mic },
@@ -207,9 +179,9 @@ function Lab({ modeTabs }) {
   return (
     <div className="lab">
       <BarPills>
-        <span className="hpill">{contextWords(engine.context)}</span>
+        <span className="hpill"><Term id="engineState" hover={`Normal is learned for each engine state; this one is ${contextWords(engine.context).toLowerCase()}.`}>{contextShort(engine.context)}</Term></span>
         <span className="hpill"><span className="num">{Math.round(sig.rpm).toLocaleString('en-US')}</span> rpm</span>
-        {engine.source === 'simulated' && <span className="hpill quiet">Illustrative data</span>}
+        {engine.source === 'simulated' && <span className="hpill quiet"><Term id="illustrative" /></span>}
       </BarPills>
 
       <div className="lh">
@@ -227,9 +199,9 @@ function Lab({ modeTabs }) {
           <div>
             <h3>Fault library</h3>
             <div className="lh-lib">
-              {Object.keys(SOUND).map((id) => (
+              {Object.keys(FAULT_SOUND).map((id) => (
                 <div key={id} className={`f ${fault === id ? 'on' : ''}`} style={fault === id && tone ? { '--fc': tone } : undefined}>
-                  <b>{FAULT_WORDS[id]}</b><span>{SOUND[id]}</span>
+                  <b><Term id={`fault.${id}`}>{FAULT_WORDS[id]}</Term></b>{fault === id && <span>{FAULT_SOUND[id]}</span>}
                 </div>
               ))}
             </div>
@@ -239,16 +211,16 @@ function Lab({ modeTabs }) {
 
         <div className="lh-slot car-slot" ref={slot}>
           <div className="lh-head tl" style={{ '--i': 1 }} data-spot="sig-verdict">
-            <Verdict latest={latest} frames={frames} ev={past ? chooseEvidence(sig, engine, store) : ev} />
+            <Verdict latest={latest} frames={frames} />
           </div>
           <span className="car-chip tl" ref={chips.mic} style={{ '--i': 2, right: '4%', top: '10%' }}>
-            <span className={`sdot s-${zones.engine ?? 'ok'}`} />Microphone<span className="v">engine sound</span>
+            <span className={`sdot s-${zones.engine ?? 'ok'}`} /><Term id="mic" />
           </span>
           <span className="car-chip tl" ref={chips.accel} style={{ '--i': 3, right: '2%', top: '46%' }}>
-            <span className={`sdot s-${zones.engine ?? 'ok'}`} />Accelerometer<span className="v">block, 24 kHz</span>
+            <span className={`sdot s-${zones.engine ?? 'ok'}`} /><Term id="accel" />
           </span>
           <span className="car-chip tl" ref={chips.crank} style={{ '--i': 4, left: '52%', bottom: '8%' }}>
-            <span className={`sdot s-${zones.engine ?? 'ok'}`} />{beltish ? 'Belt and pulley' : 'Crank speed'}<span className="v">{beltish ? 'accessory drive' : 'every firing'}</span>
+            <span className={`sdot s-${zones.engine ?? 'ok'}`} /><Term id={beltish ? 'belt' : 'crank'} />
           </span>
           <CarPins items={pinItems} />
         </div>
@@ -257,35 +229,10 @@ function Lab({ modeTabs }) {
           <Detectors engine={engine} onServiced={onServiced} />
         </div>
 
-        <div className="lh-kpis">
-          <div className="kpi4 glass tl" style={{ '--i': 3 }}>
-            <span className="label">Engine speed</span>
-            <span className="v num">{Math.round(sig.rpm).toLocaleString('en-US')}<small>rpm</small></span>
-            <Barcode values={H.map((r) => ({ h: (r.rpm ?? 0) / rpmMax }))} />
-          </div>
-          <div className="kpi4 glass tl" style={{ '--i': 4 }}>
-            <span className="label">Deviation</span>
-            <span className="v num">{(engine.anomaly ?? 0).toFixed(1)}<small>/ {engine.threshold}</small></span>
-            <Barcode values={H.map((r) => ({ h: (r.anomaly ?? 0) / 10, over: (r.anomaly ?? 0) > engine.threshold }))} hot={(x) => x.over} color="var(--p4)" />
-          </div>
-          <div className="kpi4 glass tl" style={{ '--i': 5 }}>
-            <span className="label">Model agreement</span>
-            <span className="v num">{agree}/{total}<small>models</small></span>
-            <Barcode values={F.map((f) => { const p = Object.values(f.picks ?? {}); return { h: p.length ? p.filter((k) => k === f.top).length / p.length : 0, fault: f.engine.fault !== 'healthy' }; })}
-              hot={(x) => x.fault} color={tone} />
-          </div>
-          <div className="kpi4 glass tl" style={{ '--i': 6 }}>
-            <span className="label">Since onset</span>
-            <span className="v num">{isFault && start ? duration(latest.row.clock - start.clock + 1) : '—'}<small>{isFault ? FAULT_WORDS[fault]?.toLowerCase() : 'no fault'}</small></span>
-            <Barcode values={F.map((f) => ({ h: f.engine.fault !== 'healthy' ? 1 : 0.18, fault: f.engine.fault !== 'healthy' }))} hot={(x) => x.fault} color={tone} />
-          </div>
-        </div>
-
         <div className="lh-bottom">
           <div data-doorway="lab" />
           <section className="lh-votes glass tl" style={{ '--i': 7 }} aria-label="Model votes">
-            <div className="row"><span className="label">Model votes · this second</span><span className="spacer" />
-              <span className="muted num" style={{ fontSize: 12 }}>fault share {faultShare(engine).toFixed(2)}</span>
+            <div className="row"><h2 className="lab-eyebrow"><Term id="modelVotes" /></h2><span className="spacer" />
               {(engine.classes?.length ?? 0) > 5 && (
                 <button className="link-btn" onClick={() => setAllVotes((a) => !a)} aria-expanded={allVotes}>
                   {allVotes ? 'Fewer' : `${engine.classes.length - 4} more`}
@@ -299,7 +246,7 @@ function Lab({ modeTabs }) {
       <div className="lab-below">
         {past && (
           <div className="lab-inspect" role="status">
-            <span>Viewing <b className="num">−{latest.row.clock - inspect} s</b> · evidence and signals show that second; the verdict above stays live.</span>
+            <span>Viewing <b className="num">−{latest.row.clock - inspect} s</b>. The diagnosis stays live.</span>
             <button className="btn" onClick={() => setInspect(null)}>Back to live</button>
           </div>
         )}
@@ -315,12 +262,11 @@ function Lab({ modeTabs }) {
           onset={isFault ? start?.clock : null} inspect={past ? inspect : null} onInspect={setInspect} />
 
         <section id="lab-signals" className="panel panel-pad" aria-labelledby="lab-signals-title" data-spot="sig-plot">
-          <div className="row" style={{ marginBottom: 14 }}>
-            <h2 className="eyebrow lab-eyebrow" id="lab-signals-title">Signals</h2>
+          <CardHead id="lab-signals-title" title="Signals" section="signals">
             <Tabs items={VIEWS} value={view} onChange={setView} />
-          </div>
+          </CardHead>
           <Plot view={view} d={shownSig} />
-          <div className="chart-caption">{WHY[view]}</div>
+          <div className="chart-caption">{glossaryText(VIEW_TERM[view]).hover}</div>
         </section>
       </div>
 
