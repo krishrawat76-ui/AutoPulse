@@ -27,4 +27,6 @@
 .lab-drawer .details-term b { font: 500 13.5px var(--sans); color: var(--text-1); }
 .lab-drawer .details-sub { display: flex; flex-direction: column; gap: 8px; }
 .lab-drawer .details-sub h4 { margin: 0; font: 500 12.5px var(--sans); color: var(--text-dim); }
-.lab-drawer .details-on b { color: var(--accent); }
+.lab-drawer .details-on b, .lab-drawer section.details-on > .details-h { color: var(--accent); }
+.details-link { color: var(--text-dim); font: 500 12.5px var(--sans); white-space: nowrap; }
+.details-link:hover { color: var(--text-max); }

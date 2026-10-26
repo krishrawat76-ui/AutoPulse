@@ -13,7 +13,7 @@ body { font: 400 13.5px/1.5 var(--sans); background: var(--bg-0); background-ima
 .headline { font: 500 clamp(40px, 3.8vw, 56px)/.96 var(--sans); letter-spacing: -.045em; color: var(--text-max); margin: 0; }
 .status, .tabs button, .btn, .link-btn, .live-tag, .ask-q, .vl-help summary, table.data th, .veh-guide b { text-transform: none; letter-spacing: 0; }
 .status { font: 500 12.5px var(--sans); }
-table.data th { font: 500 12.5px var(--sans); color: var(--text-dim); }
+table.data th, table.data th.num { font: 500 12.5px var(--sans); color: var(--text-dim); }   /* headers are words: sans (5B) */
 
 /* ---------- glass ---------- */
 .glass, .panel {

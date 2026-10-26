@@ -71,6 +71,7 @@ const ENTRIES = [
     hover: 'Two crank turns: all four cylinders fire once. Estimated from the sound, so cylinders can\'t be named.',
     detail: (v) => `Energy per 6° of crank from the first 200 ms of this second (4 kHz), folded with rpm; 0° = the first firing found. F1–F4: firings in order, with mean crank-speed change. No crank or cam reference in the stream, so cylinders can't be named.${v?.base ? ` Band: normal per firing, ${v.base} healthy s${v.context ? ` (${v.context})` : ''}.` : ' Still learning this car\'s normal per firing.'}`,
   },
+  { id: 'firings', label: 'F1–F4', hover: 'The four firings of one engine cycle, in the order they fire.' },
   { id: 'estimated', label: 'Estimated', hover: 'Worked out from the sound alone, without a crank or cam sensor.' },
   {
     id: 'engineState', label: 'Engine state',
@@ -122,6 +123,13 @@ const ENTRIES = [
     hover: 'Both detectors over the last 3 minutes, on one time axis.',
     detail: 'The top lane is the deviation from this car\'s normal against its own line (it can only raise an advisory). The bottom lane is the classifier: its non-healthy share and, underneath, the seconds it actually confirmed a fault (that is what raises the alarm). Dragging on either lane, or the arrow keys, picks a past second for every evidence view; Esc returns to live.',
   },
+  // ------------------------------------------------------------------ Cockpit sensors (short lane labels)
+  { id: 'coolant', label: 'Coolant', hover: 'Engine coolant temperature. Normal when warm is about 85–100 °C.' },
+  { id: 'oilPressure', label: 'Oil pressure', hover: 'Pressure in the oil system. It rises with engine speed; a drop is urgent.' },
+  { id: 'battery', label: 'Battery', hover: 'System voltage. About 14 V with the engine running means it is charging.' },
+  { id: 'fuelTrim', label: 'Fuel trim', hover: 'How much the engine corrects its fuel mix. Near 0 % is normal; large values point to a leak.' },
+  { id: 'tyres', label: 'Tyres', hover: (v) => `The lowest tyre pressure of the four${v?.which ? `, now ${v.which}` : ''}.` },
+  { id: 'recognition', label: 'Engine · last 5 s', hover: 'What the models hear in the engine, voted over the last 5 s.' },
   // ------------------------------------------------------------------ other tabs (Health check, Insights, Evidence)
   { id: 'obd', label: 'OBD-II', hover: 'The car\'s own diagnostic port. AutoPulse reads speed, temperatures and voltages from it.' },
   { id: 'pid', label: 'PID', hover: 'The number of one OBD-II reading, e.g. PID 05 is coolant temperature.' },
@@ -178,7 +186,7 @@ export const JARGON = {
   guidance: 'guidance', microphone: 'mic', accelerometer: 'accel',
   'crank speed': 'crank', stethoscope: 'stethoscope', PSD: 'spectrum', FFT: 'spectrum', 'model votes': 'modelVotes',
   'illustrative data': 'illustrative', OBD: 'obd', 'OBD-II': 'obd', PID: 'pid', ABS: 'abs', IMU: 'imu', TPMS: 'tpms',
-  MAP: 'map', CNN: 'cnn', ECU: 'ecu', RBF: 'rbf', MLP: 'mlp', LR: 'lr', CV: 'cv', CI: 'ci', CWRU: 'cwru', FL: 'frontLeft', F1: 'macroF1', FPR: 'fpr', DSP: 'dsp', MATLAB: 'matlab', STFT: 'stft', DC: 'dc',
+  MAP: 'map', CNN: 'cnn', ECU: 'ecu', RBF: 'rbf', MLP: 'mlp', LR: 'lr', CV: 'cv', CI: 'ci', CWRU: 'cwru', FL: 'frontLeft', 'macro f1': 'macroF1', F1: 'firings', F2: 'firings', F3: 'firings', F4: 'firings', FPR: 'fpr', DSP: 'dsp', MATLAB: 'matlab', STFT: 'stft', DC: 'dc',
 };
 
 /** Units and everyday abbreviations that need no entry. */

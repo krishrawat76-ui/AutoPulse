@@ -37,13 +37,14 @@ for (const tab of TABS) {
       // the text's block: the nearest block-level ancestor, so "2 of 2 models · confirmed 1 min 21 s ago" stays one line
       let b = el;
       while (b.parentElement && getComputedStyle(b).display.startsWith('inline')) b = b.parentElement;
-      out.push({ t, block: b, nav: !!el.closest('nav, [role="tablist"]') });
+      out.push({ t, block: b, nav: !!el.closest('nav, [role="tablist"], table, [role="table"]') });
     }
     const blocks = new Map();
     for (const { t, block, nav } of out) blocks.set(block, { t: `${blocks.get(block)?.t ?? ''} ${t}`.trim(), nav });
     return [...blocks.values()];
   });
-  // navigation (the side list of sections, tabs) repeats the section titles by design: counted, never a repeat
+  // navigation (the side list of sections, tabs) repeats the section titles by design, and table cells are data
+  // (the same model in several tables): counted, never a repeat
   const repeatable = text.filter((b) => !b.nav).map((b) => b.t);
   text = text.map((b) => b.t);
   const words = text.join(' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;

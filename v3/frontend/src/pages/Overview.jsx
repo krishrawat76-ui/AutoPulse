@@ -6,25 +6,23 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Link2, Wrench } from 'lucide-react';
 import { RANGES, Sparkline, outside, prio, prioColor } from '../components/hmi.jsx';
 import { Tabs } from '../components/ui.jsx';
+import { Hint, Term } from '../components/Term.jsx';
+import { glossaryText } from '../copy/glossary.js';
 import BarPills from '../components/BarPills.jsx';
 import CountUp from '../components/CountUp.jsx';
 import { carName } from '../cars.js';
 import { series, useLive } from '../live.jsx';
 import { Plot } from './Signatures.jsx';
 import Recorder from './lab/Recorder.jsx';
-import { contextWords } from './lab/derive.js';
+import { contextShort, contextWords } from './lab/derive.js';
 import { useSize } from '../components/charts/useWidth.js';
 import { agreeText, displaySystems, displayZones, ladder, modelsOf, recognitionName } from '../copy/ladder.js';
 import { CarPins, useCarShot } from '../stage/stage.jsx';
 
 const SIG_VIEWS = [['time', 'Waveform'], ['spectrum', 'Spectrum'], ['spectrogram', 'Spectrogram'], ['orders', 'Orders'], ['crank', 'Crank']];
-const SIG_WHY = {
-  time: 'One impulse per firing (faint lines). Knock rings after each; valve wear clicks once per cycle.',
-  spectrum: 'Knock lifts the shaded 5.5–8 kHz band; belt squeal is a narrow tone near 3 kHz.',
-  spectrogram: 'The spectrum through one second: the image the CNN reads.',
-  orders: '0.5× rises with misfire, 1× with imbalance; 2× is normal firing.',
-  crank: 'A misfiring cylinder stops pushing, so the crank slows on its turn.',
-};
+// each view's one-line caption is its glossary hover (the same words as the Signature lab's Signals)
+const SIG_TERM = { time: 'waveform', spectrum: 'spectrum', spectrogram: 'spectrogram', orders: 'orders', crank: 'crank' };
+const TYRE_NAME = { fl: 'front-left', fr: 'front-right', rl: 'rear-left', rr: 'rear-right' };
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const fmt = (v, d = 0) => (v == null || !Number.isFinite(v) ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }));
 
@@ -149,19 +147,23 @@ export default function Overview() {
     { zone: 'tyre_fl', status: frontTyres, chip: chips.tyres },
   ];
   const top = L.top;
+  // the banner already shows the worst alarm and its first action: this tile carries only what comes after it
+  const next = top?.actions?.slice(1) ?? [];
   const recRef = useRef(null);
   const guideRef = useRef(null);
-  const guideFits = useFits(recRef, guideRef, [top?.title, top?.sub, ranked.length, running, engine.anomaly != null]);
+  const guideFits = useFits(recRef, guideRef, [top?.title, next.join(), ranked.length, running, engine.anomaly != null]);
 
   return (
     <div className="ck">
       <BarPills>
-        {running && engine.context && <span className="hpill">{contextWords(engine.context)}</span>}
+        {running && engine.context && (
+          <span className="hpill"><Term id="engineState" hover={`Normal is learned for each engine state; this one is ${contextWords(engine.context).toLowerCase()}.`}>{contextShort(engine.context)}</Term></span>
+        )}
         <span className="row" data-spot="readouts" style={{ gap: 8 }}>
           <span className="hpill"><span className="num"><CountUp value={row.speed_kph} /></span> km/h</span>
           <span className="hpill"><span className="num"><CountUp value={row.rpm} /></span> rpm</span>
         </span>
-        {engine.source === 'simulated' && <span className="hpill quiet" title="The vehicle laptop simulates this car's sensors">Illustrative data</span>}
+        {engine.source === 'simulated' && <span className="hpill quiet"><Term id="illustrative" /></span>}
       </BarPills>
 
       {/* LEFT: the car and its key sensors */}
@@ -177,11 +179,11 @@ export default function Overview() {
         <section className="ck-sensors" aria-label="Sensors">
           <div className="label">Sensors · last 2 min</div>
           <div className="srs">
-            <SensorRow spot="sensor-coolant" label="Coolant" value={row.coolant_c} range={RANGES.coolant_c} values={col('coolant_c')} priority={p('cooling')} />
-            <SensorRow spot="sensor-oil" label="Oil pressure" value={row.oil_pressure_bar} range={RANGES.oil_pressure_bar} values={col('oil_pressure_bar')} priority={p('oil')} />
-            <SensorRow spot="sensor-battery" label="Battery" value={row.battery_v} range={RANGES.battery_v} values={col('battery_v')} priority={p('battery')} />
-            <SensorRow spot="sensor-fuel" label="Fuel trim" value={row.ltft_pct} range={RANGES.ltft_pct} values={col('ltft_pct')} priority={p('fuel')} />
-            <SensorRow label={`Tyres · lowest ${lowTyre ? lowTyre.slice(5, 7).toUpperCase() : ''}`} value={lowTyre ? row[lowTyre] : null}
+            <SensorRow spot="sensor-coolant" label={<Term id="coolant" />} value={row.coolant_c} range={RANGES.coolant_c} values={col('coolant_c')} priority={p('cooling')} />
+            <SensorRow spot="sensor-oil" label={<Term id="oilPressure" />} value={row.oil_pressure_bar} range={RANGES.oil_pressure_bar} values={col('oil_pressure_bar')} priority={p('oil')} />
+            <SensorRow spot="sensor-battery" label={<Term id="battery" />} value={row.battery_v} range={RANGES.battery_v} values={col('battery_v')} priority={p('battery')} />
+            <SensorRow spot="sensor-fuel" label={<Term id="fuelTrim" />} value={row.ltft_pct} range={RANGES.ltft_pct} values={col('ltft_pct')} priority={p('fuel')} />
+            <SensorRow label={<Term id="tyres" vars={{ which: lowTyre ? TYRE_NAME[lowTyre.slice(5, 7)] : null }} />} value={lowTyre ? row[lowTyre] : null}
               range={RANGES.tyre} values={minTyres} priority={p('tyres')} />
           </div>
         </section>
@@ -200,7 +202,7 @@ export default function Overview() {
           <p className="detail">{row.ignition ? L.detail : `Engine off. ${L.detail}`}</p>
           <div className="ck-ring">
             <ScoreRing value={L.score} status={L.status} />
-            <span className="note">Health <b className="num" style={{ color: 'var(--text-1)' }}>{L.score}</b>/100<br />{L.note}</span>
+            <span className="note"><Term id="health">Health</Term> <b className="num" style={{ color: 'var(--text-1)' }}>{L.score}</b>/100<br />{L.note}</span>
           </div>
         </div>
         {/* Ask AutoPulse opens here, over the top of the stage */}
@@ -212,7 +214,7 @@ export default function Overview() {
           <span className={`sdot s-${zones.cooling ?? 'ok'}`} />Cooling<span className="v num">{fmt(row.coolant_c)} °C</span>
         </span>
         <span className="car-chip tl" ref={chips.fuel} style={{ '--i': 4, left: '47%', bottom: '7%' }}>
-          <span className={`sdot s-${zones.fuel ?? 'ok'}`} />Fuel<span className="v num">trim {row.ltft_pct > 0 ? '+' : ''}{fmt(row.ltft_pct)}%</span>
+          <span className={`sdot s-${zones.fuel ?? 'ok'}`} />Fuel<span className="v">trim <span className="num">{row.ltft_pct > 0 ? '+' : ''}{fmt(row.ltft_pct)}</span>%</span>
         </span>
         <span className="car-chip tl" ref={chips.tyres} style={{ '--i': 5, right: '6%', bottom: '7%' }}>
           <span className={`sdot s-${frontTyres}`} />Front tyres<span className="v num">{fmt(row.tyre_fl_psi)}/{fmt(row.tyre_fr_psi)} psi</span>
@@ -223,9 +225,11 @@ export default function Overview() {
       {/* RIGHT: what the models recognise */}
       <section className="ck-rec glass tl" style={{ '--i': 2 }} aria-label="Recognition" ref={recRef}>
         <div>
-          <span className="label">Engine · last 5 s</span>
+          <span className="label"><Term id="recognition" /></span>
           <div className="what" style={engineP ? { color: prioColor(engineP) } : undefined}>{recognitionName(engine)}</div>
-          {running && models.total > 0 && <div className="models">{agreeText(models)} · {models.names.join(', ')}</div>}
+          {running && models.total > 0 && (
+            <div className="models"><Term id="fusedModels" hover={`${models.names.join(', ')}: ${agreeText(models)} on this sound.`}>{agreeText(models)}</Term></div>
+          )}
         </div>
         {ranked.length > 0 && (
           <div className="probs" data-spot="probs">
@@ -240,20 +244,20 @@ export default function Overview() {
         )}
         {engine.state === 'running' && engine.anomaly != null && (
           <div className="dev" data-spot="deviation">
-            <div className="row"><span className="label">Vs this car's normal</span><span className="spacer" />
+            <div className="row"><span className="label"><Term id="deviation">Vs this car's normal</Term></span><span className="spacer" />
               <span className="num" style={{ color: engine.anomaly > engine.threshold ? 'var(--p4)' : 'var(--text-1)' }}>
                 {engine.anomaly.toFixed(1)} <span className="muted">/ {engine.threshold}</span>
               </span></div>
             <Sparkline values={col('anomaly')} range={RANGES.anomaly} threshold={engine.threshold} height={30} />
             <div className="row">
-              <span className="muted" style={{ fontSize: 12.5 }}>{engine.learned} s learned</span><span className="spacer" />
-              <button className="link-btn" onClick={serviced} title="Forget the learned normal, e.g. after a service"><Wrench size={12} />Mark serviced</button>
+              <span className="muted t-secondary"><Term id="learned"><span className="num">{engine.learned}</span> s learned</Term></span><span className="spacer" />
+              <Hint id="markServiced"><button className="link-btn" onClick={serviced}><Wrench size={12} />Mark serviced</button></Hint>
             </div>
           </div>
         )}
-        {guideFits && (
+        {guideFits && next.length > 0 && (
           <div className="ck-guide" data-spot="top-alert" ref={guideRef}>
-            {top ? <><b>{top.title}</b><span>{top.sub}</span></> : <><b>Nothing needs attention</b><span>Every hard limit and model is quiet.</span></>}
+            <b>Then</b><span>{next.join(' · ')}</span>
           </div>
         )}
       </section>
@@ -265,7 +269,7 @@ export default function Overview() {
           {sig ? (sigH > 60 && <div style={{ flex: 1, minWidth: 0 }}><Plot view={view} d={sig} height={sigH} firing /></div>)
             : <p className="note muted" style={{ margin: 'auto' }}>Start the engine on the vehicle laptop to see its signature.</p>}
         </div>
-        <div className="why">{sig && <span className="num">{fmt(sig.rpm)} rpm · </span>}{SIG_WHY[view]}</div>
+        <div className="why">{sig && <><span className="num">{fmt(sig.rpm)}</span> rpm · </>}{glossaryText(SIG_TERM[view]).hover}</div>
       </section>
 
       {/* the doorway card lives in the shell and morphs into the lab's Spectrum card; this marks its place */}
