@@ -35,7 +35,8 @@
     <script>
       (function () {
         var veil = document.getElementById('intro-veil');
-        if (!/[?&]intro=(1|full|short)(&|$)/.test(location.search)) { veil.remove(); return; }
+        if (!/[?&]intro=(1|full|short|ignition)(&|$)/.test(location.search)) { veil.remove(); return; }
+        if (/[?&]intro=ignition(&|$)/.test(location.search)) { veil.innerHTML = ''; veil.style.background = '#020203'; return; }   // spec 5A: the dark room, no dots
         // the hand-off record (src/content/handoff.ts): the exact dots, if the window is the same size
         var r = null; try { r = JSON.parse(sessionStorage.getItem('tt-intro')); } catch (e) {}
         var w = innerWidth, h = innerHeight;

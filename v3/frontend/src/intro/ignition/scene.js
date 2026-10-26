@@ -1,0 +1,177 @@
+// The ignition intro's 3-D side (spec 5A), played on the persistent stage (spec 01): the painted car in a dark room.
+// Phase 1, the hold (§3): the car far back (its width ~45 % of the viewport), low in frame, head-on, the engine off.
+// Only a dim top rim light and a faint cool glow far in front catch it: the roofline, the bonnet's leading edge, the
+// badge and the lamp lens edges. The lamps are unlit, dark glass. The room itself (black, mist, grain) is DOM around
+// the transparent canvas (Mist.jsx).
+//
+// createIgnition({ gl, scene, camera, type, geo }) -> { ready, update(now, W, H, S) -> pose, render(dt), setSize,
+//   detach(), dispose() }. `geo` is the x-ray car's geometry (geometryOf): the painted model shares its frame.
+import * as THREE from 'three';
+import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
+import { forgetScene, loadScene } from '../../stage/carModel.js';
+import { distanceForWidth } from './framing.js';
+
+const FOV = 30;
+/** The car's width as a share of the viewport in the hold (the mockup's scale(.5) start). */
+export const HOLD_WIDTH = 0.45;
+/** Where the car's centre sits on screen (fraction of the height from the top). */
+const HOLD_Y = 0.55;
+
+const PAINT = /car paint/i;
+const GLASS = /windshield|window-glass|glass-rear/;
+const LENS = /^(light_front_|headlights-frame)/;
+
+/**
+ * The dark room the paint reflects (spec §3, ref 03): black, with one long thin strip low and far in front of the
+ * car (the faint cool glow: it draws the bonnet's leading edge, the badge and the lens edges) and one high in front
+ * (towards the roofline). Thin lines in the clearcoat, never a hot spot.
+ */
+/**
+ * The lower body fades out (spec §6: no hard bottom edge, ever): alpha and colour together (the canvas is
+ * premultiplied), by world height, so the mist behind shows through. Opaque materials stay opaque to depth.
+ */
+function fadeBottom(material, lo, hi) {
+  const prev = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, r) => {
+    prev?.(shader, r);
+    shader.uniforms.uFadeLo = { value: lo };
+    shader.uniforms.uFadeHi = { value: hi };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vIgnY;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvIgnY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vIgnY;\nuniform float uFadeLo;\nuniform float uFadeHi;')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor *= smoothstep(uFadeLo, uFadeHi, vIgnY);');
+  };
+  material.customProgramCacheKey = () => `ign-fade-${lo}-${hi}`;
+  material.needsUpdate = true;
+}
+function darkRoom(fwd) {
+  const room = new THREE.Scene();
+  room.background = new THREE.Color(0, 0, 0);
+  const strip = (w, h, color, pos, look) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+    m.position.copy(pos);
+    m.lookAt(look);
+    room.add(m);
+    return m;
+  };
+  strip(16, 0.25, new THREE.Color('#DCE4F2').multiplyScalar(2.2), fwd.clone().multiplyScalar(9).setY(0.3), new THREE.Vector3(0, 0.8, 0));
+  strip(14, 0.12, new THREE.Color('#E6EBF5').multiplyScalar(1.8), fwd.clone().multiplyScalar(-1).setY(8), new THREE.Vector3(0, 1.2, 0));
+  return room;
+}
+
+export function createIgnition({ gl, scene, camera, type, geo }) {
+  const group = new THREE.Group();
+  group.name = 'ignition';
+  scene.add(group);
+  const disposables = [];
+  const keep = (x) => { disposables.push(x); return x; };
+  const prev = { background: scene.background, environment: scene.environment, envI: scene.environmentIntensity, fog: scene.fog,
+    toneMapping: gl.toneMapping, exposure: gl.toneMappingExposure };
+  scene.background = null;                            // transparent: the DOM room shows through
+  scene.fog = null;
+  gl.toneMapping = THREE.NoToneMapping;               // the composer tone-maps (ACES), once
+
+  const fwd = new THREE.Vector3(geo.fwd[0], 0, geo.fwd[1]);
+  const side = new THREE.Vector3(geo.side[0], 0, geo.side[1]);
+  const min = new THREE.Vector3(...geo.box.min), max = new THREE.Vector3(...geo.box.max);
+  const size = max.clone().sub(min);
+  const centre = min.clone().add(max).multiplyScalar(0.5);
+  const width = Math.abs(side.x) * size.x + Math.abs(side.z) * size.z;
+  const height = size.y;
+
+  // ---- environment and light: almost nothing (spec §3, ref 03)
+  const pmrem = new THREE.PMREMGenerator(gl);
+  const room = darkRoom(fwd);
+  const env = keep(pmrem.fromScene(room, 0.02).texture);
+  pmrem.dispose();
+  room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+  scene.environment = env;
+  scene.environmentIntensity = 0.35;
+  // a dim top rim light, from above and a little behind: the roofline and the bonnet's top edge
+  const rim = new THREE.DirectionalLight('#E6EBF5', 0.08);
+  rim.position.copy(centre).addScaledVector(fwd, -2.5).add(new THREE.Vector3(0, 6, 0));
+  rim.target.position.copy(centre);
+  group.add(rim, rim.target);
+
+
+  // ---- post: bloom (only emissive layers, which go over 1.0) and ACES; 4x MSAA, half-float
+  const composer = new EffectComposer(gl, { frameBufferType: THREE.HalfFloatType, multisampling: 4 });
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new BloomEffect({ luminanceThreshold: 1, luminanceSmoothing: 0.15, mipmapBlur: true, intensity: 1.1, radius: 0.6 });
+  composer.addPass(new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
+
+  // ---- the painted car
+  let paint = null;
+  const mats = [];
+  const url = `/models/paint/${type}.glb`;
+  const ready = loadScene(url).then((gltf) => {
+    paint = gltf.clone(true);
+    const body = new THREE.MeshPhysicalMaterial({ color: '#0B0C0F', metalness: 0.6, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1 });
+    const lens = new THREE.MeshPhysicalMaterial({ color: '#0C0C0E', metalness: 0, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04 });
+    // tinted glass, a little rough, little direct specular: the rim light must not read as a lamp in the windscreen
+    const glass = new THREE.MeshPhysicalMaterial({ color: '#07080A', metalness: 0, roughness: 0.42, specularIntensity: 0.25 });
+    mats.push(body, lens, glass);
+    const lensNames = [];
+    paint.traverse((o) => {
+      if (!o.isMesh) return;
+      const name = o.name || o.parent?.name || '';
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (LENS.test(name) || LENS.test(o.parent?.name ?? '')) { o.material = lens; lensNames.push(name); }
+      else if (GLASS.test(name) || GLASS.test(o.parent?.name ?? '')) o.material = glass;
+      else if (m && PAINT.test(m.name)) o.material = body;
+    });
+    if (import.meta.env?.DEV) console.info('[ignition] lens meshes:', lensNames.join(', ') || 'none');
+    // every material on the car fades out below the sills (cloned, so the shared GLB stays untouched)
+    const faded = new Map();
+    paint.traverse((o) => {
+      if (!o.isMesh) return;
+      const swap = (m) => {
+        if (!faded.has(m)) { const c = m.clone(); fadeBottom(c, height * 0.04, height * 0.3); faded.set(m, c); mats.push(c); }
+        return faded.get(m);
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+    });
+    group.add(paint);
+  });
+
+  // the hold pose: head-on along the car's forward axis, the camera a little above the bonnet
+  const pose = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: FOV, sx: 0, sy: 0 };
+  const half = (Math.abs(fwd.x) * size.x + Math.abs(fwd.z) * size.z) / 2;
+  function update(now, W, H) {
+    const d = distanceForWidth(width, HOLD_WIDTH, W, H) + half * 0.45;   // the widest part sits ahead of the centre
+    pose.target.set(centre.x, height * 0.42, centre.z);
+    pose.pos.copy(pose.target).addScaledVector(fwd, d).setY(height * 0.42 + d * Math.tan(0.06));
+    pose.fov = FOV;
+    pose.sx = W / 2;
+    pose.sy = HOLD_Y * H;
+    return pose;
+  }
+
+  function render(dt) { composer.render(dt); }
+  function setSize(W, H) { composer.setSize(W, H); }
+
+  let detached = false;
+  function detach() {
+    if (detached) return;
+    detached = true;
+    scene.remove(group);
+    scene.background = prev.background;
+    scene.environment = prev.environment;
+    scene.environmentIntensity = prev.envI ?? 1;
+    scene.fog = prev.fog;
+    gl.toneMapping = prev.toneMapping;
+    gl.toneMappingExposure = prev.exposure;
+  }
+  function dispose() {
+    detach();
+    mats.forEach((m) => m.dispose());
+    disposables.forEach((x) => x.dispose?.());
+    composer.dispose();
+    if (paint) forgetScene(url);
+    paint = null;
+  }
+
+  return { ready, update, render, setSize, detach, dispose };
+}

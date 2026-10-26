@@ -23,6 +23,7 @@ const storage = (fn, fallback = null) => { try { return fn(); } catch { return f
  */
 export const INTRO_MODE = (() => {
   const p = new URLSearchParams(location.search).get(HANDOFF.param);
+  if (p === 'ignition') return 'ignition';            // spec 5A, in development (intro/ignition/)
   if (p !== '1' && p !== 'full' && p !== 'short') return null;
   if (reducedMotion()) return 'reduced';
   if (p !== '1') return p;

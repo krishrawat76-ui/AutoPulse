@@ -222,3 +222,38 @@ the frames on either side. It also counts frames where the canvas is hidden whil
 - The live states (knock, overheating, belt, healthy) were checked only as the vehicle happened to be. The forced
   cases above stand in for the longer ones.
 - **Suite:** `npm test` 57 / 57, build OK, `v4-check` all passed, `smoke --v4` all passed, `pytest` unchanged.
+
+## Spec 5A, the ignition intro: phase 1, the hold (26 Oct 2026)
+
+It runs behind the development flag `/dashboard?intro=ignition` until phase 5 makes it the default. The spec-02 intro
+still plays on `?intro=1`.
+
+**The scene:** the paired car's painted model on the persistent stage (`intro/ignition/scene.js`, a `kind:
+'ignition'` intro in `StageCanvas`).
+- **Framing:** head-on, about 48 % of the width, low.
+- **Lighting:**
+  - A dim environment of two thin strips: one low and far in front (the bonnet's leading edge, the badge, the
+    grille), one overhead (the roofline).
+  - One very dim rim light.
+  - Tinted, slightly rough glass, so no highlight reads as a lamp in the windscreen.
+- **Lower body:** fades into the mist by world height (alpha and colour, premultiplied).
+- **Post-processing:** `postprocessing` with ACES, threshold-1 bloom, 4× MSAA and half-float targets.
+- **The mist:** a 1:1 port of the mockup's SVG feTurbulence layers (`Mist.jsx`, `ignition.css`). Back, puffs and mid
+  sit under the transparent canvas; front, pushes, vignette and grain over it. The same camera drift (16 s) runs on
+  the canvas and the mist.
+- **The overlay** (`Ignition.jsx`, portalled into `<body>`):
+  - Brand, live rpm, Skip.
+  - Eyebrow `SUV · unit 8 · engine off · last check` with the health chip (rung colour, `colors.js`).
+  - `Give it a pulse.` and the sub line.
+  - The 96 px Start control (0.6 s hold fills the ring; Space works too; releasing cancels). With no car paired:
+    `No car paired` and Pair (opens the pairing drawer).
+- **Checks:**
+  - Frame time in the hold: 16.7 ms average, 17 ms worst (1440 × 900, M-series).
+  - Esc and Skip end the intro: cockpit shown, car on screen, no page errors.
+  - `npm test` 60 / 60 (new colour and framing tests), build OK.
+  - `v4-check` and `intro-check` all passed (the default dashboard is unchanged); `pytest` unchanged.
+- **Not yet:**
+  - The lamps' halo rings (grey at 0.09 in the hold) come with the lamp build in phase 2.
+  - The paired car during this phase was the SUV, so the framing was checked on it; the sedan comes with phase 2's
+    lens work.
+  - The dev-only `?ignOff=1` shows the engine-off hold while the vehicle runs.

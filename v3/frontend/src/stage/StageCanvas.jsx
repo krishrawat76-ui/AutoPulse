@@ -8,6 +8,7 @@ import { cssVar } from '../theme.js';
 import { Director, poseFor } from './director.js';
 import { abortScene, applyLayers, buildCar, clipCar, disposeCar, geometryOf, loadScene, makeFloor, palette, styleCar, xrayUrl } from './carModel.js';
 import { createIntro } from '../intro/introScene.js';
+import { createIgnition } from '../intro/ignition/scene.js';
 import { mark } from '../lib/timing.js';
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -109,8 +110,11 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     const cur = list[list.length - 1];
     const ctx = { geo: cur?.geo ?? null, W, H };
 
-    // the launch intro (spec 02) plays first, in this same canvas; until D6 it owns the camera
-    if (store.intro && !store.intro.finished && introFrame(now, dt, W, H, cur, ctx)) return;
+    // the launch intro plays first, in this same canvas, and owns the camera until it hands over:
+    // spec 5A's ignition intro (store.intro.kind === 'ignition'), or spec 02's
+    if (store.intro && !store.intro.finished) {
+      if (store.intro.kind === 'ignition' ? ignitionFrame(now, W, H, cur, ctx) : introFrame(now, dt, W, H, cur, ctx)) return;
+    }
 
     // a new shot (tab switch, slot, selection): start its transition from wherever the camera is now
     if (store.dirty && ctx.geo) {
@@ -276,6 +280,32 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     if (r.xray > 0) cur.built.silhouettes.forEach((sil) => sil.update(camWorld));
     applyLayers(cur.built, 0, r.xray, 0.5 + 0.5 * Math.sin(clock.current * 4));
     floor.current?.set(0);
+    return true;
+  }
+
+  /** One frame of spec 5A's ignition intro. Returns true while it owns the frame. */
+  function ignitionFrame(now, W, H, cur, ctx) {
+    const S = store.intro;
+    if (S.skip && !S.skipped) { S.skipped = true; finishIntro(now, ctx, cur, true); return false; }
+    if (cur) applyLayers(cur.built, 0, 0, 0);          // the x-ray car waits, hidden, for the HUD (phase 5)
+    floor.current?.set(0);
+    if (!cur) return true;                             // no car known yet (or none paired): the room alone
+    let I = intro.current;
+    if (!I) {
+      const ctlr = createIgnition({ gl, scene, camera, type: cur.type, geo: cur.geo });
+      I = intro.current = { ctl: ctlr, mode: 'ignition', start: now, ready: false };
+      I.compiled = ctlr.ready
+        .then(() => (gl.compileAsync ? gl.compileAsync(scene, camera) : gl.compile(scene, camera)))
+        .then(() => { I.ready = true; S.emit?.('ready'); }, (e) => { console.warn('ignition model failed to load', e); I.failed = true; });
+      ctlr.setSize(W, H);
+      setIntroOn(true);
+    }
+    const r = I.ctl.update(now, W, H, S);
+    camera.position.copy(r.pos);
+    camera.fov = r.fov;
+    camera.setViewOffset(W, H, W / 2 - r.sx, H / 2 - r.sy, W, H);
+    camera.lookAt(r.target);
+    camera.updateProjectionMatrix();
     return true;
   }
 

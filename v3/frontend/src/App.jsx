@@ -18,6 +18,7 @@ import { mark } from './lib/timing.js';
 import Doorway from './components/Doorway.jsx';
 import Credits from './components/Credits.jsx';
 import Intro, { INTRO_MODE, lastCar } from './intro/Intro.jsx';
+import Ignition from './intro/ignition/Ignition.jsx';
 import { onSoundChange, setSoundOn, soundOn } from './intro/sound.js';
 import Overview from './pages/Overview.jsx';
 import HealthCheck from './pages/HealthCheck.jsx';
@@ -209,6 +210,7 @@ function Shell() {
   useEffect(() => {                       // first visit with nothing paired: open the pairing drawer once
     if (ready && link.state === 'unpaired' && !sessionStorage.getItem('ap-paired-once')) {
       sessionStorage.setItem('ap-paired-once', '1');
+      if (INTRO_MODE === 'ignition') return;                // its hold offers Pair itself
       if (INTRO_MODE && INTRO_MODE !== 'reduced') setTimeout(() => setDrawer(true), 6500);   // after the launch intro
       else setDrawer(true);
     }
@@ -295,7 +297,7 @@ function Shell() {
         })}
         <Doorway page={page} go={setPage} mainRef={mainRef} />
       </main>
-      {INTRO_MODE && <Intro mode={INTRO_MODE} />}
+      {INTRO_MODE === 'ignition' ? <Ignition onPair={() => setDrawer(true)} /> : INTRO_MODE && <Intro mode={INTRO_MODE} />}
       {drawer && <PairDrawer onClose={() => setDrawer(false)} />}
       {credits && <Credits onClose={() => setCredits(false)} />}
       {report && <Report onClose={() => setReport(false)} />}

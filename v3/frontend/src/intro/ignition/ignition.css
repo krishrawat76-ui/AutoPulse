@@ -1,0 +1,100 @@
+/* Spec 5A, the ignition intro. Values from the approved mockup (docs/intro-ref/ignition-mockup.dc.html).
+   html.ign is set while the intro owns the screen: the dashboard shell and backdrop are hidden, the page is the
+   near-black room, the mist sits under (.ign-back) and over (.ign-front) the transparent stage canvas. */
+html.ign body { background: #020203; }
+html.ign .shell, html.ign .backdrop, html.ign .car-pins { opacity: 0; pointer-events: none; }
+html.ign .car-stage { animation: ign-camdrift 16s ease-in-out infinite alternate; }
+
+/* ---------- mist (spec §8) ---------- */
+.ign-back, .ign-front { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.ign-back { z-index: -1; }
+.ign-front { z-index: 8990; }
+.ign-drift { animation: ign-camdrift 16s ease-in-out infinite alternate; }
+@keyframes ign-camdrift { from { transform: translate(0, 0) scale(1); } to { transform: translate(-.6vw, .4vh) scale(1.015); } }
+.ign-distant { position: absolute; left: 50%; top: 96%; width: 120%; height: 70%; transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(226, 230, 240, .07), rgba(226, 230, 240, .025) 55%, rgba(226, 230, 240, 0)); }
+.ign-fogwrap { position: absolute; inset: 0; transition: transform 2.8s cubic-bezier(.3, .05, .15, 1); }
+.ign-rolled .ign-fogwrap { transform: scale(1.15) translateY(2vh); }
+.ign-rolled .ign-fogwrap--front { transform: scale(1.4) translateY(6vh); }
+.ign-fog { position: absolute; left: 0; right: 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 55%, #000 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 55%, #000 100%); }
+.ign-fog svg { display: block; width: 200%; height: 100%; will-change: transform; }
+.ign-fog--back { top: 44%; bottom: 0; opacity: .18; }
+.ign-fog--back svg { animation: ign-flow 80s linear infinite; }
+.ign-fog--mid { top: 54%; bottom: 0; opacity: .155; }
+.ign-fog--mid svg { animation: ign-flow 52s linear infinite; }
+@property --ign-hw { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@property --ign-hh { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+.ign-fog--front { top: 66%; bottom: -4%; opacity: .18;
+  -webkit-mask-image: radial-gradient(ellipse var(--ign-hw) var(--ign-hh) at 50% 16%, rgba(0, 0, 0, .18) 0%, rgba(0, 0, 0, .18) 50%, #000 100%), linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 45%, #000 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: radial-gradient(ellipse var(--ign-hw) var(--ign-hh) at 50% 16%, rgba(0, 0, 0, .18) 0%, rgba(0, 0, 0, .18) 50%, #000 100%), linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 45%, #000 100%);
+  mask-composite: intersect; }
+.ign-fog--front svg { animation: ign-flow 34s linear infinite; }
+.ign-rolled .ign-fog--front { animation: ign-part 5.4s cubic-bezier(.3, .05, .15, 1) forwards; }
+@keyframes ign-part { 0% { --ign-hw: 0%; --ign-hh: 0%; } 50% { --ign-hw: 36%; --ign-hh: 75%; } 100% { --ign-hw: 26%; --ign-hh: 58%; } }
+@keyframes ign-flow { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.ign-puff { position: absolute; left: -8%; top: 34%; width: 48vw; height: 46vh; opacity: 0;
+  -webkit-mask-image: radial-gradient(closest-side, #000 20%, rgba(0, 0, 0, 0) 100%); mask-image: radial-gradient(closest-side, #000 20%, rgba(0, 0, 0, 0) 100%);
+  animation: ign-puff 18s ease-in-out infinite; }
+.ign-puff svg, .ign-push svg { display: block; width: 100%; height: 100%; }
+.ign-puff--two { left: 62%; top: 40%; width: 42vw; animation-delay: -9s; animation-duration: 22s; }
+@keyframes ign-puff { 0% { opacity: 0; transform: translate(0, 4vh) scale(.8); } 30% { opacity: .11; } 70% { opacity: .08; } 100% { opacity: 0; transform: translate(10vw, -6vh) scale(1.25); } }
+.ign-push { position: absolute; width: 30vw; height: 30vh; transform: translate(-50%, -50%) scale(.4); opacity: 0;
+  -webkit-mask-image: radial-gradient(closest-side, #000 15%, rgba(0, 0, 0, 0) 100%); mask-image: radial-gradient(closest-side, #000 15%, rgba(0, 0, 0, 0) 100%); }
+.ign-push--l { left: 22%; top: 72%; }
+.ign-push--r { left: 78%; top: 72%; }
+.ign-rolled .ign-push--l { animation: ign-pushL 3.2s cubic-bezier(.2, .6, .3, 1) .5s forwards; }
+.ign-rolled .ign-push--r { animation: ign-pushR 3.2s cubic-bezier(.2, .6, .3, 1) .5s forwards; }
+@keyframes ign-pushL { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 25% { opacity: .11; } 100% { opacity: 0; transform: translate(-110%, -75%) scale(1.5); } }
+@keyframes ign-pushR { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 25% { opacity: .11; } 100% { opacity: 0; transform: translate(10%, -75%) scale(1.5); } }
+.ign-vig { position: absolute; inset: 0; background: radial-gradient(ellipse 78% 72% at 50% 50%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, .7) 100%); }
+.ign-grain { position: absolute; inset: -8%; opacity: .08; mix-blend-mode: overlay; animation: ign-grain .6s steps(5) infinite; }
+.ign-grain svg { display: block; width: 100%; height: 100%; }
+@keyframes ign-grain { 0% { transform: translate(0, 0); } 20% { transform: translate(-2%, 1%); } 40% { transform: translate(1%, -2%); } 60% { transform: translate(-1%, 2%); } 80% { transform: translate(2%, -1%); } 100% { transform: translate(0, 0); } }
+
+/* ---------- the overlay (spec §3) ---------- */
+.ign-ui { position: fixed; inset: 0; z-index: 9000; pointer-events: none; color: #EEEAE3; font-family: 'Geist', system-ui, sans-serif; }
+.ign-ui a, .ign-ui button { pointer-events: auto; }
+.ign-ui a { color: #C7C0B5; }
+.ign-ui a:hover { color: #FAF8F4; }
+.ign-top, .ign-copy, .ign-control { transition: opacity .7s ease; }
+.ign-ui.is-hero .ign-top, .ign-ui.is-hero .ign-copy, .ign-ui.is-hero .ign-control { opacity: 0; }
+.ign-top { position: absolute; top: 28px; left: 56px; right: 56px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.ign-brand { font-weight: 600; font-size: 15px; letter-spacing: -.01em; color: #EEEAE3; }
+.ign-brand span { font-weight: 300; color: #C7C0B5; }
+.ign-topright { display: flex; align-items: center; gap: 20px; }
+.ign-rpm { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12.5px; color: #C7C0B5; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid rgba(255, 245, 230, .1); background: rgba(255, 250, 242, .04); font-variant-numeric: tabular-nums; }
+.ign-skip { font-size: 13px; text-decoration: none; }
+.ign-bottom { position: absolute; left: 56px; right: 56px; bottom: 48px; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
+.ign-copy { display: flex; flex-direction: column; gap: 12px; max-width: 560px; }
+.ign-eyebrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; color: #A29B90; letter-spacing: .02em; }
+.ign-chip { display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(255, 245, 230, .12);
+  background: rgba(0, 0, 0, .35); color: #EEEAE3; font: 500 12px 'Geist', system-ui, sans-serif; letter-spacing: 0; }
+.ign-dot { width: 8px; height: 8px; border-radius: 50%; }
+.ign-headline { margin: 0; font-weight: 500; font-size: clamp(44px, 5vw, 72px); line-height: .95; letter-spacing: -.045em; color: #FAF8F4; }
+.ign-sub { margin: 0; font-size: 14px; line-height: 1.5; color: #C7C0B5; max-width: 460px; }
+.ign-control { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.ign-start { position: relative; width: 96px; height: 96px; border-radius: 50%; border: 1px solid rgba(255, 245, 230, .16);
+  background: radial-gradient(circle at 50% 32%, #24211e, #0c0b0a 70%); color: #EEEAE3; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 5px; cursor: pointer; font: 500 12px 'Geist', system-ui, sans-serif; padding: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 245, 230, .1), 0 24px 48px -24px #000; touch-action: none; user-select: none; -webkit-user-select: none;
+  transition: transform .2s cubic-bezier(.2, 0, 0, 1), opacity .3s; }
+.ign-start:active { transform: scale(.97); }
+.ign-start:focus-visible, .ign-pair:focus-visible { outline: 2px solid #FF6A3D; outline-offset: 6px; }
+.ign-start:disabled { opacity: .35; pointer-events: none; }
+.ign-ring { position: absolute; left: -7px; top: -7px; width: 110px; height: 110px; transform: rotate(-90deg); pointer-events: none; }
+.ign-ring-c { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.ign-start.is-arming .ign-ring-c { animation: ign-fill .6s linear forwards; }
+.ign-start.is-armed .ign-ring-c { stroke-dashoffset: 0; }
+@keyframes ign-fill { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.ign-hint { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11.5px; color: #A29B90; text-align: center; line-height: 1.5; }
+.ign-pair { height: 44px; padding: 0 22px; border-radius: 999px; border: 1px solid rgba(255, 245, 230, .16); background: rgba(255, 250, 242, .06);
+  color: #EEEAE3; font: 500 14px 'Geist', system-ui, sans-serif; cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ign-fog svg, .ign-puff, .ign-drift, html.ign .car-stage, .ign-grain, .ign-push, .ign-rolled .ign-fog--front { animation: none; }
+}
+@media (max-width: 720px) { .ign-top, .ign-bottom { left: 20px; right: 20px; } .ign-bottom { bottom: 28px; } }
