@@ -21,14 +21,19 @@ table.data th { font: 500 12.5px var(--sans); color: var(--text-dim); }
 .panel:has(> .phead) { border-top: 1px solid var(--edge); }
 /* 5B Part A, --glass-mode (lib/engine.js): 'solid' glass in WebKit, where a backdrop blur over the live WebGL canvas
    re-samples the redrawing canvas (grey blobs bleeding in at the edges) and strains the GPU budget (stale or dropped
-   tiles). Same tint family, border and inner highlight, opaque enough to stand alone, a 2 % noise so it still reads
+   tiles). Same tint family, border and inner highlight, opaque enough to stand alone, a 10–12 % grain and a faint sheen so it still reads
    as frosted. Everything that can sit over the car goes solid: the page's cards and pills, the pin labels, the
    doorway (not Health check's car panel: it is a clear window onto the car). The rail, the banner and the header
    pills keep their blur (the car is never behind them). */
-:root { --glass-solid: rgba(22, 20, 18, .72); --glass-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .02 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-:root[data-theme="light"] { --glass-solid: rgba(255, 253, 248, .78); }
+:root { --glass-solid: rgba(22, 20, 18, .8);
+  /* frost: a fine grain plus a faint cold sheen from the top left, so solid glass still reads as frosted */
+  --glass-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .12 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --glass-frost: linear-gradient(155deg, rgba(235, 242, 250, .09), rgba(235, 242, 250, .03) 40%, transparent 70%); }
+:root[data-theme="light"] { --glass-solid: rgba(255, 253, 248, .84);
+  --glass-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35  0 0 0 0 .35  0 0 0 0 .35  0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --glass-frost: linear-gradient(155deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .12) 40%, transparent 70%); }
 html.glass-solid .main .glass:not(.car-panel), html.glass-solid .main .panel:not(.car-panel), html.glass-solid .main .hpill, html.glass-solid .car-chip, html.glass-solid .doorway {
-  backdrop-filter: none; -webkit-backdrop-filter: none; background-color: var(--glass-solid); background-image: var(--glass-noise); }
+  backdrop-filter: none; -webkit-backdrop-filter: none; background-color: var(--glass-solid); background-image: var(--glass-frost), var(--glass-noise); }
 .panel-pad { padding: 16px 18px; }
 .phead { border-bottom: 1px solid var(--line); }
 .sect-head { border-bottom: 0; }
