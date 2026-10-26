@@ -27,7 +27,7 @@ const EVIDENCE_LABEL = {
   env_peak_prominence: ['Envelope peak prominence', (v) => v.toFixed(2)],
 };
 
-/** Sixth sense › Listen. `autoStart` (from "Activate sixth sense") starts the microphone once on mount. */
+/** Stethoscope › Listen. `autoStart` (from the "Stethoscope" header pill) starts the microphone once on mount. */
 export default function LiveAudio({ autoStart = false }) {
   const [status, setStatus] = useState(null);
   const [statusError, setStatusError] = useState(null);
@@ -104,7 +104,7 @@ export default function LiveAudio({ autoStart = false }) {
     await micRef.current.start();
   };
   const stop = () => micRef.current?.stop();
-  useEffect(() => {                         // "Activate sixth sense": the click that got here is the user gesture
+  useEffect(() => {                         // the "Stethoscope" pill: the click that got here is the user gesture
     if (!autoStart) return undefined;
     const t = setTimeout(() => { void start(); }, 0);   // a timer, so StrictMode's mount-unmount-mount starts it once
     return () => clearTimeout(t);
@@ -195,7 +195,7 @@ export default function LiveAudio({ autoStart = false }) {
 
       <div className="stack">
         <div className="panel panel-pad">
-          <div className="eyebrow">Sixth sense · diagnosis</div>
+          <div className="eyebrow">Stethoscope · diagnosis</div>
           {apiError && <div className="la-error">{apiError}</div>}
           {!latest ? <div className="la-empty" style={{ marginTop: 8 }}>{active ? 'Collecting the first window…' : 'Microphone off.'}</div> : (
             <>

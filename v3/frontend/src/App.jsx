@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AudioWaveform, ChevronRight, Ear, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Sun, TrendingUp, Volume2, VolumeX } from 'lucide-react';
+import { AudioWaveform, ChevronRight, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Stethoscope, Sun, TrendingUp, Volume2, VolumeX } from 'lucide-react';
 import { setTheme, useTheme } from './theme.js';
 import { LiveProvider, useLive } from './live.jsx';
 import { CAR_INFO, carName } from './cars.js';
@@ -241,10 +241,11 @@ function Shell() {
             {latest && <> · {latest.row.ignition ? <span className="num">{mmss(latest.row.t)}</span> : 'engine off'}</>}</span>
         )}
         <div className="right">
-          <button className="pill-btn sixth" onClick={() => goTo({ page: 'signatures', mode: 'real', audio: 'mic', arm: true })}
-            title="Open Signature lab › Sixth sense and start listening">
-            <Ear size={15} aria-hidden />Activate sixth sense
-          </button>
+          <Hint id="stethoscope">
+            <button className="pill-btn stethoscope" onClick={() => goTo({ page: 'signatures', mode: 'real', audio: 'mic', arm: true })}>
+              <Stethoscope size={15} aria-hidden />Stethoscope
+            </button>
+          </Hint>
           <Ask page={page} />
           <SoundToggle />
           <ThemeToggle />

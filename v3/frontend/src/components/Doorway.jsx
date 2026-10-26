@@ -40,7 +40,7 @@ export default function Doorway({ page, go, mainRef }) {
     };
     const loop = () => { measure(); raf = requestAnimationFrame(loop); };
     // keep measuring while the page lays out (its first second), then on resize and on any change to the page's
-    // content: a sub-tab (Signature lab's Live engine / Sixth sense) removes the placeholder or moves it, and the
+    // content: a sub-tab (Signature lab's Live engine / Stethoscope) removes the placeholder or moves it, and the
     // card must follow (or hide) instead of staying over the new content
     loop();
     const stop = setTimeout(() => cancelAnimationFrame(raf), 1500);

@@ -132,7 +132,7 @@ function ClipResult({ res, src, view, setView }) {
   if (!res.n_windows) {
     return (
       <div className="panel panel-pad">
-        <div className="eyebrow">Sixth sense · diagnosis</div>
+        <div className="eyebrow">Stethoscope · diagnosis</div>
         <div style={{ fontSize: 20, fontWeight: 600, margin: '6px 0' }}>No engine sound found</div>
         <div className="note">All {res.n_dropped} windows of {src?.name} were near-silent (below −60 dBFS, or 20 dB under the clip’s own level).</div>
       </div>
@@ -178,7 +178,7 @@ function ClipResult({ res, src, view, setView }) {
 
       <div className="stack">
         <div className="panel panel-pad">
-          <div className="eyebrow">Sixth sense · diagnosis · {src?.name}</div>
+          <div className="eyebrow">Stethoscope · diagnosis · {src?.name}</div>
           <div style={{ fontSize: 22, fontWeight: 600, margin: '6px 0 4px', color: unsure ? 'var(--s4)' : undefined }}>
             {unsure ? 'Sound unclear' : FAULT_WORDS[res.verdict] || NAMES[res.verdict] || res.verdict}
           </div>

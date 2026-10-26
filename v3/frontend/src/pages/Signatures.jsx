@@ -37,13 +37,13 @@ const VIEWS = [
 const VIEW_TERM = { time: 'waveform', spectrum: 'spectrum', spectrogram: 'spectrogram', envelope: 'envelope', orders: 'orders', crank: 'crank' };
 const SECTIONS = [['lab-cycle', 'Engine cycle'], ['lab-evidence', 'Evidence'], ['lab-why', 'Why · where · what next'], ['lab-timeline', 'Timeline'], ['lab-signals', 'Signals']];
 
-const MODES = [['live', 'Live engine'], ['real', 'Sixth sense']];
+const MODES = [['live', 'Live engine'], ['real', 'Stethoscope']];
 const AUDIO = [['mic', 'Listen'], ['clip', 'Upload a clip']];
 
-/** Live engine: the paired vehicle, one second at a time. Sixth sense: a real engine through the models
+/** Live engine: the paired vehicle, one second at a time. Stethoscope: a real engine through the models
  *  trained on real recordings, either the microphone listening continuously (Listen) or a clip (upload,
- *  record 10 s, or a sample). Without a vehicle the page opens on Sixth sense. "Activate sixth sense" in the
- *  header opens it with the microphone armed: goTo({ page: 'signatures', mode: 'real', audio: 'mic', arm: true }). */
+ *  record 10 s, or a sample). Without a vehicle the page opens on Stethoscope. "Stethoscope" in the header
+ *  opens it with the microphone armed: goTo({ page: 'signatures', mode: 'real', audio: 'mic', arm: true }). */
 export default function Signatures() {
   const { latest } = useLive();
   const [picked, setPicked] = useState(null);
@@ -58,7 +58,7 @@ export default function Signatures() {
         <div className="empty">
           <div className="empty-ico"><Power size={28} strokeWidth={1.5} /></div>
           <h2>No vehicle streaming</h2>
-          <p className="note">Connect a vehicle with the link icon at the top right, or switch to Sixth sense.</p>
+          <p className="note">Connect a vehicle with the link icon at the top right, or switch to Stethoscope.</p>
         </div>
       )}
     </div>
