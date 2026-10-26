@@ -7,6 +7,7 @@ import LineChart from '../components/charts/LineChart.jsx';
 import Heatmap from '../components/charts/Heatmap.jsx';
 import { HBars } from '../components/charts/Bars.jsx';
 import { Stat, Status, Tabs } from '../components/ui.jsx';
+import { Caption } from '../components/details.jsx';
 
 const TIME_COLS = ['timestamp', 'time', 't', 'time_s', 'timestamp_s', 'seconds', 'time_ms'];
 const AXIS_GUESS = /^(accel_[xyz]|acc_[xyz]|a[xyz]|accelerometer_[xyz]|a_[xyz])$/i;
@@ -76,10 +77,8 @@ export default function CsvAnalysis() {
             <button type="button" className="btn ghost" onClick={useSample}>Use synthetic sample</button>
             <span className="note">{file ? `${file.name} · ${size(file.size)}` : 'No file selected'}</span>
           </div>
-          <div className="chart-caption">
-            Header row required. Optional <code>timestamp</code> column (seconds by default) plus <code>accel_x</code>, <code>accel_y</code>, <code>accel_z</code>
-            (aliases: acc_x, ax, accelerometer_x…). Without timestamps you must enter the sampling frequency. Max 25 MB / 2 M samples.
-          </div>
+          <Caption id="vib.csv" title="CSV format" short="A header row, then accel_x, accel_y, accel_z. Max 25 MB."
+            long="Header row required. Optional timestamp column (seconds by default) plus accel_x, accel_y, accel_z (aliases: acc_x, ax, accelerometer_x…). Without timestamps you must enter the sampling frequency. Max 25 MB / 2 M samples." />
           <pre className="vib-code">{'timestamp,accel_x,accel_y,accel_z\n0.0000,0.12,-0.04,0.31\n0.0005,0.15,-0.02,0.29'}</pre>
         </div>
         {cols.length > 0 && (
@@ -190,7 +189,7 @@ function Results({ res }) {
             )}
           </div>
           <Plot view={view} res={res} ch={ch} fmax={fmax} unit={unit} />
-          <div className="chart-caption">{CAPTION[view]}</div>
+          <Caption id="vib.view" title="This view" short={CAPTION[view].split(/(?<=[.:])\s/)[0]} long={CAPTION[view]} />
         </div>
 
         <div className="stack">
@@ -202,7 +201,8 @@ function Results({ res }) {
                 {feats.peaks.map((p) => <tr key={p.frequency_hz}><td>{hz(p.frequency_hz)} Hz</td><td className="num">{num(p.amplitude)} {unit}</td></tr>)}
               </tbody></table>
             ) : <div className="note">No spectral peaks (flat or constant signal).</div>}
-            <div className="chart-caption">Peaks are measured frequencies, not diagnoses. Linking one to a component needs RPM, geometry and baseline data.</div>
+            <Caption id="vib.peaks" title="Spectral peaks" short="Peaks are measured frequencies, not diagnoses."
+              long="Peaks are measured frequencies, not diagnoses. Linking one to a component needs RPM, geometry and baseline data." />
           </div>
           <div className="panel panel-pad">
             <div className="eyebrow" style={{ marginBottom: 10 }}>Features · {ch}</div>
@@ -284,8 +284,8 @@ export function Classification({ c }) {
           <div style={{ fontSize: 20, fontWeight: 600 }}>{c.label}</div>
           <div className="note" style={{ margin: '4px 0 12px' }}>{Math.round(c.confidence * 100)}% model confidence · {c.model?.name}</div>
           <HBars items={Object.entries(c.probabilities).sort((a, b) => b[1] - a[1]).map(([k, v], i) => ({ label: k, value: v, emphasis: i === 0 }))} />
-          <div className="chart-caption">Supported classes: {c.model?.classes?.join(', ')}. {c.model?.domain}</div>
-          {c.model?.limitations && <div className="chart-caption">{c.model.limitations}</div>}
+          <Caption id="vib.model" title="The classifier" short={`Classes: ${c.model?.classes?.join(', ')}.`}
+            long={[`Supported classes: ${c.model?.classes?.join(', ')}.`, c.model?.domain, c.model?.limitations].filter(Boolean).join(' ')} />
         </>
       ) : (
         <>

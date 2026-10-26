@@ -19,26 +19,53 @@ export function useDetailVars(id, vars) {
   if (d) d.vars.current[id] = vars;
 }
 
+/**
+ * A card's long text that is not a glossary term (a data source, a method note), kept in the page's Details drawer
+ * under its own heading. Registered on every render of the card, so it stays live.
+ */
+export function useDetailNote(id, title, text) {
+  const d = useContext(Ctx);
+  if (d && text) d.notes.current[id] = { title, text };
+}
+
+/** A quiet "Details" link that opens the drawer at a section, term or note. */
+export function DetailsLink({ id, children = 'Details' }) {
+  const d = useContext(Ctx);
+  if (!d?.has(id)) return null;
+  return <button type="button" className="link-btn details-link" onClick={() => d.open(id)}>{children}</button>;
+}
+
+/**
+ * A caption at the glance level (spec 5B C1: 90 characters at most), with the long version in the Details drawer:
+ * <Caption id="ins.baseline" title="Adaptive baseline" short="One simulated car over 240 days." long={…} />.
+ */
+export function Caption({ id, title, short, long, className = 'chart-caption' }) {
+  useDetailNote(id, title, long);
+  return <div className={className}>{short}{long && <> <DetailsLink id={id} /></>}</div>;
+}
+
 export function DetailsProvider({ page, children }) {
   const sections = DETAILS[page] ?? [];
   const [at, setAt] = useState(null);
   const vars = useRef({});
+  const notes = useRef({});
   const value = useMemo(() => ({
     open: (id) => setAt({ id }),
     close: () => setAt(null),
-    has: (id) => sections.some((s) => s.id === id || s.terms.includes(id)),
+    has: (id) => sections.some((s) => s.id === id || s.terms.includes(id)) || id in notes.current,
     isOpen: at != null,
     vars,
+    notes,
   }), [sections, at]);
   return (
     <Ctx.Provider value={value}>
       {children}
-      {at && <DetailsDrawer sections={sections} at={at.id} vars={vars.current} onClose={value.close} />}
+      {at && <DetailsDrawer sections={sections} notes={notes.current} at={at.id} vars={vars.current} onClose={value.close} />}
     </Ctx.Provider>
   );
 }
 
-function DetailsDrawer({ sections, at, vars, onClose }) {
+function DetailsDrawer({ sections, notes, at, vars, onClose }) {
   const close = useRef(null);
   const body = useRef(null);
   const { latest } = useLive();                     // re-render every second: live numbers in the details stay live
@@ -79,6 +106,12 @@ function DetailsDrawer({ sections, at, vars, onClose }) {
               );
             })}
             {s.render === 'models' && engine?.votes && <ModelSections engine={engine} />}
+          </section>
+        ))}
+        {Object.entries(notes).map(([id, n]) => (
+          <section key={id} id={`details-${id}`} className={id === at ? 'details-on' : undefined} aria-labelledby={`details-h-${id}`}>
+            <h3 className="details-h" id={`details-h-${id}`}>{n.title}</h3>
+            <p className="lab-drawer__note">{n.text}</p>
           </section>
         ))}
       </aside>

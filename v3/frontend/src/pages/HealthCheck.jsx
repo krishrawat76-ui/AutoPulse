@@ -109,7 +109,7 @@ export default function HealthCheck() {
               <div className="note" style={{ marginTop: 4 }}>{howOf(selected.id)}</div>
             </>
           ) : (
-            <div className="note">Select a check to see which sensors it reads and how the verdict is reached. The car turns to that part. Results keep updating every second.</div>
+            <div className="note">Select a check to see how it's judged. Results update every second.</div>
           )}
         </div>
       </div>
