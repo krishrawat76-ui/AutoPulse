@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AudioWaveform, ChevronRight, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Stethoscope, Sun, TrendingUp, Volume2, VolumeX } from 'lucide-react';
+import { AudioWaveform, ChevronRight, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Stethoscope, Sun, TrendingUp } from 'lucide-react';
 import { setTheme, useTheme } from './theme.js';
 import { LiveProvider, useLive } from './live.jsx';
 import { CAR_INFO, carName } from './cars.js';
 import PairDrawer from './components/PairDrawer.jsx';
 import Report from './components/Report.jsx';
-import { LinkButton } from './components/LinkPill.jsx';
+import { RailLink } from './components/LinkPill.jsx';
+import Bell from './components/notify/Bell.jsx';
 import { AlarmShape, PRIORITY, prio } from './components/hmi.jsx';
 import Ask from './assistant/Ask.jsx';
 import { goTo, spotlight } from './assistant/nav.js';
@@ -22,7 +23,6 @@ import { acknowledge, useAcked } from './lib/acks.js';
 import Credits from './components/Credits.jsx';
 import Intro, { INTRO_MODE, lastCar } from './intro/Intro.jsx';
 import Ignition from './intro/ignition/Ignition.jsx';
-import { onSoundChange, setSoundOn, soundOn } from './intro/sound.js';
 import Overview from './pages/Overview.jsx';
 import HealthCheck from './pages/HealthCheck.jsx';
 import LiveDrive from './pages/LiveDrive.jsx';
@@ -39,27 +39,15 @@ const PAGES = [
   { id: 'evidence', name: 'Evidence', icon: FlaskConical },
 ];
 
-/** The launch intro's sound, on or off (remembered in this browser, 'ap-sound'). */
-function SoundToggle() {
-  const [on, setOn] = useState(soundOn);
-  useEffect(() => onSoundChange(setOn), []);
-  return (
-    <button className="ask-trigger" aria-pressed={on} onClick={() => setSoundOn(!on)} aria-label="Sound"
-      title={on ? 'Sound on: the launch intro plays the engine. Click to mute.' : 'Sound off. Click to turn it on.'}>
-      {on ? <Volume2 size={16} /> : <VolumeX size={16} />}
-    </button>
-  );
-}
-
-/** Light for bright rooms and projectors, dark for screens. Remembered in this browser. */
+/** Light for bright rooms and projectors, dark for screens. Remembered in this browser. In the rail (spec 5C §1b): the
+ *  hover label names the theme it switches to. */
 function ThemeToggle() {
   const theme = useTheme();
   const light = theme === 'light';
   return (
-    <button className="ask-trigger" aria-pressed={light} onClick={() => setTheme(light ? 'dark' : 'light')}
-      title={light ? 'Switch to the dark theme' : 'Switch to the light theme (bright rooms, projectors)'}
-      aria-label={light ? 'Dark theme' : 'Light theme'}>
-      {light ? <Moon size={16} /> : <Sun size={16} />}
+    <button aria-pressed={light} onClick={() => setTheme(light ? 'dark' : 'light')} aria-label={light ? 'Dark theme' : 'Light theme'}>
+      {light ? <Moon size={19} strokeWidth={1.6} /> : <Sun size={19} strokeWidth={1.6} />}
+      <span className="tip">{light ? 'Dark' : 'Light'}</span>
     </button>
   );
 }
@@ -227,6 +215,11 @@ function Shell() {
             </button>
           ))}
         </nav>
+        {/* spec 5C §1b: the vehicle link and the theme live at the foot of the rail, above the version */}
+        <div className="rail-tools">
+          <RailLink onClick={() => setDrawer(true)} />
+          <ThemeToggle />
+        </div>
         <button className="rail-foot" onClick={() => setCredits(true)} title="Credits: car models, sound, fonts" aria-label="Credits">v4</button>
       </aside>
 
@@ -247,12 +240,10 @@ function Shell() {
             </button>
           </Hint>
           <Ask page={page} />
-          <SoundToggle />
-          <ThemeToggle />
+          <Bell />
           <button className="ask-trigger" onClick={() => setReport(true)} aria-label="Health report" title="Printable health report for this car">
             <Printer size={16} />
           </button>
-          <LinkButton onClick={() => setDrawer(true)} />
         </div>
       </header>
 
