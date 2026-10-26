@@ -274,6 +274,8 @@ function Lab({ modeTabs }) {
   );
 }
 
+export const kHzTip = (v) => `${(v / 1000).toFixed(2)} kHz`;
+
 /** One signal view. `firing`: faint guides at every firing on the waveform (Cockpit). */
 export function Plot({ view, d, height = 320, firing = false }) {
   // the backend sends log10 power (bels); the heatmap labels its values in dB
@@ -283,21 +285,21 @@ export function Plot({ view, d, height = 320, firing = false }) {
     const step = d.rpm > 0 ? 30000 / d.rpm : 0;
     const guides = firing && step > 2 ? Array.from({ length: Math.floor(200 / step) }, (_, k) => +((k + 1) * step).toFixed(2)) : [];
     return <LineChart height={height} fmtX={(v) => `${v.toFixed(0)}`} xTitle="ms" fmtY={(v) => v.toFixed(1)} legend={false} guides={guides}
-      series={[{ id: 'v', label: 'Block vibration', color: 'var(--s1)', x: d.time.t_ms, y: d.time.y, width: 1.2 }]} />;
+      fmtTipX={(v) => `${v.toFixed(1)} ms`} series={[{ id: 'v', label: 'Block vibration', color: 'var(--s1)', x: d.time.t_ms, y: d.time.y, width: 1.2 }]} />;
   }
   if (view === 'spectrum') {
     return <LineChart height={height} xDomain={[0, 10000]} fmtX={(v) => `${(v / 1000).toFixed(0)}k`} xTitle="Hz" legend={false}
-      bands={[{ x0: 5500, x1: 8000, label: 'knock band' }]}
-      fmtY={(v) => v.toFixed(0)} series={[{ id: 's', label: 'Power (dB)', color: 'var(--s1)', x: d.spectrum.f, y: d.spectrum.db, width: 1.6 }]} />;
+      bands={[{ x0: 5500, x1: 8000, label: 'knock band' }]} fmtTipX={kHzTip}
+      fmtY={(v) => v.toFixed(0)} series={[{ id: 's', label: 'Level', unit: 'dB', color: 'var(--s1)', x: d.spectrum.f, y: d.spectrum.db, width: 1.6 }]} />;
   }
   if (view === 'spectrogram') return <Heatmap f={d.spectrogram.f} t={d.spectrogram.t} z={zDb} height={height} />;
   if (view === 'envelope') {
     const marks = d.envelope.orders.map((f, k) => ({ x: f, label: ['0.5×', '1×', '1.5×', '2×'][k], row: k % 2 }));
-    return <LineChart height={height} xDomain={[0, 400]} markers={marks} xTitle="Hz" fmtY={(v) => v.toFixed(1)} legend={false}
+    return <LineChart height={height} xDomain={[0, 400]} markers={marks} xTitle="Hz" fmtY={(v) => v.toFixed(1)} legend={false} fmtTipX={(v) => `${v.toFixed(0)} Hz`}
       series={[{ id: 'e', label: 'Envelope spectrum (normalised)', color: 'var(--s1)', x: d.envelope.f, y: d.envelope.y, width: 1.5 }]} />;
   }
-  if (view === 'orders') return <VBars labels={d.orders.labels} values={d.orders.amp} height={height} fmt={(v) => v.toFixed(3)} />;
+  if (view === 'orders') return <VBars label="Order" labels={d.orders.labels} values={d.orders.amp} height={height} fmt={(v) => v.toFixed(3)} />;
   const dev = d.crank.dev;
-  return <VBars labels={dev.map((_, k) => k + 1)} values={dev} height={height} showEvery={5} fmt={(v) => `${v.toFixed(1)} rpm`}
+  return <VBars label="Firing" labels={dev.map((_, k) => k + 1)} values={dev} height={height} showEvery={5} fmt={(v) => `${v.toFixed(1)} rpm`}
     colorOf={(v) => (v < -15 ? 'var(--critical)' : 'var(--s1)')} />;
 }

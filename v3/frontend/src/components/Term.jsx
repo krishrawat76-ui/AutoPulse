@@ -7,7 +7,6 @@ import { Children, cloneElement, useCallback, useEffect, useId, useLayoutEffect,
 import { createPortal } from 'react-dom';
 import { glossaryText } from '../copy/glossary.js';
 import { useDetails } from './details.jsx';
-import '../term.css';
 
 const OPEN_DELAY = 250, CLOSE_DELAY = 140, GAP = 8, EDGE = 8;
 

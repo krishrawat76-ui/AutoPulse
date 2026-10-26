@@ -148,13 +148,13 @@ export default function Evidence({ sig, engine, store }) {
       {ev.kind === 'chart' && <EvidenceChart {...ev.props} base={ev.base} summary={summary} height={340} />}
       {ev.kind === 'crank' && (
         <div role="img" aria-label={summary}>
-          <VBars labels={Array.from(sig.crank.dev, (_, k) => k + 1)} values={Array.from(sig.crank.dev)} height={340} showEvery={5}
+          <VBars label="Firing" unit="rpm" labels={Array.from(sig.crank.dev, (_, k) => k + 1)} values={Array.from(sig.crank.dev)} height={340} showEvery={5}
             fmt={(v) => minus(v)} colorOf={(_, i) => (i % 4 === ev.weak ? 'var(--lab-excess)' : 'var(--s3)')} />
         </div>
       )}
       {ev.kind === 'orders' && (
         <div role="img" aria-label={summary}>
-          <VBars labels={sig.orders.labels} values={sig.orders.amp} height={340} fmt={(v) => v.toFixed(3)}
+          <VBars label="Order" labels={sig.orders.labels} values={sig.orders.amp} height={340} fmt={(v) => v.toFixed(3)}
             colorOf={(_, i) => (i === 1 ? 'var(--lab-excess)' : 'var(--s3)')} />
         </div>
       )}
