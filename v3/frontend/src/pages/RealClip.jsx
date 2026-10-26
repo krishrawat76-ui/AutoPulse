@@ -258,12 +258,12 @@ function ClipPlot({ view, d, signal = 'Block vibration' }) {
     return <LineChart height={320} xDomain={[0, 400]} markers={marks} xTitle="Hz" fmtY={(v) => v.toFixed(1)} legend={false}
       series={[{ id: 'e', label: 'Envelope spectrum (normalised)', color: 'var(--s1)', x: d.envelope.f, y: d.envelope.y, width: 1.5 }]} />;
   }
-  if (view === 'orders') return <VBars labels={d.orders.labels} values={d.orders.amp} height={300} fmt={(v) => v.toFixed(3)} />;
+  if (view === 'orders') return <VBars label="Order" labels={d.orders.labels} values={d.orders.amp} height={300} fmt={(v) => v.toFixed(3)} />;
   const dev = d.crank.dev;
   if (!dev.length) {
     return <div className="empty" style={{ minHeight: 300 }}><p className="note">A sound recording has no crank-position sensor,
       so there is no per-firing crank speed here. The misfire shows in the 0.5× order and the envelope instead.</p></div>;
   }
-  return <VBars labels={dev.map((_, k) => k + 1)} values={dev} height={300} showEvery={5} fmt={(v) => `${v.toFixed(1)} rpm`}
+  return <VBars label="Firing" labels={dev.map((_, k) => k + 1)} values={dev} height={300} showEvery={5} fmt={(v) => `${v.toFixed(1)} rpm`}
     colorOf={(v) => (v < -15 ? 'var(--critical)' : 'var(--s1)')} />;
 }

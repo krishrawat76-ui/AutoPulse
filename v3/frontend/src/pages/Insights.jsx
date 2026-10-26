@@ -51,7 +51,7 @@ function Num({ label, value, unit, sub }) {
 function Baseline() {
   const { data } = useApi('/baseline');
   if (!data) return <div className="muted">Simulating 8 months of one car…</div>;
-  const band = [{ x0: data.fault_day, x1: 239, label: 'valve wear begins' }];
+  const band = [{ x0: data.fault_day, x1: 239, label: 'valve wear begins', tip: 'valve wear under way' }];
   const chart = (ctx, title) => {
     const c = data.contexts[ctx];
     return (

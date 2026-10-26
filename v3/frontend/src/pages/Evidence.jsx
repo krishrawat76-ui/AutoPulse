@@ -155,8 +155,7 @@ function Confusion({ cm, classes }) {
   return (
     <Heatmap z={norm} rowLabels={names} colLabels={names} height={250} xTitle="predicted" yTitle="true"
       legend={['0% of row', '100% of row']} cellText={(i, j) => cm[i][j]}
-      tip={(i, j) => (<><div className="tx">true {names[i]} → predicted {names[j]}</div>
-        <div className="tr">Windows<b>{cm[i][j]} ({pct(norm[i][j])})</b></div></>)} />
+      tip={(i, j) => ({ head: `true ${names[i]} → predicted ${names[j]}`, rows: [{ label: 'Windows', value: `${cm[i][j]} (${pct(norm[i][j])})` }] })} />
   );
 }
 
@@ -430,8 +429,7 @@ function Robustness({ d: plain, rnd }) {
         </div>
         <Heatmap z={z} rowLabels={models} colLabels={conds.map(shortCond)} height={Math.max(220, 40 * models.length + 60)}
           legend={lowerBetter ? ['0 (good)', '1 (bad)'] : ['0', '1']} cellText={(i, j) => z[i][j].toFixed(2)}
-          tip={(i, j) => (<><div className="tx">{models[i]} · {conds[j]}</div>
-            <div className="tr">{METRICS.find((m) => m[0] === metric)[1]}<b>{z[i][j].toFixed(3)}</b></div></>)} />
+          tip={(i, j) => ({ head: `${models[i]} · ${conds[j]}`, rows: [{ label: METRICS.find((m) => m[0] === metric)[1], value: z[i][j].toFixed(3) }] })} />
         {lowerBetter && <div className="chart-caption">Healthy FPR: healthy windows called a fault; lower is better.</div>}
       </div>
     </Section>

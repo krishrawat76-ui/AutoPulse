@@ -80,7 +80,8 @@ export default function Doorway({ page, go, mainRef }) {
         {sig && h > 40 && (
           <LineChart height={h} xDomain={[0, 10000]} fmtX={kHz} legend={false} fmtY={(v) => v.toFixed(0)}
             xTitle={lab ? 'Hz' : undefined} bands={[{ x0: 5500, x1: 8000, label: lab ? 'knock band' : '' }]}
-            series={[{ id: 's', label: 'Power (dB)', color: 'var(--s1)', x: sig.spectrum.f, y: sig.spectrum.db, width: lab ? 1.6 : 1.2 }]} />
+            fmtTipX={(v) => `${(v / 1000).toFixed(2)} kHz`}
+            series={[{ id: 's', label: 'Level', unit: 'dB', color: 'var(--s1)', x: sig.spectrum.f, y: sig.spectrum.db, width: lab ? 1.6 : 1.2 }]} />
         )}
       </div>
       <div className={`door-note swap ${lab ? 'off' : ''}`}>Hear it, then see why: the signal pipeline, the detectors and the evidence.</div>

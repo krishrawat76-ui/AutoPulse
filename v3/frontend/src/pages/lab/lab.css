@@ -141,6 +141,8 @@
 .lab-opmap__ok { fill: var(--band-edge); }
 .lab-opmap__trail { fill: none; stroke: var(--text-1); stroke-width: 1.5; stroke-linejoin: round; }
 .lab-opmap__now { fill: var(--text-max); stroke: var(--bg-1); stroke-width: 2; }
+.lab-opmap__plot { width: 340px; }
+.lab-opmap__ring { fill: none; stroke: var(--text-max); stroke-width: 1.5; pointer-events: none; }
 .lab-opmap__arrow line, .lab-opmap__arrow path { fill: none; stroke: var(--accent); stroke-width: 2; }
 .lab-opmap__arrow text { fill: var(--accent); font: 500 11px var(--sans); }
 .lab-opmap figcaption { margin-top: 4px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; line-height: 1.45; color: var(--lab-caption); }

@@ -27,7 +27,7 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart
 const fmt = (v, d = 0) => (v == null || !Number.isFinite(v) ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }));
 
 /** One sensor: value, a range track with the normal band and limit tick, and the last 2 minutes. */
-function SensorRow({ label, value, range, values, priority, spot }) {
+function SensorRow({ label, value, range, values, priority, spot, ago, name }) {
   const [lo, hi] = range.scale;
   const pct = (v) => `${((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * 100}%`;
   const ok = value != null && Number.isFinite(value);
@@ -45,7 +45,7 @@ function SensorRow({ label, value, range, values, priority, spot }) {
         {limit != null && <span className="lim" style={{ left: pct(limit) }} />}
         {ok && <span className={`mk ${out ? 'out' : ''}`} style={{ left: pct(value) }} />}
       </div>
-      <div className="spk"><Sparkline values={values} range={range} priority={priority} height={22} /></div>
+      <div className="spk"><Sparkline values={values} range={range} priority={priority} height={22} ago={ago} label={name} /></div>
     </div>
   );
 }
@@ -130,6 +130,7 @@ export default function Overview() {
 
   const H = history.slice(-120);
   const col = (k) => series(H, k);
+  const ago = H.map((r) => (H.length ? H[H.length - 1].clock - r.clock : 0));      // seconds before now, per point
   const p = (id) => prio(sys[id]?.status);
   const running = engine.state !== 'off';
   const engineP = running ? p('engine') : null;
@@ -179,11 +180,11 @@ export default function Overview() {
         <section className="ck-sensors" aria-label="Sensors">
           <div className="label">Sensors · last 2 min</div>
           <div className="srs">
-            <SensorRow spot="sensor-coolant" label={<Term id="coolant" />} value={row.coolant_c} range={RANGES.coolant_c} values={col('coolant_c')} priority={p('cooling')} />
-            <SensorRow spot="sensor-oil" label={<Term id="oilPressure" />} value={row.oil_pressure_bar} range={RANGES.oil_pressure_bar} values={col('oil_pressure_bar')} priority={p('oil')} />
-            <SensorRow spot="sensor-battery" label={<Term id="battery" />} value={row.battery_v} range={RANGES.battery_v} values={col('battery_v')} priority={p('battery')} />
-            <SensorRow spot="sensor-fuel" label={<Term id="fuelTrim" />} value={row.ltft_pct} range={RANGES.ltft_pct} values={col('ltft_pct')} priority={p('fuel')} />
-            <SensorRow label={<Term id="tyres" vars={{ which: lowTyre ? TYRE_NAME[lowTyre.slice(5, 7)] : null }} />} value={lowTyre ? row[lowTyre] : null}
+            <SensorRow spot="sensor-coolant" name="Coolant" ago={ago} label={<Term id="coolant" />} value={row.coolant_c} range={RANGES.coolant_c} values={col('coolant_c')} priority={p('cooling')} />
+            <SensorRow spot="sensor-oil" name="Oil pressure" ago={ago} label={<Term id="oilPressure" />} value={row.oil_pressure_bar} range={RANGES.oil_pressure_bar} values={col('oil_pressure_bar')} priority={p('oil')} />
+            <SensorRow spot="sensor-battery" name="Battery" ago={ago} label={<Term id="battery" />} value={row.battery_v} range={RANGES.battery_v} values={col('battery_v')} priority={p('battery')} />
+            <SensorRow spot="sensor-fuel" name="Fuel trim" ago={ago} label={<Term id="fuelTrim" />} value={row.ltft_pct} range={RANGES.ltft_pct} values={col('ltft_pct')} priority={p('fuel')} />
+            <SensorRow name="Lowest tyre" ago={ago} label={<Term id="tyres" vars={{ which: lowTyre ? TYRE_NAME[lowTyre.slice(5, 7)] : null }} />} value={lowTyre ? row[lowTyre] : null}
               range={RANGES.tyre} values={minTyres} priority={p('tyres')} />
           </div>
         </section>
@@ -248,7 +249,7 @@ export default function Overview() {
               <span className="num" style={{ color: engine.anomaly > engine.threshold ? 'var(--p4)' : 'var(--text-1)' }}>
                 {engine.anomaly.toFixed(1)} <span className="muted">/ {engine.threshold}</span>
               </span></div>
-            <Sparkline values={col('anomaly')} range={RANGES.anomaly} threshold={engine.threshold} height={30} />
+            <Sparkline values={col('anomaly')} range={RANGES.anomaly} threshold={engine.threshold} height={30} ago={ago} label="Deviation" />
             <div className="row">
               <span className="muted t-secondary"><Term id="learned"><span className="num">{engine.learned}</span> s learned</Term></span><span className="spacer" />
               <Hint id="markServiced"><button className="link-btn" onClick={serviced}><Wrench size={12} />Mark serviced</button></Hint>
