@@ -2,7 +2,7 @@
 // headline, with chips and leader lines to its systems. Sensors on a glass sidebar, what the models
 // recognise on the right, the live signature under the car, and the doorway into the Signature lab.
 // Everything fits the screen; nothing scrolls.
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Link2, Wrench } from 'lucide-react';
 import { RANGES, Sparkline, outside, prio, prioColor } from '../components/hmi.jsx';
 import { Tabs } from '../components/ui.jsx';
@@ -70,13 +70,49 @@ function ScoreRing({ value, status }) {
   );
 }
 
+/** B11: an icon button in the tile's top-right corner; a check for 1.5 s once the link is copied. */
 function ShareButton() {
   const [done, setDone] = useState(false);
   const share = async () => {
-    try { await navigator.clipboard.writeText(`${location.origin}/dashboard`); setDone(true); setTimeout(() => setDone(false), 1800); }
+    try { await navigator.clipboard.writeText(`${location.origin}/dashboard`); setDone(true); setTimeout(() => setDone(false), 1500); }
     catch { /* clipboard blocked: nothing to do */ }
   };
-  return <button className="btn ghost" onClick={share}>{done ? <Check size={14} /> : <Link2 size={14} />}{done ? 'Link copied' : 'Share'}</button>;
+  return (
+    <button className="ck-share" onClick={share} aria-label={done ? 'Link copied' : 'Copy share link'} title={done ? 'Link copied' : 'Copy link'}>
+      {done ? <Check size={14} /> : <Link2 size={14} />}
+    </button>
+  );
+}
+
+/**
+ * B12: the guidance tile shows only when it fits the Recognition card whole; otherwise it is left out (the same
+ * action is in the status block and the banner). Never clipped mid-text.
+ */
+function useFits(cardRef, tileRef, deps) {
+  const [fits, setFits] = useState(true);
+  const tileH = useRef(0);
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    if (!card) return undefined;
+    const check = () => {
+      const tile = tileRef.current;
+      if (tile) {                                         // shown: keep it only while nothing overflows
+        tileH.current = tile.offsetHeight;
+        if (card.scrollHeight - card.clientHeight > 1) setFits(false);
+        return;
+      }
+      // left out: bring it back once the room under the last block holds it (plus the card's 14 px gap)
+      const last = card.lastElementChild;
+      const used = last ? last.offsetTop + last.offsetHeight + parseFloat(getComputedStyle(card).paddingBottom) : 0;
+      if (card.clientHeight - used >= tileH.current + 14) setFits(true);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(card);
+    for (const c of card.children) ro.observe(c);
+    return () => ro.disconnect();
+  }, [fits, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+  return fits;
 }
 
 export default function Overview() {
@@ -113,6 +149,9 @@ export default function Overview() {
     { zone: 'tyre_fl', status: frontTyres, chip: chips.tyres },
   ];
   const top = L.top;
+  const recRef = useRef(null);
+  const guideRef = useRef(null);
+  const guideFits = useFits(recRef, guideRef, [top?.title, top?.sub, ranked.length, running, engine.anomaly != null]);
 
   return (
     <div className="ck">
@@ -147,8 +186,9 @@ export default function Overview() {
           </div>
         </section>
         <div className="ck-tile ck-record">
+          <ShareButton />
           <p>Record the next minute and replay it on stage, exactly as it happened.</p>
-          <div className="row"><Recorder history={history} vehicle={v} /><ShareButton /></div>
+          <Recorder history={history} vehicle={v} />
         </div>
       </aside>
 
@@ -181,7 +221,7 @@ export default function Overview() {
       </div>
 
       {/* RIGHT: what the models recognise */}
-      <section className="ck-rec glass tl" style={{ '--i': 2 }} aria-label="Recognition">
+      <section className="ck-rec glass tl" style={{ '--i': 2 }} aria-label="Recognition" ref={recRef}>
         <div>
           <span className="label">Engine · last 5 s</span>
           <div className="what" style={engineP ? { color: prioColor(engineP) } : undefined}>{recognitionName(engine)}</div>
@@ -211,9 +251,11 @@ export default function Overview() {
             </div>
           </div>
         )}
-        <div className="ck-guide" data-spot="top-alert">
-          {top ? <><b>{top.title}</b>{top.sub}</> : <><b>Nothing needs attention</b>Every hard limit and model is quiet.</>}
-        </div>
+        {guideFits && (
+          <div className="ck-guide" data-spot="top-alert" ref={guideRef}>
+            {top ? <><b>{top.title}</b><span>{top.sub}</span></> : <><b>Nothing needs attention</b><span>Every hard limit and model is quiet.</span></>}
+          </div>
+        )}
       </section>
 
       {/* BELOW THE CAR: the live signature */}

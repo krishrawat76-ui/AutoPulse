@@ -204,3 +204,21 @@ the frames on either side. It also counts frames where the canvas is hidden whil
 - With the old `.main` and `.car-stage` styles: 41. Now: 40 (light theme: 38).
 - Mid-switch: 51 both with the old blur keyframes and without.
 - So the change doesn't reduce layers much. Its effect is that panel animations no longer carry a `filter`.
+
+## Bugs B11, B12 and B16: nothing clipped or spilling (26 Oct 2026)
+
+- **B11:** `Record demo` is full width. Share is a 28 px link icon in the tile's top-right corner
+  (`aria-label="Copy share link"`, title "Copy link", a check for 1.5 s after copying).
+- **B12:** the share list was already the top 3. The guidance line is clamped to two lines and the title to one.
+  The tile is left out whenever the Recognition card would overflow, and comes back when there is room
+  (ResizeObserver).
+- **B16:** Signature lab's grid has a minimum height instead of a fixed one, and its first row is at least as tall
+  as the Detectors card's content. The card grows instead of scrolling, so "Mark serviced" is never cut. The side
+  list keeps its own scroll (`contain: size`) and doesn't set the row height.
+- **Check:** in v4-check, both themes at 1280 × 800, 1440 × 900 and 1465 × 806, all passed:
+  - the record tile holds both controls, idle and while recording;
+  - the guidance tile is whole or absent, and absent when the card is forced to overflow;
+  - "Mark serviced" is inside its card and cell, also with a 40-sentence note.
+- The live states (knock, overheating, belt, healthy) were checked only as the vehicle happened to be. The forced
+  cases above stand in for the longer ones.
+- **Suite:** `npm test` 57 / 57, build OK, `v4-check` all passed, `smoke --v4` all passed, `pytest` unchanged.

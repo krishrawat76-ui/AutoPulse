@@ -174,8 +174,13 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .sr-track .mk { position: absolute; top: -3px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: var(--text-max); transition: left .5s var(--ease); }
 .sr-track .mk.out { background: var(--amber); }
 .sr .spk { height: 22px; }
-.ck-record p { margin: 0 0 10px; font-size: 12.5px; color: var(--text-2); }
-.ck-record .row { gap: 8px; }
+/* B11: Record demo is the tile's full-width action; Share is an icon in its top-right corner. Nothing overflows. */
+.ck-record { position: relative; min-width: 0; }
+.ck-record p { margin: 0 0 10px; padding-right: 30px; font-size: 12.5px; color: var(--text-2); }
+.ck-record > .btn { width: 100%; justify-content: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ck-share { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0;
+  border-radius: 999px; border: 1px solid var(--softEdge); background: transparent; color: var(--text-2); cursor: pointer; }
+.ck-share:hover { color: var(--text-max); border-color: var(--hover-edge); }
 
 .ck-slot { grid-column: 2; grid-row: 1; position: relative; min-height: 0; }
 .ck-status { position: absolute; z-index: 3; left: 20px; top: 14px; width: min(300px, 42%); display: flex; flex-direction: column; gap: 8px; }
@@ -216,10 +221,12 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 @media (prefers-reduced-motion: reduce) { .doorway { transition-duration: .25s; } }
 
 /* ---------- Signature lab, first screen (same frame as the Cockpit) ---------- */
-.lh { display: grid; gap: 16px; height: calc(100vh - var(--bar-h) - 24px); min-height: 620px;
+/* B16: the first row is at least as tall as the Detectors card's content, so the card grows (and the grid with it)
+   rather than clipping "Mark serviced"; the side list scrolls inside its own box and never sets the row height */
+.lh { display: grid; gap: 16px; min-height: max(620px, calc(100vh - var(--bar-h) - 24px));
   grid-template-columns: clamp(220px, 17.2vw, 260px) minmax(0, 1fr) clamp(260px, 21.1vw, 320px);
-  grid-template-rows: minmax(0, 1fr) auto clamp(150px, 20vh, 180px); }
-.lh-side { grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; gap: 16px; padding: 18px 16px; min-height: 0; overflow: auto; }
+  grid-template-rows: minmax(min-content, 1fr) auto clamp(150px, 20vh, 180px); }
+.lh-side { grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; gap: 16px; padding: 18px 16px; min-height: 0; overflow: auto; contain: size; }
 .lh-side h3 { margin: 0 0 6px; font: 500 12.5px var(--sans); color: var(--text-dim); }
 .lh-views { display: flex; flex-direction: column; gap: 2px; }
 .lh-views a, .lh-views button { all: unset; cursor: pointer; display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 10px; font-size: 13px; color: var(--text-1); }
@@ -237,7 +244,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .lh-head .do { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--text-max); }
 .lh-head .do .label { color: var(--text-dim); }
 .lh-head .row { gap: 8px; margin-top: 4px; }
-.lh-det { grid-column: 3; grid-row: 1; min-height: 0; overflow: auto; }
+.lh-det { grid-column: 3; grid-row: 1; min-height: 0; }
 .lh-kpis { grid-column: 2 / span 2; grid-row: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .kpi4 { padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .kpi4 .v { font: 500 24px/1 var(--sans); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--text-max); }
@@ -299,6 +306,9 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 /* the car is drawn behind the page: a panel that frames it stays clear, not frosted */
 .panel.car-panel { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; border-color: var(--softEdge); }
 .ck-record .btn { white-space: nowrap; padding: 0 11px; }
+/* B12: the guidance tile never clips: its line is clamped to two, and the card leaves it out when it can't fit */
+.ck-guide b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-guide span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 /* the accent as text (links, accent eyebrows): darker on cream so it keeps 4.5:1 */
 a, .eyebrow.accent, .live-tag { color: var(--accent-text); }
 

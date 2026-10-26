@@ -236,6 +236,56 @@ for (const [vw, vh] of [[1280, 800], [1440, 900]]) {
 }
 await page.setViewportSize({ width: 1440, height: 900 });
 
+// ---- B11, B12, B16: nothing clipped or spilling, at three window sizes and in both themes
+{
+  const bad = [];
+  const inside = (r, c) => r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5;
+  for (const theme of ['dark', 'light']) for (const [vw, vh] of [[1280, 800], [1440, 900], [1465, 806]]) {
+    const c4 = await browser.newContext({ viewport: { width: vw, height: vh } });
+    await c4.addInitScript((th) => localStorage.setItem('ap-theme', th), theme);
+    const p4 = await c4.newPage();
+    const tag = `${theme} ${vw}x${vh}`;
+    // B11: the record tile holds both controls, idle and while recording
+    await p4.goto(`${BASE}/dashboard`); await p4.waitForTimeout(3000);
+    for (const state of ['idle', 'recording']) {
+      if (state === 'recording') { await p4.getByRole('button', { name: /record demo/i }).click(); await p4.waitForTimeout(1500); }
+      const ok = await p4.evaluate(() => {
+        const t = document.querySelector('.ck-record').getBoundingClientRect();
+        const btns = [...document.querySelectorAll('.ck-record button')].map((b) => b.getBoundingClientRect());
+        return btns.length === 2 && btns.every((r) => r.left >= t.left - 0.5 && r.right <= t.right + 0.5 && r.top >= t.top - 0.5 && r.bottom <= t.bottom + 0.5);
+      });
+      if (!ok) bad.push(`B11 ${tag} ${state}`);
+    }
+    // B12: the guidance tile is whole or absent: as it is, and with the card forced to overflow
+    for (const forced of [false, true]) {
+      if (forced) { await p4.evaluate(() => { const pr = document.querySelector('.ck-rec .probs, .ck-rec > div'); pr.style.minHeight = '420px'; }); await p4.waitForTimeout(400); }
+      const r = await p4.evaluate((inside) => {
+        const card = document.querySelector('.ck-rec'); const g = document.querySelector('.ck-guide');
+        if (!g) return 'absent';
+        const fn = new Function('r', 'c', `return (${inside})(r, c)`);
+        return fn(g.getBoundingClientRect(), card.getBoundingClientRect()) && card.scrollHeight <= card.clientHeight + 1 ? 'whole' : 'clipped';
+      }, inside.toString());
+      if (r === 'clipped' || (forced && r !== 'absent')) bad.push(`B12 ${tag}${forced ? ' forced' : ''}: ${r}`);
+    }
+    // B16: Mark serviced fully inside the Detectors card and on the page, as it is and with a long note
+    await p4.goto(`${BASE}/dashboard?page=signatures`); await p4.waitForTimeout(3000);
+    for (const long of [false, true]) {
+      const r = await p4.evaluate((long) => {
+        const sec = document.querySelector('.lab-detectors');
+        if (!sec) return 'no-card';
+        if (long) document.querySelector('.lab-det__note').textContent = 'A long note. '.repeat(40);
+        const b = [...sec.querySelectorAll('button')].find((x) => /mark serviced/i.test(x.textContent)).getBoundingClientRect();
+        const c = sec.getBoundingClientRect();
+        const wrap = sec.parentElement.getBoundingClientRect();
+        return b.top >= c.top && b.bottom <= c.bottom + 0.5 && c.bottom <= wrap.bottom + 0.5 ? 'ok' : `clipped (button ${Math.round(b.bottom)}, card ${Math.round(c.bottom)}, cell ${Math.round(wrap.bottom)})`;
+      }, long);
+      if (r !== 'ok') bad.push(`B16 ${tag}${long ? ' long note' : ''}: ${r}`);
+    }
+    await c4.close();
+  }
+  check(bad.length === 0, `B11/B12/B16: record tile, guidance tile and Mark serviced never clipped (2 themes x 3 sizes)${bad.length ? `: ${bad.slice(0, 4).join('; ')}` : ''}`);
+}
+
 // ---- B13: the microphone copy names the "Listen" button (permission denied in a fresh context)
 {
   const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
