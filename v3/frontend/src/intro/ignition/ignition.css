@@ -16,20 +16,21 @@ html.ign .car-stage { animation: ign-camdrift 16s ease-in-out infinite alternate
 .ign-fogwrap { position: absolute; inset: 0; transition: transform 2.8s cubic-bezier(.3, .05, .15, 1); }
 .ign-rolled .ign-fogwrap { transform: scale(1.15) translateY(2vh); }
 .ign-rolled .ign-fogwrap--front { transform: scale(1.4) translateY(6vh); }
+/* Krish, after phase 2: 40 % less mist than the mockup (every layer x 0.6), thinning gradually towards the top */
 .ign-fog { position: absolute; left: 0; right: 0; overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 55%, #000 100%);
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 55%, #000 100%); }
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .3) 30%, rgba(0, 0, 0, .75) 60%, #000 90%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .3) 30%, rgba(0, 0, 0, .75) 60%, #000 90%); }
 .ign-fog svg { display: block; width: 200%; height: 100%; will-change: transform; }
-.ign-fog--back { top: 44%; bottom: 0; opacity: .18; }
+.ign-fog--back { top: 44%; bottom: 0; opacity: .108; }
 .ign-fog--back svg { animation: ign-flow 80s linear infinite; }
-.ign-fog--mid { top: 54%; bottom: 0; opacity: .155; }
+.ign-fog--mid { top: 54%; bottom: 0; opacity: .093; }
 .ign-fog--mid svg { animation: ign-flow 52s linear infinite; }
 @property --ign-hw { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 @property --ign-hh { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
-.ign-fog--front { top: 66%; bottom: -4%; opacity: .18;
-  -webkit-mask-image: radial-gradient(ellipse var(--ign-hw) var(--ign-hh) at 50% 16%, rgba(0, 0, 0, .18) 0%, rgba(0, 0, 0, .18) 50%, #000 100%), linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 45%, #000 100%);
+.ign-fog--front { top: 66%; bottom: -4%; opacity: .108;
+  -webkit-mask-image: radial-gradient(ellipse var(--ign-hw) var(--ign-hh) at 50% 16%, rgba(0, 0, 0, .18) 0%, rgba(0, 0, 0, .18) 50%, #000 100%), linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .4) 30%, #000 75%);
   -webkit-mask-composite: source-in;
-  mask-image: radial-gradient(ellipse var(--ign-hw) var(--ign-hh) at 50% 16%, rgba(0, 0, 0, .18) 0%, rgba(0, 0, 0, .18) 50%, #000 100%), linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 45%, #000 100%);
+  mask-image: radial-gradient(ellipse var(--ign-hw) var(--ign-hh) at 50% 16%, rgba(0, 0, 0, .18) 0%, rgba(0, 0, 0, .18) 50%, #000 100%), linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .4) 30%, #000 75%);
   mask-composite: intersect; }
 .ign-fog--front svg { animation: ign-flow 34s linear infinite; }
 .ign-rolled .ign-fog--front { animation: ign-part 5.4s cubic-bezier(.3, .05, .15, 1) forwards; }
@@ -40,15 +41,15 @@ html.ign .car-stage { animation: ign-camdrift 16s ease-in-out infinite alternate
   animation: ign-puff 18s ease-in-out infinite; }
 .ign-puff svg, .ign-push svg { display: block; width: 100%; height: 100%; }
 .ign-puff--two { left: 62%; top: 40%; width: 42vw; animation-delay: -9s; animation-duration: 22s; }
-@keyframes ign-puff { 0% { opacity: 0; transform: translate(0, 4vh) scale(.8); } 30% { opacity: .11; } 70% { opacity: .08; } 100% { opacity: 0; transform: translate(10vw, -6vh) scale(1.25); } }
+@keyframes ign-puff { 0% { opacity: 0; transform: translate(0, 4vh) scale(.8); } 30% { opacity: .066; } 70% { opacity: .048; } 100% { opacity: 0; transform: translate(10vw, -6vh) scale(1.25); } }
 .ign-push { position: absolute; width: 30vw; height: 30vh; transform: translate(-50%, -50%) scale(.4); opacity: 0;
   -webkit-mask-image: radial-gradient(closest-side, #000 15%, rgba(0, 0, 0, 0) 100%); mask-image: radial-gradient(closest-side, #000 15%, rgba(0, 0, 0, 0) 100%); }
 .ign-push--l { left: 22%; top: 72%; }
 .ign-push--r { left: 78%; top: 72%; }
 .ign-rolled .ign-push--l { animation: ign-pushL 3.2s cubic-bezier(.2, .6, .3, 1) .5s forwards; }
 .ign-rolled .ign-push--r { animation: ign-pushR 3.2s cubic-bezier(.2, .6, .3, 1) .5s forwards; }
-@keyframes ign-pushL { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 25% { opacity: .11; } 100% { opacity: 0; transform: translate(-110%, -75%) scale(1.5); } }
-@keyframes ign-pushR { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 25% { opacity: .11; } 100% { opacity: 0; transform: translate(10%, -75%) scale(1.5); } }
+@keyframes ign-pushL { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 25% { opacity: .066; } 100% { opacity: 0; transform: translate(-110%, -75%) scale(1.5); } }
+@keyframes ign-pushR { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 25% { opacity: .066; } 100% { opacity: 0; transform: translate(10%, -75%) scale(1.5); } }
 /* the lamps' beams and floor spill (spec §5); positioned and faded per frame by <Beams> */
 .ign-beams { position: fixed; inset: 0; z-index: 8980; pointer-events: none; overflow: hidden; }
 .ign-beam { position: absolute; transform: translate(-50%, 0); opacity: 0; mix-blend-mode: screen;
