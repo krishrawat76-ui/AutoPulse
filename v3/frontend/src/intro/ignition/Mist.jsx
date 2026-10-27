@@ -26,13 +26,23 @@ export function MistDefs({ beamMatrix }) {
   );
 }
 
-/** One flowing layer: two copies of a 1200-wide noise tile, sliding left by one tile per period. */
-function Band({ id, filter, tile = 1200 }) {
-  return (
-    <svg viewBox={`0 0 ${tile * 2} 300`} preserveAspectRatio="none" aria-hidden="true">
-      <rect id={id} x="0" y="0" width={tile} height="300" filter={`url(#${filter})`} />
-      <use href={`#${id}`} x={tile} />
+/**
+ * One flowing layer: two copies of a 1200-wide noise tile, sliding left by one tile per period (the wind), inside a
+ * slow irregular sway (ign-sway: drifting up and down, gusting, breathing), so no wisp moves on a straight line.
+ * `second`: a mirrored copy of the tile flowing at another speed on top, so the pattern keeps changing.
+ */
+function Band({ id, filter, tile = 1200, second = false }) {
+  const strip = (key, extra) => (
+    <svg key={key} className={extra} viewBox={`0 0 ${tile * 2} 300`} preserveAspectRatio="none" aria-hidden="true">
+      <rect id={`${id}${key}`} x="0" y="0" width={tile} height="300" filter={`url(#${filter})`} />
+      <use href={`#${id}${key}`} x={tile} />
     </svg>
+  );
+  return (
+    <div className="ign-sway">
+      {strip('')}
+      {second && strip('b', 'ign-fog-b')}
+    </div>
   );
 }
 
@@ -47,9 +57,10 @@ export function MistBack() {
     <div className="ign-back ign-drift" aria-hidden="true">
       <div className="ign-distant" />
       <div className="ign-fogwrap">
-        <div className="ign-fog ign-fog--back"><Band id="ign-tBack" filter="ign-fogBack" /></div>
+        <div className="ign-fog ign-fog--back"><Band id="ign-tBack" filter="ign-fogBack" second /></div>
         <Puff className="ign-puff" />
         <Puff className="ign-puff ign-puff--two" />
+        <Puff className="ign-puff ign-puff--three" />
         <div className="ign-fog ign-fog--mid"><Band id="ign-tMid" filter="ign-fogMid" /></div>
       </div>
     </div>
@@ -103,7 +114,7 @@ export function MistFront() {
   return (
     <div className="ign-front ign-drift" aria-hidden="true">
       <div className="ign-fogwrap ign-fogwrap--front">
-        <div className="ign-fog ign-fog--front"><Band id="ign-tFront" filter="ign-fogFront" /></div>
+        <div className="ign-fog ign-fog--front"><Band id="ign-tFront" filter="ign-fogFront" second /></div>
       </div>
       <Puff className="ign-push ign-push--l" />
       <Puff className="ign-push ign-push--r" />
