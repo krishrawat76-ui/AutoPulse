@@ -37,6 +37,8 @@ const DEV_RUNG = import.meta.env.DEV ? new URLSearchParams(location.search).get(
 // The smoke is paused at t = 8 s, the cursor hidden, no catch watch.
 const LOOKDEV = import.meta.env.DEV && new URLSearchParams(location.search).get('lookdev') === '1'
   ? (new URLSearchParams(location.search).get('state') === 'idle' ? 'idle' : 'cranking') : null;
+// dev only: &smokeT=180 freezes the look-dev smoke at that time instead of 8 s (the smoke after the page has been open)
+const LOOKDEV_SMOKE_T = Number(import.meta.env.DEV && new URLSearchParams(location.search).get('smokeT')) || 8;
 
 export default function Ignition({ onPair }) {
   const stage = useStage();
@@ -57,7 +59,7 @@ export default function Ignition({ onPair }) {
   useState(() => {
     if (stage) {
       stage.intro = { kind: 'ignition', phase: 'hold', finished: false, reduced: reducedMotion(), emit: (n) => handlers.current(n) };
-      if (LOOKDEV) Object.assign(stage.intro, { smokeT: 8, debugT: LOOKDEV === 'cranking' ? 8 : undefined });
+      if (LOOKDEV) Object.assign(stage.intro, { smokeT: LOOKDEV_SMOKE_T, debugT: LOOKDEV === 'cranking' ? 8 : undefined });
     }
   });
   // take over the screen while mounted (an effect, so React's development double mount keeps it)

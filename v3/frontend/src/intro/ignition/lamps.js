@@ -187,6 +187,7 @@ export function findLamps(paint, { centre, fwd, right, width, height, length }) 
   paint.updateMatrixWorld(true);
   paint.traverse((o) => {
     if (!o.isMesh || !(LAMP.test(o.name ?? '') || LAMP.test(o.parent?.name ?? ''))) return;
+    if (/^ignition-/.test(o.name ?? '')) return;          // our own light and glass layers on a lamp mesh
     const box = new THREE.Box3().setFromObject(o);
     if (box.isEmpty()) return;
     const [, f2] = extent(box, fwd);

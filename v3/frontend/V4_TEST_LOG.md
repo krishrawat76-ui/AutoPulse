@@ -410,6 +410,53 @@ Spec `docs/intro-ref/TORQUETWIN_V5D_ADDON_LAMP_TEXTURES.md`; rounds 7–8 in `do
 - **Checks:** the add-on lamp checklist all ✅ (`round-8.md`), `lamp-tints.png` in every health colour; 6.2 ms
   average frame time; the real start caught in 1.16 s, no page errors; `npm test` 87 / 87, typecheck and build OK.
 
+## Spec 5D add-on 3: the lamps in the car's own openings, the smoke as a fog platform (27 Oct 2026)
+
+Spec `docs/intro-ref/TORQUETWIN_V5D_ADDON3_LAMP_FIT_SMOKE_LIMIT.md`; rounds 9–11 in `docs/5d/`. Add-on 2 never
+arrived (Krish: skip it): round 8's contact shadow and studio strips stand in for its §3–4, and there's no floor.
+- **Lamps, route 1a:** `imageLamps.js` projects the kit onto the model's own lamp meshes (`light_front_{l,r}_1`–`_5`;
+  `_1` is the lens and covers the opening front-on). `lampFit.js` renders the opening front-on into a mask and fits
+  an affine from it to the image's interior (its own frame cropped off: the LED strip on the opening's top edge, the
+  rings in its widest part). The lamp sits 4 mm behind the lens, with a 7 px shut-line and a glass layer with a faint
+  top highlight; the faces that wrap round the corner go dark. §1d all ✅ in white and red. The model's opening is
+  ~5.4 : 1 against the image's ~1.9 : 1, so the rings stay a little oval. For a pixel-exact fit (route 1c),
+  `node scripts/lookdev-compare.mjs --opening` writes `docs/5d/lamp-opening-front.png` and `lamp-opening-mask.png`
+  (2048 px). Round 8's plane lamps stay behind dev `?lamps=plane`.
+- **Found on the way:** in the real flow, round 8's lamps sat on `findLamps`'s fallback box. The car stood back for
+  the hold when the model came in, and `findLamps` measures in the world. The fit is now made in the model's own
+  frame.
+- **The smoke bug:** each sprite's allowed rise (up to ~2.6 m, for the side plumes) was fixed at its spawn point on
+  the frame's edge, while every sprite drifted across the whole 13 m band. Frozen at 8 / 60 / 180 / 600 s, the top
+  60 % of round 8's frame read 12.8 / 38.6 / 29.6 / 26.5.
+- **The new smoke** (`smoke.js`):
+  - **Fog platform:** three flat fBm layers (top at 0.24 m) with a horizon behind the car. The contact shadow
+    darkens it; health-tinted lamp streaks run across it; the fog parts round the front tyres and settles within
+    ~2 s.
+  - **Sprites:** 40, each wrapping inside its own band: front-edge lumps ≤ 0.35 m, side wisps no higher than the
+    bumper, a high haze with opacity ≤ 0.03.
+  - **Rising haze (Krish):** a soft haze rising off the bed, fading out by 15 % of the frame's height above it
+    (≤ ~0.57 m, under the lamps). This overrides the add-on's "nothing above the bumper" limit.
+  - **No body fade:** the lower body no longer fades out; that fade left a black band under the bumper.
+  - **Clock:** the smoke's time runs from the intro's start.
+  - **Amount** (`scripts/smoke-amount.mjs`): it adds 1.42 (cranking) and 1.07 (idle) to the frame's mean brightness,
+    against round 8's 9.39 and 8.41 (15 % and 13 %; the limit is 17.5 %).
+- **`e2e/smoke-longrun.mjs`** (new; 3 minutes, frames at 0 / 30 / 60 / 120 / 180 s):
+
+  | Case | Top 60 % | Lamps + bonnet | Result |
+  |---|---|---|---|
+  | Idle (`ignOff=1`) | 7.79 throughout | 8.31–8.35 | ✅ all checks |
+  | Lamps woken (`ignEyes=1&ignOff=1`) | 10.17–10.22 | 33.71–33.93 | ✅ all checks |
+
+  Strips: `docs/5d/smoke-longrun.png`, `smoke-longrun-eyes.png`. The idle case needs `ignOff=1`: a running engine
+  wakes the lamps mid-run (it did once, the engine having been started from another browser).
+- **Checks:**
+  - Frame time: 6.2 ms on average, 6.2 ms p95.
+  - `npm test`: 95 / 95, including new tests for the lamp fit, the band wrap and the smoke limits.
+  - Typecheck and build: OK.
+- **`e2e/intro-check.mjs`** (the landing → dashboard intro) stops at its second step on this laptop: the painted car
+  takes over 2.5 s, so the intro falls back to its short version. It does the same on the committed code without this
+  change, so it predates add-on 3.
+
 ## Spec 5B Part A: the black boxes (27 Oct 2026)
 
 The full bisect is in `docs/BLACKBOX_BISECT.md`.

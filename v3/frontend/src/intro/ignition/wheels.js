@@ -70,7 +70,7 @@ export function wheelSpinner(root, fwd) {
     if (!h) return;
     // the axle in the hub's own frame (the hubs carry no rotation, but be safe)
     const local = axle.clone().applyQuaternion(g.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
-    wheels.push({ r: h.r, local, parts: h.onHub.map((o) => ({ o, p: o.position.clone(), q: o.quaternion.clone() })) });
+    wheels.push({ r: h.r, local, at: g.getWorldPosition(new THREE.Vector3()), parts: h.onHub.map((o) => ({ o, p: o.position.clone(), q: o.quaternion.clone() })) });
   });
   const q = new THREE.Quaternion();
   function spin(distance) {
@@ -82,7 +82,9 @@ export function wheelSpinner(root, fwd) {
       }
     }
   }
-  return { count: wheels.length, spin };
+  // the two front wheels' hub centres (in the root's parent frame at load: the car parked where its roll-in stops)
+  const front = wheels.slice().sort((a, b) => b.at.dot(fwd) - a.at.dot(fwd)).slice(0, 2).map((w) => w.at.clone());
+  return { count: wheels.length, spin, front };
 }
 
 /**

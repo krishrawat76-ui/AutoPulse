@@ -7,7 +7,8 @@
 //   - Our own lamp units (lamps.js) wake (wake.js); the car rolls out of the dark (a gentle start, a long
 //     deceleration, the wheels turning with the distance) and stops at the target's framing: 40 % of the width, the
 //     lamp line at 57 % of the height (5D §6). The camera stays put, at lamp height + 0.25 m, turning to follow.
-//   - It sits in 3-D smoke (smoke.js), softened against the car's depth (a half-resolution depth pre-pass).
+//   - It sits on a platform of low fog (smoke.js), softened against the car's depth (a half-resolution depth
+//     pre-pass), stirred by the front tyres as it rolls.
 //   - ACES at exposure 0.9, bloom only on the lamps. No floor.
 // S.eyesAt (a performance.now() time) starts the wake; S.debugT freezes the clock (e2e, ?lookdev=1), S.smokeT the
 // smoke's. Events through S.emit: 'roll' when the car starts rolling, 'rolled' when it stops.
@@ -19,8 +20,10 @@ import * as THREE from 'three';
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { forgetScene, loadScene } from '../../stage/carModel.js';
 import { distanceForWidth } from './framing.js';
-import { createLamps } from './lamps.js';
+import { createLamps, findLamps } from './lamps.js';
 import { createImageLamps } from './imageLamps.js';
+import { createPlaneLamps } from './planeLamps.js';
+import { renderOpening } from './lampFit.js';
 import { createSmoke } from './smoke.js';
 import { straightenFrontWheels, wheelSpinner } from './wheels.js';
 import { approach, emergeAt, ringFill } from './wake.js';
@@ -32,8 +35,15 @@ const FOV = 30;
 // (measured on the compares: at 0.46 the car came out 46 % wide against the target's ~39 %; 0.41 matches it)
 export const HOLD_WIDTH = 0.3;
 export const NEAR_WIDTH = 0.41;
-/** The lamps: Krish's image lamp kit (imageLamps.js), or the procedural ones (lamps.js) behind dev ?lamps=procedural. */
-const PROCEDURAL_LAMPS = import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('lamps') === 'procedural';
+/**
+ * The lamps: Krish's image lamp kit projected onto the model's lens (imageLamps.js); dev ?lamps=plane: round 8's flat
+ * plane in front of it (planeLamps.js); ?lamps=procedural: the drawn ones (lamps.js).
+ */
+const LAMPS = import.meta.env?.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lamps') : null;
+/** Dev ?lookdev=opening: render the lamp openings front-on for new lamp images (window.__ignOpening). */
+const OPENING_TOOL = import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('lookdev') === 'opening';
+/** Dev ?smoke=0: no smoke; ?smoke=bed / sprites: only that part (measuring how much the smoke adds to the frame). */
+const SMOKE_PART = import.meta.env?.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('smoke') : null;
 /** Where the lamp line sits on screen (fraction of the height from the top), and the camera above it (m). */
 const LAMP_LINE = 0.57, CAMERA_ABOVE_LAMPS = 0.25;
 /** The room's light on the body: engine off (a trace) -> the car fully in. */
@@ -42,27 +52,6 @@ const ENV_OFF = 0.3, ENV_ON = 1;
 const PAINT = /car[- ]?(paint|body)/i;
 const GLASS = /windshield|window|glass/i;
 const LENS = /^(light_front_|headlights?-frame)/;
-
-/**
- * The lower body fades out low down (alpha and colour together: the canvas is premultiplied), by world height, into
- * the dark and the smoke. Opaque materials stay opaque to depth.
- */
-function fadeBottom(material, lo, hi) {
-  const prev = material.onBeforeCompile;
-  material.onBeforeCompile = (shader, r) => {
-    prev?.(shader, r);
-    shader.uniforms.uFadeLo = { value: lo };
-    shader.uniforms.uFadeHi = { value: hi };
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vIgnY;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvIgnY = (modelMatrix * vec4(transformed, 1.0)).y;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vIgnY;\nuniform float uFadeLo;\nuniform float uFadeHi;')
-      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor *= smoothstep(uFadeLo, uFadeHi, vIgnY);');
-  };
-  material.customProgramCacheKey = () => `ign-fade-${lo}-${hi}`;
-  material.needsUpdate = true;
-}
 
 /**
  * The studio the paint reflects (5D §4): black; soft light overhead (the bonnet's creases, the roofline, the tops of
@@ -207,32 +196,42 @@ export function createIgnition({ gl, scene, camera, geo }) {
     const turned = straightenFrontWheels(paint, F.side);
     if (import.meta.env?.DEV) console.info('[ignition] coupe; front wheels straightened (deg):', JSON.stringify(turned));
     wheels = wheelSpinner(paint, F.fwd);
-    const faded = new Map();
-    paint.traverse((o) => {
-      if (!o.isMesh) return;
-      const swap = (m) => {
-        if (!faded.has(m)) { const c = m.clone(); fadeBottom(c, F.min.y + F.height * 0.01, F.min.y + F.height * 0.14); faded.set(m, c); mats.push(c); }
-        return faded.get(m);
-      };
-      o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
-    });
+    // (the lower body no longer fades out: it was see-through but still hid the fog behind it, a black band under
+    // the bumper; the fog now covers the tyres' bottom itself, add-on 3 §2a)
+    // The lamps are fitted in the model's own frame, before it joins the car group: the car may already be standing
+    // back for the hold, and findLamps measures in the world (round 8 lost every lamp mesh that way in the real flow,
+    // and placed the lamps on its fallback box)
+    paint.updateMatrixWorld(true);
+    const make = { procedural: createLamps, plane: createPlaneLamps }[LAMPS] ?? createImageLamps;
+    lamps = make({ gl, paint, centre: F.centre, fwd: F.fwd, width: F.width, height: F.height, length: F.length });
+    // dev ?lookdev=opening (add-on 3 §1c): the model's lamp openings front-on, 2048 px wide, for new lamp images
+    if (OPENING_TOOL) {
+      const found = findLamps(paint, { centre: F.centre, fwd: F.fwd, right: F.right, width: F.width, height: F.height, length: F.length });
+      window.__ignOpening = found.map((L) => {
+        const r = renderOpening(gl, { meshes: L.meshes, side: L.side, right: F.right, fwd: F.fwd, W: 2048, paint, picture: true });
+        return { side: L.side, W: r.W, H: r.H, view: r.view, ...r.pictures };
+      });
+    }
     car.add(paint);
-    const make = PROCEDURAL_LAMPS ? createLamps : createImageLamps;
-    lamps = make({ paint, centre: F.centre, fwd: F.fwd, width: F.width, height: F.height, length: F.length });
     car.add(lamps.group);
     lampY = lamps.lamps.reduce((s, L) => s + L.pos.y, 0) / lamps.lamps.length;
     car.add(contactShadow(F));
-    // the smoke lies on the ground: a bed to the bumper line, gone by the bottom of the lamps (5D add-on §4)
+    // the smoke: a platform of low fog the car sits and drives on (5D add-on 3 §2)
     const front = F.centre.clone().addScaledVector(F.fwd, F.half).setY(F.min.y);
     smoke = createSmoke({ ground: F.min.y, fwd: F.fwd, right: F.right, front,
-      bumperY: F.min.y + 0.4, lampBottomY: lampY - 0.07, footprint: [F.half, F.width / 2] });
+      bumperY: F.min.y + 0.4, footprint: [F.half, F.width / 2] });
+    smoke.group.visible = SMOKE_PART !== '0';
+    if (SMOKE_PART === 'bed' || SMOKE_PART === 'sprites') smoke.group.children.forEach((m) => { m.visible = m.name.startsWith('ignition-fog') === (SMOKE_PART === 'bed'); });
     group.add(smoke.group);
   });
 
   const pose = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: FOV, sx: 0, sy: 0 };
   const lampsWorld = [];
+  const wheelsWorld = [new THREE.Vector3(), new THREE.Vector3()];
   const carGround = new THREE.Vector3();
   let rolling = 0;                                   // 0 still, 1 rolling ('roll' sent), 2 stopped ('rolled' sent)
+  // the smoke's clock runs from the intro's start (not the page's), and the fog's stir from the car's speed
+  let t0 = null, last = null, lastDist = 0, wake = 0;
   function update(now, W, H, S) {
     const t = S?.debugT ?? (S?.eyesAt != null ? (now - S.eyesAt) / 1000 : null);
     // the camera's distance to the car's widest part for each framing; the car starts back by the difference
@@ -246,12 +245,23 @@ export function createIgnition({ gl, scene, camera, geo }) {
     const e = t == null ? 0 : S?.reduced ? a : emergeAt(t);
     scene.environmentIntensity = ENV_OFF + (ENV_ON - ENV_OFF) * e;
     lamps?.update(t, S?.colors, S?.reduced, e);
+    // the fog stirs with the car's speed (~1 m/s at its fastest) and settles within ~2 s of it stopping
+    const dist = (dHold - dNear) * a;
+    const dt = last == null ? 0 : Math.min(0.1, (now - last) / 1000);
+    const speed = dt > 0 ? Math.abs(dist - lastDist) / dt : 0;
+    wake = Math.max(Math.min(1, speed), wake * Math.exp(-dt / 0.5));
+    last = now; lastDist = dist;
+    t0 ??= now;
     if (lamps && smoke) {
       car.updateMatrixWorld();
       lamps.lamps.forEach((L, i) => { lampsWorld[i] = { pos: car.localToWorld(L.pos.clone()), dir: L.dir }; });
+      wheels?.front.forEach((w, i) => car.localToWorld(wheelsWorld[i].copy(w)));
       const lit = t == null ? 0 : S?.reduced ? Math.min(1, t / 0.3) : ringFill(t, 0);
       carGround.copy(F.centre).add(car.position).setY(F.min.y);
-      smoke.update(S?.smokeT ?? now / 1000, lampsWorld, lit, carGround);
+      smoke.update({ time: S?.smokeT ?? (now - t0) / 1000, lamps: lampsWorld, lit, tint: S?.colors?.tube,
+        car: carGround, wheels: wheels?.front.length === 2 ? wheelsWorld : null, wake: S?.reduced ? 0 : wake,
+        // the frame's height at the car's front where the roll-in stops (the camera stands dNear from its widest part)
+        frameH: 2 * Math.tan((FOV / 2) * (Math.PI / 180)) * (dNear - 0.55 * F.half) });
     }
     if (rolling === 0 && a > 0) { rolling = 1; S?.emit?.('roll'); }
     if (rolling === 1 && a >= 1) { rolling = 2; S?.emit?.('rolled'); }
