@@ -33,6 +33,9 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    // the e2e scripts, dev tools and look-dev images are written while the dev server runs; on OneDrive a
+    // watcher on a file that is still being written can crash it (EBUSY)
+    watch: { ignored: ['**/docs/**', '**/scripts/**', '**/e2e/**'] },
     proxy: {
       '/api': { target: `http://127.0.0.1:${API_PORT}`, ws: true },
       '/vapi': { target: 'http://127.0.0.1:8200', rewrite: (p) => p.replace(/^\/vapi/, '/api') },
