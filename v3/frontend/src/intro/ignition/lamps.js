@@ -1,24 +1,22 @@
-// The ignition intro's eyes (spec 5A §5), on the painted car: one light plane per headlamp, just in front of the car's
-// own lens, drawn by one shader in the mockup lamp's units (docs/intro-ref/ignition-mockup.dc.html). The rig follows
-// the model's lens (lensfit.js): its brow, its bottom edge, and two halo rings centred between them, sized so the
-// lens cuts only their tops and bottoms.
-//   - unlit (§3): grey rings at 0.09, the strip at 0.07, the brow line, a highlight along the lens top, pin-points and
-//     dome highlights on the projectors;
-//   - lit (§5): per guide a near-white core, a saturated tube and a soft bloom (the rings, the bottom strip and the
-//     LED brow along the top); a coloured wash inside the lens (brightest along the bottom), faint fluting and a ring
-//     reflection in the cover; inside the lamp, where the light is made, a white-hot projector lens in each ring, its
-//     faceted reflector bowl and the LEDs as discrete points; the glare streak;
-//   - the lid: an upper eyelid parallel to the lens brow (mirrored on the right lamp), feathered, applied to every lit
-//     layer in the shader, so the bloom pass (threshold 1) only ever sees the uncovered light;
-//   - the light is drawn only on the model's own lens and housing (stencil), and outside them only a halo at 3 % of
-//     the lamp's brightness;
-//   - the light leaving each lens: a soft cone forward and a little down through the mist, on with the beams.
+// The ignition intro's eyes (spec 5A, Krish's rework after phase 2), on the painted car: one light plane per
+// headlamp, just in front of the car's own lens, drawn by one shader in the rig's units. As in the references
+// (docs/intro-ref/Headlight-lamp-light.png lit, engine_not_started.png off):
+//   - two bright rings per lamp, fitted to the model's lens (lensfit.js): complete at their bottom and sides, only
+//     their top cut by the lens's brow; a near-white core, a saturated tube in the health colour, a tight bloom;
+//   - inside each ring the projector lens, dark glass with a faint blue tint and glow (the blue accent), and the
+//     reflector bowl lit by the ring; a chrome strip below the rings catching their light;
+//   - engine off: nothing glows; thin crisp white catch-lines along the upper side of each ring guide, the lens's
+//     top edge and the chrome strip, and a pin-point on each projector;
+//   - the wake: each ring lights from its bottom up both sides; the ring nearest the car's centre first, the outer
+//     one a moment later (wake.js), so the lamp wakes diagonally; both lamps together;
+//   - the light is drawn only on the model's own lamp (stencil), and outside it only a halo at 3 % of the lamp's
+//     brightness; where it lands, it is the floor's (floor.js: the pool along each lamp's aim).
 // Lamps the model doesn't name (or doesn't have) get the same rig at a place derived from the car's box.
 //
-// createLamps({ paint, centre, fwd, width, height, length }) -> { group, update(t, colors, reduced), onScreen(camera,
-//   W, H), dispose() }. t = seconds since the eyes started opening (< 0: shut, unlit).
+// createLamps({ paint, centre, fwd, width, height, length }) -> { group, lamps, update(t, colors, reduced),
+//   onScreen(camera, W, H), dispose() }. t = seconds since the wake started (< 0 or null: engine off).
 import * as THREE from 'three';
-import { beamAt, flareAt, lidAt, lidOffset, litAt, swellAt } from './lid.js';
+import { OUTER_DELAY, ringFill } from './wake.js';
 import { fitLens } from './lensfit.js';
 
 const LAMP = /^(light_front_|headlights?-frame)/;
@@ -28,9 +26,7 @@ const CX = (LENS.x0 + LENS.x1) / 2, CY = (LENS.y0 + LENS.y1) / 2;
 const HALF_W = 260, HALF_H = 140;
 /** The mockup's lens, for a lamp without usable meshes: brow, bottom, rings (x, y, r). */
 const MOCKUP_FIT = { x0: 62, x1: 331, top: [83, 233, 318, 284], bot: [92, 301, 311, 326], h: 90,
-  rings: [{ x: 134, y: 274, r: 45 }, { x: 256, y: 295, r: 51 }] };
-/** The right eye opens 30 ms after the left (spec §5: "if it looks more alive"). */
-const RIGHT_LAG = 0.03;
+  rings: [{ x: 134, y: 262, r: 34 }, { x: 256, y: 284, r: 36 }] };
 /** The halo outside the lamp, as a share of the lamp's own brightness (Krish: about 3 %). */
 const HALO = 0.03;
 
@@ -43,156 +39,108 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
-// shared by the lamp and its halo: the fitted lens and the lid
+// shared by the lamp and its halo: the fitted lens and the wake
 const common = /* glsl */ `
 uniform vec3 uCore, uTube, uBloom;
-uniform vec3 uR1, uR2;          // the rings: x, y, r
+uniform vec3 uR1, uR2;          // the rings (outer, inner): x, y, r
 uniform vec4 uTop, uBot;        // the lens brow and bottom edge: x0, y0, x1, y1
 uniform vec2 uX;                // the lens's x range
 uniform float uH;               // the lens's height
-uniform float uOn, uLit, uSwell, uOffset, uFeather;
+uniform float uFill1, uFill2;   // the rings' wake, 0..1 (outer, inner)
+uniform float uLit;             // overall brightness of the lit layers
 varying vec2 vP;
+#define PI 3.14159265
 float lineY(vec4 L, float x) { return L.y + (x - L.x) * (L.w - L.y) / (L.z - L.x); }
 float sdSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
 float band(float d, float w) { return 1.0 - smoothstep(w * 0.5 - 0.55, w * 0.5 + 0.55, d); }
 float soft(float d, float sigma) { return exp(-(d * d) / (2.0 * sigma * sigma)); }
-// the lid: its edge runs parallel to the brow; uOffset is in the mockup's units (its lens was 96 tall)
-float lidAt(vec2 p) {
-  float k = uH / 96.0;
-  float edge = lineY(uTop, p.x) + uOffset * k;
-  return smoothstep(edge - uFeather * k, edge + uFeather * k, p.y);
-}`;
+// the angle up the ring from its bottom (0) to its top (PI), the same on both sides
+float upAngle(vec2 p, vec2 c) { return atan(abs(p.x - c.x), p.y - c.y); }
+// how much of a ring is lit at this angle, its wake at fill f: from the bottom up both sides, a soft head
+float wakeMask(float a, float f) { float h = f * PI * 1.03; return f <= 0.0 ? 0.0 : 1.0 - smoothstep(h - 0.14, h + 0.02, a); }
+float wakeHead(float a, float f) { float h = f * PI * 1.03; return f <= 0.0 || f >= 1.0 ? 0.0 : soft(a - h + 0.05, 0.1); }`;
 
 const fragmentShader = /* glsl */ `
 ${common}
-uniform float uFlareA, uFlareSx;
 
 void main() {
   vec2 p = vP;
   float W = uX.y - uX.x;
   float topY = lineY(uTop, p.x), botY = lineY(uBot, p.x);
-  // the lens's interior (the stencil is its true outline; this softens the wash towards its edges)
   float inLens = smoothstep(-1.5, 1.5, p.y - topY) * smoothstep(-1.5, 1.5, botY - p.y) * smoothstep(-2.0, 2.0, p.x - uX.x) * smoothstep(-2.0, 2.0, uX.y - p.x);
-  float sy = clamp((p.y - topY) / max(botY - topY, 1.0), 0.0, 1.0);
+  float belowBrow = smoothstep(-0.8, 0.8, p.y - (topY + 0.03 * uH));    // the brow cuts the rings' tops straight
 
   vec2 c1 = uR1.xy, c2 = uR2.xy;
   float R1 = uR1.z, R2 = uR2.z;
   float l1 = length(p - c1), l2 = length(p - c2);
   float d1 = abs(l1 - R1), d2 = abs(l2 - R2);
-  float dr = min(d1, d2);
-  // the strip along the bottom edge and the LED brow along the top, inset from the edges
-  vec2 sa = vec2(uX.x + 0.1 * W, 0.0), sb = vec2(uX.y - 0.06 * W, 0.0);
-  sa.y = lineY(uBot, sa.x) - 0.13 * uH; sb.y = lineY(uBot, sb.x) - 0.13 * uH;
-  vec2 ba = vec2(uX.x + 0.12 * W, 0.0), bb = vec2(uX.y - 0.08 * W, 0.0);
-  ba.y = lineY(uTop, ba.x) + 0.11 * uH; bb.y = lineY(uTop, bb.x) + 0.11 * uH;
-  float ds = sdSeg(p, sa, sb), db = sdSeg(p, ba, bb);
-  float ss = clamp(dot(p - sa, sb - sa) / dot(sb - sa, sb - sa), 0.0, 1.0);
-  float sbw = clamp(dot(p - ba, bb - ba) / dot(bb - ba, bb - ba), 0.0, 1.0);
-  float pr1 = 0.29 * R1, pr2 = 0.29 * R2;   // the projector lenses
+  float a1 = upAngle(p, c1), a2 = upAngle(p, c2);
+  float pr1 = 0.3 * R1, pr2 = 0.3 * R2;              // the projector lenses
+  // the chrome strip below the rings
+  vec2 sa = vec2(uX.x + 0.08 * W, 0.0), sb = vec2(uX.y - 0.04 * W, 0.0);
+  sa.y = lineY(uBot, sa.x) - 0.06 * uH; sb.y = lineY(uBot, sb.x) - 0.06 * uH;
+  float ds = sdSeg(p, sa, sb);
+  float sk = clamp(dot(p - sa, sb - sa) / dot(sb - sa, sb - sa), 0.0, 1.0);
 
-  // ---- unlit: light catching the dark lamp (always there, under the lit layers)
-  vec3 grey = vec3(0.82, 0.84, 0.88);
-  vec3 col = grey * inLens * (0.09 * band(dr, 2.4) + 0.07 * band(ds, 2.0) + 0.05 * band(db, 1.6));
-  float pin = max(1.0 - smoothstep(1.2, 2.4, length(p - c1 + 0.1 * R1)), 1.0 - smoothstep(1.3, 2.6, length(p - c2 + 0.1 * R2)));
-  col += vec3(0.32) * pin;
-  // a crescent of the room on each projector's dome
-  float dome = max(soft(length((p - c1 + vec2(0.1, 0.13) * R1) * vec2(1.0, 1.8)), 0.07 * R1), soft(length((p - c2 + vec2(0.1, 0.13) * R2) * vec2(1.0, 1.8)), 0.07 * R2));
-  col += vec3(0.05) * dome;
-  float proj = max(1.0 - smoothstep(pr1 - 1.5, pr1, l1), 1.0 - smoothstep(pr2 - 1.5, pr2, l2));
-  col += vec3(0.022, 0.023, 0.027) * proj;
-  vec2 ta = vec2(uX.x + 0.08 * W, lineY(uTop, uX.x + 0.08 * W) + 0.04 * uH), tb = vec2(uX.x + 0.82 * W, lineY(uTop, uX.x + 0.82 * W) + 0.04 * uH);
+  // ---- engine off: thin crisp catch-lines, nothing glows (ref engine_not_started.png)
+  float upper1 = smoothstep(1.6, 2.2, a1) * (1.0 - smoothstep(2.75, 3.05, a1));   // the upper flanks of a ring
+  float upper2 = smoothstep(1.6, 2.2, a2) * (1.0 - smoothstep(2.75, 3.05, a2));
+  vec3 col = vec3(0.85, 0.87, 0.9) * 0.22 * belowBrow * (band(d1, 0.9) * upper1 + band(d2, 0.9) * upper2);
+  vec2 ta = vec2(uX.x + 0.1 * W, lineY(uTop, uX.x + 0.1 * W) + 0.05 * uH), tb = vec2(uX.x + 0.86 * W, lineY(uTop, uX.x + 0.86 * W) + 0.05 * uH);
   float tk = clamp(dot(p - ta, tb - ta) / dot(tb - ta, tb - ta), 0.0, 1.0);
-  col += vec3(1.0) * band(sdSeg(p, ta, tb), 1.4) * (tk < 0.35 ? tk / 0.35 : 1.0 - (tk - 0.35) / 0.65) * 0.2;
-  col *= 1.0 - 0.85 * uOn;                              // the lit layers take over
+  col += vec3(0.18) * band(sdSeg(p, ta, tb), 0.9) * smoothstep(0.0, 0.2, tk) * (1.0 - smoothstep(0.7, 1.0, tk));
+  col += vec3(0.14) * band(ds, 1.0) * (0.4 + 0.6 * pow(0.5 + 0.5 * cos(6.28318 * sk * 3.0), 2.0));
+  float pin = max(1.0 - smoothstep(0.8, 1.8, length(p - c1 + vec2(0.16, 0.2) * pr1)), 1.0 - smoothstep(0.8, 1.8, length(p - c2 + vec2(0.16, 0.2) * pr2)));
+  col += vec3(0.3) * pin;
+  float on = max(uFill1, uFill2);
+  col *= 1.0 - 0.7 * on;                                 // the light takes over
 
-  // ---- lit, under the lid
-  float lid = lidAt(p);
-  float k = lid * uOn * uLit * uSwell;
-  if (k > 0.0005) {
-    float g1 = clamp(((p.x - c1.x) + (p.y - c1.y)) / (4.0 * R1) + 0.5, 0.0, 1.0);
-    float g2 = clamp(((p.x - c2.x) + (p.y - c2.y)) / (4.0 * R2) + 0.5, 0.0, 1.0);
-    float core = max(band(d1, 1.2) * mix(0.5, 1.0, g1), band(d2, 1.2) * mix(0.5, 1.0, g2)) + 0.9 * band(ds, 1.1) + 0.75 * band(db, 1.0);
-    float tube = max(max(band(dr, 3.2), band(ds, 3.0)), 0.8 * band(db, 2.4));
-    float bloom = 0.75 * max(max(soft(dr, 2.8), soft(ds, 2.8)), 0.8 * soft(db, 2.4));
-    float wash = 0.42 * max(1.0 - smoothstep(0.0, 1.3 * R1, l1), 1.0 - smoothstep(0.0, 1.3 * R2, l2));
-    float stripA = sy < 0.72 ? 0.16 * sy / 0.72 : mix(0.16, 0.5, (sy - 0.72) / 0.28);
-    vec3 stripC = sy < 0.72 ? uBloom : mix(uBloom, uTube, (sy - 0.72) / 0.28);
-    float fluting = 0.05 * (0.5 + 0.5 * sin(p.y * 1.1)) * (1.0 - sy);
-    float refl = 0.2 * max(soft(abs(length(p - c1 - 5.0) - R1), 1.4), soft(abs(length(p - c2 - 5.0) - R2), 1.4));
-    // the guides are cut by the lens's brow and bottom: ")(" arcs, as in ref 01
-    vec3 lit = inLens * (uCore * core * 4.2 + uTube * tube * 2.4 + uBloom * bloom * 0.9
-             + uBloom * (wash + fluting) * 1.4 + stripC * stripA * 1.4 + uTube * refl * 1.6);
-    // inside the lamp: the projectors (white-hot centre, thin rim), the reflector bowls with their facets, the LEDs
-    float hot = max(soft(l1, 0.07 * R1), soft(l2, 0.07 * R2));
-    float prRim = max(band(abs(l1 - pr1), 1.2), band(abs(l2 - pr2), 1.2));
-    float a1 = atan(p.y - c1.y, p.x - c1.x), a2 = atan(p.y - c2.y, p.x - c2.x);
-    float bowl1 = smoothstep(pr1 - 0.5, pr1 + 0.5, l1) * (1.0 - smoothstep(pr1, R1 - 3.0, l1)) * (0.7 + 0.3 * cos(a1 * 12.0));
-    float bowl2 = smoothstep(pr2 - 0.5, pr2 + 0.5, l2) * (1.0 - smoothstep(pr2, R2 - 3.0, l2)) * (0.7 + 0.3 * cos(a2 * 12.0));
-    float led = band(ds, 2.4) * pow(0.5 + 0.5 * cos(6.28318 * ss * 18.0), 6.0) + band(db, 2.0) * pow(0.5 + 0.5 * cos(6.28318 * sbw * 22.0), 6.0);
-    float domeLit = max(soft(length((p - c1 + vec2(0.1, 0.13) * R1) * vec2(1.0, 1.8)), 0.06 * R1), soft(length((p - c2 + vec2(0.1, 0.13) * R2) * vec2(1.0, 1.8)), 0.06 * R2));
-    lit += uCore * hot * 5.0 + uTube * prRim * 1.6 + uBloom * max(bowl1, bowl2) * 0.35 + uCore * led * 2.5 + uCore * domeLit * 0.8;
-    col += lit * k;
-  }
-
-  // ---- the glare: a thin anamorphic streak in the tube colour across the lamp, along its lower third
-  if (uFlareA > 0.001) {
-    float fy = mix(lineY(uTop, p.x), lineY(uBot, p.x), 0.66);
-    float dy = abs(p.y - fy);
-    float fx = abs(p.x - 0.5 * (uX.x + uX.y)) / (0.78 * W * max(uFlareSx, 0.001));
-    col += (uTube * band(dy, 2.0) * 2.6 + uBloom * soft(dy, 7.0) * 0.55) * max(0.0, 1.0 - fx) * uFlareA * lid;
+  // ---- lit: the rings wake from the bottom (ref Headlight-lamp-light.png)
+  if (on > 0.0005) {
+    float m1 = wakeMask(a1, uFill1), m2 = wakeMask(a2, uFill2);
+    float h1 = wakeHead(a1, uFill1), h2 = wakeHead(a2, uFill2);
+    float core = band(d1, 1.7) * (m1 + 0.6 * h1) + band(d2, 1.7) * (m2 + 0.6 * h2);
+    float tube = band(d1, 4.6) * m1 + band(d2, 4.6) * m2;
+    float bloom = soft(d1, 3.2) * m1 + soft(d2, 3.2) * m2;
+    vec3 lit = belowBrow * (uCore * core * 4.5 + uTube * tube * 2.6 + uBloom * bloom * 0.9);
+    // inside each ring: the reflector bowl lit by the ring, the projector's blue-tinted glass, its highlight
+    float bowl = uFill1 * (1.0 - smoothstep(pr1, R1 - 2.5, l1)) * smoothstep(pr1 - 0.5, pr1 + 0.5, l1)
+               + uFill2 * (1.0 - smoothstep(pr2, R2 - 2.5, l2)) * smoothstep(pr2 - 0.5, pr2 + 0.5, l2);
+    float glass = uFill1 * (1.0 - smoothstep(pr1 - 1.0, pr1, l1)) * (0.25 + 0.75 * l1 / pr1)
+                + uFill2 * (1.0 - smoothstep(pr2 - 1.0, pr2, l2)) * (0.25 + 0.75 * l2 / pr2);
+    float rim = uFill1 * band(abs(l1 - pr1), 1.3) + uFill2 * band(abs(l2 - pr2), 1.3);
+    float spec = uFill1 * soft(length(p - c1 + vec2(0.2, 0.25) * pr1), 0.09 * pr1) + uFill2 * soft(length(p - c2 + vec2(0.2, 0.25) * pr2), 0.09 * pr2);
+    // the glass: mostly dark, a deep blue tint brightest towards its rim (the light it catches from the ring)
+    vec3 blue = vec3(0.16, 0.32, 1.0);
+    lit += inLens * (uBloom * bowl * 0.1 + blue * glass * 0.14 + uTube * rim * 0.6 + vec3(1.0) * spec * 1.1);
+    // the chrome strip, catching the rings' light
+    lit += inLens * uTube * band(ds, 2.2) * 0.55 * on * (0.55 + 0.45 * pow(0.5 + 0.5 * cos(6.28318 * sk * 3.0), 2.0));
+    col += lit * uLit;
   }
   gl_FragColor = vec4(col, 0.0);
 }`;
 
-// Outside the model's lamp only (stencil): a faint halo, 3 % of the lamp's brightness, falling off from the lens.
+// Outside the model's lamp only (stencil): a faint halo, 3 % of the lamp's brightness, falling off from the lit
+// rings themselves (not from the lens outline: the sedan's lens wraps round the corner, so its outline reaches past
+// what the lamp covers on screen, and a halo measured from it filled that as a box).
 const haloShader = /* glsl */ `
 ${common}
 uniform float uHalo;
 void main() {
   vec2 p = vP;
-  float topY = lineY(uTop, p.x), botY = lineY(uBot, p.x);
-  float d = max(max(topY - p.y, p.y - botY), max(uX.x - p.x, p.x - uX.y));     // how far outside the lens
-  vec2 q = vec2(clamp(p.x, uX.x, uX.y), clamp(p.y, topY, botY));                // the nearest lens point, for the lid
-  float k = lidAt(q) * uOn * uLit * uSwell;
-  float g = exp(-max(d, 0.0) / (0.22 * uH));
-  gl_FragColor = vec4((uTube * 2.4 + uCore) * uHalo * g * k, 0.0);
+  float g = 0.0;
+  for (int i = 0; i < 2; i++) {
+    vec3 R = i == 0 ? uR1 : uR2;
+    float f = i == 0 ? uFill1 : uFill2;
+    float d = abs(length(p - R.xy) - R.z);
+    g = max(g, exp(-d / (0.3 * R.z)) * wakeMask(upAngle(p, R.xy), f));
+  }
+  gl_FragColor = vec4((uTube * 2.6 + uCore) * uHalo * g * uLit, 0.0);
 }`;
 
-// The light leaving each lens (Krish, after phase 2): an open cone from the lens, forward and a little down, drawn
-// additively as a soft sheet. Brightest where the eye looks through it (facing ratio), falling off with distance,
-// broken up by the mist flowing sideways, and gone below the floor. Not raymarching (spec §8).
-const BEAM_LEN = 3.2, BEAM_SPREAD = (11 * Math.PI) / 180, BEAM_DIP = (7 * Math.PI) / 180;
-const beamVertex = /* glsl */ `
-varying float vT;
-varying vec3 vWorld, vNormal;
-void main() {
-  vT = clamp(-position.y / ${BEAM_LEN.toFixed(1)}, 0.0, 1.0);
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  vWorld = w.xyz;
-  vNormal = normalize(mat3(modelMatrix) * normal);
-  gl_Position = projectionMatrix * viewMatrix * w;
-}`;
-const beamFragment = /* glsl */ `
-uniform vec3 uBloom;
-uniform float uOn, uTime;
-varying float vT;
-varying vec3 vWorld, vNormal;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-void main() {
-  if (uOn < 0.001) discard;
-  vec3 v = normalize(cameraPosition - vWorld);
-  float facing = abs(dot(normalize(vNormal), v));
-  float fall = pow(max(1.0 - vT, 0.0), 2.6) * smoothstep(0.0, 0.05, vT);   // max: pow of a negative is NaN, and bloom spreads NaN over the frame
-  vec2 q = vWorld.xz * 1.3 + vec2(uTime * 0.09, 0.0);
-  float mist = 0.55 + 0.45 * (0.6 * noise(q) + 0.4 * noise(q * 2.7 + 3.1));
-  float floorFade = smoothstep(0.0, 0.35, vWorld.y);
-  gl_FragColor = vec4(uBloom * pow(facing, 1.4) * fall * mist * floorFade * uOn * 0.3, 0.0);
-}`;
+// The lamps' aim (forward and a little down): the floor's light pool falls along it (floor.js). No visible shafts:
+// in the references the light shows only where it lands.
+const BEAM_DIP = (7 * Math.PI) / 180;
 
 /** The model's lens and housing meshes write 1 to the stencil buffer (scene.js); the light planes draw only there. */
 export const LAMP_STENCIL = {
@@ -269,7 +217,7 @@ export function findLamps(paint, { centre, fwd, right, width, height, length }) 
 
 /**
  * The lamp's lens vertices on the lamp plane, in the rig's units (x from the outer end inwards, y down). The lens and
- * its insides (light_front_*), not the housing around them, which is taller: the rings must be cut by the lens.
+ * its insides (light_front_*), not the housing around them, which is taller.
  */
 function projectLamp(L, right, px, maxPoints = 6000) {
   const xy = [];
@@ -311,53 +259,33 @@ export function createLamps({ paint, centre, fwd, width, height, length }) {
       uR2: { value: new THREE.Vector3(fit.rings[1].x, fit.rings[1].y, fit.rings[1].r) },
       uTop: { value: new THREE.Vector4(...fit.top) }, uBot: { value: new THREE.Vector4(...fit.bot) },
       uX: { value: new THREE.Vector2(fit.x0, fit.x1) }, uH: { value: fit.h },
-      uOn: { value: 0 }, uLit: { value: 0.86 }, uSwell: { value: 1 }, uOffset: { value: 84 }, uFeather: { value: 9 },
+      uFill1: { value: 0 }, uFill2: { value: 0 }, uLit: { value: 1 },
     });
     const g = new THREE.PlaneGeometry(2 * HALF_W * px, 2 * HALF_H * px);
     const m = new THREE.ShaderMaterial({
-      vertexShader, fragmentShader,
-      uniforms: { ...lensUniforms(), uFlareA: { value: 0 }, uFlareSx: { value: 0 } },
-      ...ADDITIVE,
-      ...stencilTest(THREE.EqualStencilFunc),              // only on the model's own headlamp: no bleed past it
+      vertexShader, fragmentShader, uniforms: lensUniforms(),
+      ...ADDITIVE, ...stencilTest(THREE.EqualStencilFunc),     // only on the model's own headlamp: no bleed past it
     });
     const hm = new THREE.ShaderMaterial({
-      vertexShader, fragmentShader: haloShader,
-      uniforms: { ...lensUniforms(), uHalo: { value: HALO } },
-      ...ADDITIVE,
-      ...stencilTest(THREE.NotEqualStencilFunc),           // only around it: the faint halo
+      vertexShader, fragmentShader: haloShader, uniforms: { ...lensUniforms(), uHalo: { value: HALO } },
+      ...ADDITIVE, ...stencilTest(THREE.NotEqualStencilFunc),  // only around it: the faint halo
     });
     const pos = new THREE.Vector3().addScaledVector(right, L.r).addScaledVector(up, L.y).addScaledVector(fwd, L.front + 0.004);
-    const plane = (mat, name, order) => {
+    const plane = (mat, name) => {
       const mesh = new THREE.Mesh(g, mat);
       mesh.name = name;
       mesh.quaternion.setFromRotationMatrix(basis);
       mesh.position.copy(pos);                             // just in front of the lamp's glass
-      mesh.renderOrder = order;
+      mesh.renderOrder = 10;
       mesh.frustumCulled = false;
       group.add(mesh);
-      return mesh;
     };
-    plane(m, `ignition-eye-${L.side < 0 ? 'l' : 'r'}`, 10);
-    plane(hm, `ignition-halo-${L.side < 0 ? 'l' : 'r'}`, 10);
+    plane(m, `ignition-eye-${L.side < 0 ? 'l' : 'r'}`);
+    plane(hm, `ignition-halo-${L.side < 0 ? 'l' : 'r'}`);
     mats.push(m, hm); geoms.push(g);
 
-    // the light leaving the lens: apex on the lens, opening forward and a little down
-    const cg = new THREE.ConeGeometry(BEAM_LEN * Math.tan(BEAM_SPREAD), BEAM_LEN, 48, 1, true).translate(0, -BEAM_LEN / 2, 0);
-    const cm = new THREE.ShaderMaterial({
-      vertexShader: beamVertex, fragmentShader: beamFragment,
-      uniforms: { uBloom: { value: new THREE.Color() }, uOn: { value: 0 }, uTime: { value: 0 } },
-      ...ADDITIVE, side: THREE.DoubleSide,
-    });
-    const cone = new THREE.Mesh(cg, cm);
-    cone.name = `ignition-beam-${L.side < 0 ? 'l' : 'r'}`;
     const dir = fwd.clone().multiplyScalar(Math.cos(BEAM_DIP)).addScaledVector(up, -Math.sin(BEAM_DIP)).normalize();
-    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
-    cone.position.copy(pos).addScaledVector(fwd, 0.01);
-    cone.renderOrder = 11;
-    cone.frustumCulled = false;
-    group.add(cone);
-    mats.push(cm); geoms.push(cg);
-    return { L, lamp: [m, hm], cm, pos };
+    return { L, lamp: [m, hm], pos, dir };
   });
   if (import.meta.env?.DEV) {
     console.info('[ignition] lamps:', found.map((L, i) => {
@@ -368,40 +296,29 @@ export function createLamps({ paint, centre, fwd, width, height, length }) {
 
   const lin = { core: new THREE.Color(), tube: new THREE.Color(), bloom: new THREE.Color() };
   let key = '';
-  /** t: seconds since the eyes started opening (< 0 or null: unlit). */
+  /** t: seconds since the wake started (< 0 or null: engine off). */
   function update(t, colors, reduced = false) {
     const c = colors ?? { core: '#FFFFFF', tube: '#E6EEFF', bloom: '#C9DBFF' };
     const k = `${c.core}${c.tube}${c.bloom}`;
     if (k !== key) { key = k; lin.core.set(c.core); lin.tube.set(c.tube); lin.bloom.set(c.bloom); }
+    const off = t == null || t < 0;
+    // reduced motion: no sweep, both rings fade on together in 0.3 s
+    const inner = off ? 0 : reduced ? Math.min(1, t / 0.3) : ringFill(t, 0);
+    const outer = off ? 0 : reduced ? inner : ringFill(t, OUTER_DELAY);
     for (const e of eyes) {
-      const b = e.cm.uniforms;
-      b.uBloom.value.copy(lin.bloom);
-      b.uTime.value = performance.now() / 1000;
-      const te = e.L.side > 0 ? t - RIGHT_LAG : t;
-      const f = t != null && t >= 0 && !reduced ? flareAt(te) : null;
-      b.uOn.value = t == null || t < 0 ? 0 : reduced ? Math.min(1, t / 0.3) : beamAt(t);
       for (const mat of e.lamp) {
         const u = mat.uniforms;
         u.uCore.value.copy(lin.core); u.uTube.value.copy(lin.tube); u.uBloom.value.copy(lin.bloom);
-        if (t == null || t < 0) { u.uOn.value = 0; u.uOffset.value = 84; if (u.uFlareA) u.uFlareA.value = 0; continue; }
-        if (reduced) {                                     // no blink: the eyes fade on in 0.3 s, already narrowed
-          u.uOn.value = Math.min(1, t / 0.3); u.uOffset.value = lidOffset(0.95); u.uLit.value = 1; u.uSwell.value = 1;
-          if (u.uFlareA) { u.uFlareA.value = 0.3 * u.uOn.value; u.uFlareSx.value = 0.85; }
-          continue;
-        }
-        u.uOn.value = 1;
-        u.uOffset.value = lidOffset(lidAt(te));
-        u.uLit.value = litAt(te);
-        u.uSwell.value = swellAt(te);
-        if (u.uFlareA) { u.uFlareA.value = f.a; u.uFlareSx.value = f.sx; }
+        u.uFill1.value = outer;                            // uR1 is the outer ring, uR2 the one nearest the centre
+        u.uFill2.value = inner;
       }
     }
   }
 
   const v = new THREE.Vector3();
-  /** Each lamp's centre on screen in CSS px, and the car's width there (for the DOM beams and floor spill). */
+  /** Each lamp's centre on screen in CSS px, and the car's width there. */
   function onScreen(camera, W, H) {
-    const at = (p) => { v.copy(p).project(camera); return { x: (v.x + 1) * W / 2, y: (1 - v.y) * H / 2 }; };
+    const at = (p) => { v.copy(p).applyMatrix4(group.matrixWorld).project(camera); return { x: (v.x + 1) * W / 2, y: (1 - v.y) * H / 2 }; };
     const a = at(new THREE.Vector3().copy(centre).addScaledVector(right, -width / 2));
     const b = at(new THREE.Vector3().copy(centre).addScaledVector(right, width / 2));
     return { lamps: eyes.map((e) => at(e.pos)), carW: Math.abs(b.x - a.x) };
@@ -412,5 +329,7 @@ export function createLamps({ paint, centre, fwd, width, height, length }) {
     geoms.forEach((g) => g.dispose());
     group.removeFromParent();
   }
-  return { group, update, onScreen, dispose };
+  /** Each lamp's position and aim in the car's frame, for the floor's light pool. */
+  const lamps = eyes.map((e) => ({ pos: e.pos.clone(), dir: e.dir.clone() }));
+  return { group, lamps, update, onScreen, dispose };
 }

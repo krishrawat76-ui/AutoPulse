@@ -3,8 +3,9 @@
 //
 // fitLens(xy) takes the lamp meshes' vertices projected onto the lamp plane, in the rig's units (x from the lamp's
 // outer end towards the car's centre, y down), and returns the lens outline as two lines (its brow and its bottom
-// edge) over an x range, and where the two halo rings sit: centred between the lines, sized so the lens cuts only
-// their tops and bottoms (the ")(" arcs of ref 01), never their sides.
+// edge) over an x range, and where the two halo rings sit. As in ref Headlight-lamp-light.png: each ring complete
+// at its bottom and sides (inside the lens, with a margin), only its top cut by the brow (about a third of r above
+// it), with a gap between the two.
 
 const pct = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))))];
 
@@ -35,10 +36,11 @@ export function fitLens(xy) {
   const ring = (u) => {
     const x = x0 + u * W;
     const t = yOn(top, x), btm = yOn(bot, x), h = btm - t;
-    // a little taller than the lens (it cuts the top and bottom), never wider than the room on either side: the
-    // rings sit at 27 % and 71 % of the lens, so up to 0.2 W fits between them and the ends with a gap
-    const r = Math.max(0.35 * h, Math.min(0.58 * h, 0.2 * W));
-    return { x, y: (t + btm) / 2, r };
+    // the bottom a margin above the lens bottom, the top 35 % of r above the brow: y + r = btm - m, y - r = t - 0.35 r.
+    // Never wider than the room on either side: the rings sit at 27 % and 71 % of the lens, so up to 0.2 W fits.
+    const m = 0.08 * h;
+    const r = Math.max(0.3 * h, Math.min((h - m) / 1.65, 0.2 * W));
+    return { x, y: btm - m - r, r };
   };
   const h = ((a.bot - a.top) + (b.bot - b.top)) / 2;
   return { x0, x1, top, bot, h, rings: [ring(0.27), ring(0.71)] };

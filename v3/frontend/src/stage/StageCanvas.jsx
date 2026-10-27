@@ -309,7 +309,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     camera.lookAt(r.target);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    S.screen = I.ctl.lampsOnScreen(W, H);               // the page's beams and floor spill sit under the lamps
+    S.screen = I.ctl.lampsOnScreen(W, H);               // the lamps on screen (e2e frames; the HUD, phase 5)
     return true;
   }
 

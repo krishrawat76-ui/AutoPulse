@@ -15,6 +15,11 @@ rules all hold here.
 | `04_gloss_and_reflections.png` | The paint once the car is close: a glossy black clearcoat with long soft highlights on the bonnet, and the lamp colour reflecting on nearby panels. |
 | `05_mood_dark_front_eyes.png` | Overall mood: near-total darkness, the body only where light catches it. **Do not copy this car's grille, badge or light shape.** It's another brand's design. Our car keeps its own grille and the AutoPulse badge. |
 | `06_mist_motion_strip.png` | How the mist moves: low ground fog streaming sideways, wispy and streaky, with occasional puffs rolling in from the side. |
+| `Headlight-lamp-light.png` | **The lit lamp (Krish's rework, 27 Oct, supersedes `01` / `02` and the mockup's lamp).** Two bright rings per lamp, complete at their bottom and sides, only their top cut straight by the housing; a projector lens with a faint blue tint inside each ring; a chrome strip below. Krish asked for this shape as it is, waiving the no-copy rule above for the lamp. |
+| `engine_not_started.png` | **Engine off (rework).** The car nearly invisible; only thin, crisp white catch-lines along the lamp guides and edges. Nothing glows. |
+
+**Rework (Krish, 27 Oct, after phase 2), "the wolf out of the dark":** §3's lamps, §5 and §6 below are replaced by
+§5R. The rest of the spec holds.
 
 Krish will add three screenshots of the mockup: `08_mockup_engine_off.png`, `09_mockup_eyes_open.png`,
 `10_mockup_rolled_in.png`. Match their framing and light levels.
@@ -77,7 +82,27 @@ Krish will add three screenshots of the mockup: `08_mockup_engine_off.png`, `09_
 - **Catch** = live rpm ≥ 500 for 0.5 s. Then go to §5.
 - **No catch within 8 s:** headline `Didn't start. Try again.`, back to the hold.
 
-## 5. The eyes: villain blink (2.4 s)
+## 5R. The rework: wake, approach, floor (replaces §5 and §6; §3's framing and lamps)
+- **Engine off:** the car further back (its width ~32 % of the viewport) and nearly invisible: the room's light on
+  the body is cut to a trace, so only the lamps' catch-lines read (`engine_not_started.png`).
+- **The lamps** (`Headlight-lamp-light.png`): two rings per lamp, fitted to the model's own lens (`lensfit.js`):
+  bottom and sides complete inside the lens, only the top cut by its brow. Near-white core, saturated tube in the
+  health colour, a tight bloom. Inside each ring a projector lens (dark glass, faint blue tint, a highlight) and its
+  reflector bowl; a chrome strip below. No brow LED, no bottom strip, no lid, no glare streak, no light shafts. The
+  light is drawn only on the model's lamp (stencil); outside it only a halo at 3 % of the lamp's brightness.
+- **The wake** (instead of the blink, `wake.js`): each ring lights from its bottom up both sides over 0.7 s; the
+  ring nearest the car's centre first, the outer one 90 ms later, so the lamp wakes diagonally. Both lamps together.
+  Reduced motion: both rings fade on in 0.3 s.
+- **The approach:** 0.9 s after the wake the car rolls toward the camera over 3.8 s, a gentle start and a long
+  deceleration (`cubic-bezier(.42,0,.18,1)`), no bounce, wheels turning with the distance, to ~50 % of the width.
+  The camera stays and only turns to keep the car in place. The body emerges from the dark as it comes (the room's
+  light rises with the approach).
+- **The floor:** wet concrete that reflects the lamps (a blurred mirror) and catches their light in a pool in the
+  health colour along each lamp's aim and under the bumper, fading out a few metres from the car. It only adds
+  light, so the DOM mist behind the canvas still shows.
+- The mist parts and the overlay steps aside while the car rolls (`ign-rolled`, `is-hero`), back when it stops.
+
+## 5. The eyes: villain blink (2.4 s) (superseded by §5R)
 
 **Lamp construction** on the painted sedan
 - Locate the lamp lens meshes in the GLB (log the node names). If the model has no usable lens, add our own lens
@@ -141,7 +166,7 @@ Krish will add three screenshots of the mockup: `08_mockup_engine_off.png`, `09_
 - **The beams switch on:** coloured, not white. They're spot lights in the bloom colour aimed forward and down, so
   the floor and the mist in front (§8) light up in the health colour.
 
-## 6. Roll-in (2.8 s)
+## 6. Roll-in (2.8 s) (superseded by §5R; its paint notes still apply)
 - From about 0.6 s after the glare: the car drives toward the camera and stops at about 80 % of the frame (the
   mockup's `scale(.8)`; the lamps must stay fully in frame).
 - `cubic-bezier(.3,.05,.15,1)`. The wheels turn to match the distance travelled. **No bounce** on stopping.

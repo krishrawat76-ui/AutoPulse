@@ -3,8 +3,11 @@
 // Only a dim top rim light and a faint cool glow far in front catch it: the roofline, the bonnet's leading edge, the
 // badge and the lamp lens edges. The lamps are unlit, dark glass. The room itself (black, mist, grain) is DOM around
 // the transparent canvas (Mist.jsx).
-// Phase 2, the eyes (§5): the lamp rig (lamps.js) on the lenses; S.eyesAt (a performance.now() time) starts the
-// villain blink, in the health colours S.colors.
+// Krish's rework after phase 2, "the wolf out of the dark": engine off, the car further back and nearly invisible,
+// only the lamps' catch-lines; S.eyesAt (a performance.now() time) starts the wake (lamps.js, wake.js), in the
+// health colours S.colors; then the car rolls out of the dark toward the camera (a gentle start, a long
+// deceleration, the wheels turning with the distance), emerging as it comes, its light pooling on a wet floor that
+// reflects it (floor.js). The camera stays put. Events through S.emit: 'roll' when it starts, 'rolled' when it stops.
 //
 // createIgnition({ gl, scene, camera, type, geo }) -> { ready, update(now, W, H, S) -> pose, render(dt), setSize,
 //   lampsOnScreen(W, H), detach(), dispose() }. `geo` is the x-ray car's geometry (geometryOf): the painted model
@@ -14,11 +17,17 @@ import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect,
 import { forgetScene, loadScene } from '../../stage/carModel.js';
 import { distanceForWidth } from './framing.js';
 import { LAMP_STENCIL, createLamps } from './lamps.js';
-import { straightenFrontWheels } from './wheels.js';
+import { createFloor } from './floor.js';
+import { straightenFrontWheels, wheelSpinner } from './wheels.js';
+import { approach, emergeAt, glowAt } from './wake.js';
 
 const FOV = 30;
-/** The car's width as a share of the viewport in the hold (the mockup's scale(.5) start). */
-export const HOLD_WIDTH = 0.45;
+/** The car's width as a share of the viewport in the hold, far back in the dark (Krish: further than the mockup). */
+export const HOLD_WIDTH = 0.32;
+/** ... and where it stops after rolling in (the lamps stay well inside the frame). */
+export const NEAR_WIDTH = 0.5;
+/** The room's light on the body: engine off (only catch-lines read) -> fully emerged. */
+const ENV_OFF = 0.1, ENV_ON = 0.42, RIM_OFF = 0.04, RIM_ON = 0.12;
 /** Where the car's centre sits on screen (fraction of the height from the top). */
 const HOLD_Y = 0.55;
 
@@ -94,25 +103,33 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
   pmrem.dispose();
   room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   scene.environment = env;
-  scene.environmentIntensity = 0.35;
-  // a dim top rim light, from above and a little behind: the roofline and the bonnet's top edge
-  const rim = new THREE.DirectionalLight('#E6EBF5', 0.08);
+  scene.environmentIntensity = ENV_OFF;
+  // the car, its lamps and their cones roll together; the floor and the camera stay
+  const car = new THREE.Group();
+  car.name = 'ignition-car';
+  group.add(car);
+  // a dim top rim light, from above and a little behind: the roofline and the bonnet's top edge (it rides with the car)
+  const rim = new THREE.DirectionalLight('#E6EBF5', RIM_OFF);
   rim.position.copy(centre).addScaledVector(fwd, -2.5).add(new THREE.Vector3(0, 6, 0));
   rim.target.position.copy(centre);
-  group.add(rim, rim.target);
+  car.add(rim, rim.target);
+  const floor = createFloor({ ground: min.y, hidden: (o) => /^ignition-halo-/.test(o.name) });
+  group.add(floor.mesh);
 
 
   // ---- post: bloom (only emissive layers, which go over 1.0) and ACES; 4x MSAA, half-float
   // a stencil buffer: the lamps' light is drawn only where the model's own lens and housing are (lamps.js)
   const composer = new EffectComposer(gl, { frameBufferType: THREE.HalfFloatType, multisampling: 4, stencilBuffer: true });
   composer.addPass(new RenderPass(scene, camera));
-  // a tight bloom: the glow stays close to the lamps (spec §5), it doesn't wash over the bodywork
-  const bloom = new BloomEffect({ luminanceThreshold: 1, luminanceSmoothing: 0.15, mipmapBlur: true, intensity: 0.9, radius: 0.42 });
+  // a tight bloom: the glow stays close to the lamps (spec §5), it doesn't wash over the bodywork; the threshold is
+  // above the paint's brightest glints (badge, grille), below the lamps' cores and tubes
+  const bloom = new BloomEffect({ luminanceThreshold: 1.35, luminanceSmoothing: 0.15, mipmapBlur: true, intensity: 0.9, radius: 0.42 });
   composer.addPass(new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
 
   // ---- the painted car
   let paint = null;
   let lamps = null;
+  let wheels = null;
   const mats = [];
   const url = `/models/paint/${type}.glb`;
   const ready = loadScene(url).then((gltf) => {
@@ -136,29 +153,55 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
     // the models' front wheels are modelled steered: straight ahead for the head-on shots
     const turned = straightenFrontWheels(paint, side);
     if (import.meta.env?.DEV) console.info('[ignition] front wheels straightened (deg):', JSON.stringify(turned));
-    // every material on the car fades out below the sills (cloned, so the shared GLB stays untouched)
+    wheels = wheelSpinner(paint, fwd);
+    // every material on the car fades out low down (cloned, so the shared GLB stays untouched): into the dark and
+    // the mist, but low enough that the car still stands on the floor
     const faded = new Map();
     paint.traverse((o) => {
       if (!o.isMesh) return;
       const swap = (m) => {
-        if (!faded.has(m)) { const c = m.clone(); fadeBottom(c, height * 0.04, height * 0.3); faded.set(m, c); mats.push(c); }
+        if (!faded.has(m)) { const c = m.clone(); fadeBottom(c, min.y + height * 0.02, min.y + height * 0.2); faded.set(m, c); mats.push(c); }
         return faded.get(m);
       };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
-    group.add(paint);
+    car.add(paint);
     lamps = createLamps({ paint, centre, fwd, width, height, length });
-    group.add(lamps.group);
+    car.add(lamps.group);
   });
 
   // the hold pose: head-on along the car's forward axis, the camera a little above the bonnet
   const pose = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: FOV, sx: 0, sy: 0 };
   const half = (Math.abs(fwd.x) * size.x + Math.abs(fwd.z) * size.z) / 2;
+  const front = new THREE.Vector3();
+  const lampsWorld = [];
+  let rolling = 0;                                    // 0 still, 1 rolling ('roll' sent), 2 stopped ('rolled' sent)
   function update(now, W, H, S) {
-    lamps?.update(S?.eyesAt != null ? (now - S.eyesAt) / 1000 : null, S?.colors, S?.reduced);
+    // S.debugT: a fixed time, to check a beat's frame (e2e)
+    const t = S?.debugT ?? (S?.eyesAt != null ? (now - S.eyesAt) / 1000 : null);
+    lamps?.update(t, S?.colors, S?.reduced);
+    // the camera holds the far framing; the car rolls toward it, to the near framing
     const d = distanceForWidth(width, HOLD_WIDTH, W, H) + half * 0.45;   // the widest part sits ahead of the centre
-    pose.target.set(centre.x, height * 0.42, centre.z);
-    pose.pos.copy(pose.target).addScaledVector(fwd, d).setY(height * 0.42 + d * Math.tan(0.06));
+    const dNear = distanceForWidth(width, NEAR_WIDTH, W, H) + half * 0.45;
+    const a = t == null ? 0 : S?.reduced ? (t > 0.3 ? 1 : 0) : approach(t);
+    const moved = (d - dNear) * a;
+    car.position.copy(fwd).multiplyScalar(moved);
+    wheels?.spin(moved);
+    // out of the dark: the room's light on the body comes up as the car comes close
+    const e = t == null ? 0 : S?.reduced ? a : emergeAt(t);
+    scene.environmentIntensity = ENV_OFF + (ENV_ON - ENV_OFF) * e;
+    rim.intensity = RIM_OFF + (RIM_ON - RIM_OFF) * e;
+    if (lamps) {
+      car.updateMatrixWorld();
+      lamps.lamps.forEach((L, i) => { lampsWorld[i] = { pos: car.localToWorld(L.pos.clone()), dir: L.dir }; });
+      front.copy(centre).addScaledVector(fwd, half * 0.8 + moved).setY(min.y);
+      floor.update(lampsWorld, front, S?.colors, t == null ? 0 : S?.reduced ? Math.min(1, t / 0.3) : glowAt(t));
+    }
+    if (rolling === 0 && a > 0) { rolling = 1; S?.emit?.('roll'); }
+    if (rolling === 1 && a >= 1) { rolling = 2; S?.emit?.('rolled'); }
+    // the camera stays where it stood; it only turns to keep the car where it was on screen as it comes
+    pose.pos.set(centre.x, height * 0.42, centre.z).addScaledVector(fwd, d).setY(height * 0.42 + d * Math.tan(0.06));
+    pose.target.set(centre.x, height * 0.42, centre.z).addScaledVector(fwd, moved);
     pose.fov = FOV;
     pose.sx = W / 2;
     pose.sy = HOLD_Y * H;
@@ -166,7 +209,7 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
   }
 
   function render(dt) { composer.render(dt); }
-  function setSize(W, H) { composer.setSize(W, H); }
+  function setSize(W, H) { composer.setSize(W, H); floor.setSize(W, H); }
   /** The lamps on screen (CSS px) and the car's width there, once the model is in; else null. */
   function lampsOnScreen(W, H) { return lamps ? lamps.onScreen(camera, W, H) : null; }
 
@@ -189,6 +232,7 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
     composer.dispose();
     lamps?.dispose();
     lamps = null;
+    floor.dispose();
     if (paint) forgetScene(url);
     paint = null;
   }
