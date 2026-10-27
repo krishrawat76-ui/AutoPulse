@@ -322,6 +322,24 @@ Spec §5R (`docs/intro-ref/TORQUETWIN_V5_IGNITION_INTRO.md`). Still behind `/das
   - Only the sedan was checked; the other models' lens fits are untested.
   - The detailed sedan (subdivision on) is still waiting on the Sketchfab source.
 
+## Spec 5A phase 3 and Krish's second review: start, angel eyes, the metal body (27 Oct 2026)
+
+- **Start → crank → catch** (`Ignition.jsx`, `crank.js` tested): a completed hold makes the vehicle laptop's own
+  start call (`POST /vapi/control {ignition:true}`); copy `… · cranking` / `Waiting for a pulse…` / live rpm; the
+  lamps wake once the live link holds 500 rpm for 0.5 s (`Pulse found.`); no catch in 8 s → `Didn't start. Try
+  again.`; a refused call (another laptop) → `Start it on the vehicle laptop.`, still waiting for the catch. An
+  engine already running, or started from the vehicle laptop, wakes the lamps from the hold. Tested for real with
+  the vehicle node: engine off, hold Start, caught in 1.47 s, lamps woke, car rolled in, no page errors.
+- **Angel eyes:** each ring one even, solid line in the health colour with a soft edge (the white core in a
+  coloured tube read as neon); the 3 % halo is gone (it bled past the car); tighter bloom (0.7, radius 0.3); the
+  rings fitted to the lens's front-facing part only (vertex normals), so none sits on the part wrapping round the
+  corner.
+- **The metal body:** a dark studio for the clearcoat (overhead softbox along the car, side strips, the low front
+  and high rear strips), up to 0.9 as the car comes close; a light ahead of each lamp in its colour, so the bumper,
+  grille and bonnet edge catch the lamps.
+- **Checks:** frames engine off → wake → approach in red and white; frame time 7.0 ms average, 12.2 ms p95, 24 ms
+  worst (1440 × 900, RTX 4060); `npm test` 85 / 85, typecheck and build OK, `pytest` 72 passed, 3 skipped.
+
 ## Spec 5B Part A: the black boxes (27 Oct 2026)
 
 The full bisect is in `docs/BLACKBOX_BISECT.md`.

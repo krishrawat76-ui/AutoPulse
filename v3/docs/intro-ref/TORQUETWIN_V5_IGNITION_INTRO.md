@@ -87,9 +87,12 @@ Krish will add three screenshots of the mockup: `08_mockup_engine_off.png`, `09_
   the body is cut to a trace, so only the lamps' catch-lines read (`engine_not_started.png`).
 - **The lamps** (`Headlight-lamp-light.png`): two rings per lamp, fitted to the model's own lens (`lensfit.js`):
   bottom and sides complete inside the lens, only the top cut by its brow. Near-white core, saturated tube in the
-  health colour, a tight bloom. Inside each ring a projector lens (dark glass, faint blue tint, a highlight) and its
-  reflector bowl; a chrome strip below. No brow LED, no bottom strip, no lid, no glare streak, no light shafts. The
-  light is drawn only on the model's lamp (stencil); outside it only a halo at 3 % of the lamp's brightness.
+  health colour, a tight bloom. Angel eyes: each ring one even, solid line of light in its colour with a soft edge,
+  not a white core in a coloured tube. Inside each ring a projector lens (dark glass, faint blue tint, a highlight)
+  and its reflector bowl; a chrome strip below. No brow LED, no bottom strip, no lid, no glare streak, no light
+  shafts. The light is drawn only on the model's lamp (stencil); nothing bleeds past it but a tight bloom.
+- **The metal body:** a dark studio for the clearcoat (long softboxes overhead, at the sides, low in front, high
+  behind) that rises as the car comes close; the lamps' own colour on the bumper, grille and bonnet edge.
 - **The wake** (instead of the blink, `wake.js`): each ring lights from its bottom up both sides over 0.7 s; the
   ring nearest the car's centre first, the outer one 90 ms later, so the lamp wakes diagonally. Both lamps together.
   Reduced motion: both rings fade on in 0.3 s.

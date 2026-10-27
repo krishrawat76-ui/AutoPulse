@@ -2,6 +2,11 @@
 //   - registers the intro with the stage (store.intro, kind 'ignition'), which draws the car (scene.js);
 //   - draws the room around the canvas (Mist.jsx) and the overlay: brand, live rpm, Skip, the eyebrow with the health
 //     chip, the headline, and the Start control (hold 0.6 s, or hold Space) or Pair when no car is paired;
+//   - starts the engine (spec §4): a completed hold makes the vehicle laptop's own start call (POST /vapi/control,
+//     as its Start button does); the lamps wake the moment the live link reports a catch (500 rpm held 0.5 s);
+//     no catch in 8 s: "Didn't start"; a dashboard that may not start the engine (another laptop: the vehicle node
+//     refuses, or there is no /vapi) says so and keeps waiting for the vehicle laptop to start it;
+//   - an engine already running on arrival wakes the lamps straight away;
 //   - ends on Skip / Esc: the cockpit, the car as it really is (lights off with the engine off).
 // Every state comes from live data: running = the vehicle reports rpm; the colour = the cockpit's severity rung.
 import { useEffect, useRef, useState } from 'react';
@@ -13,6 +18,7 @@ import { ladder } from '../../copy/ladder.js';
 import { HANDOFF } from '../../content/handoff.ts';
 import { lastCar } from '../Intro.jsx';
 import { ignitionColors } from './colors.js';
+import { catchDetector } from './crank.js';
 import { MistBack, MistDefs, MistFront } from './Mist.jsx';
 import './ignition.css';
 
@@ -33,8 +39,14 @@ export default function Ignition({ onPair }) {
   const [arming, setArming] = useState(false);
   const [over, setOver] = useState(false);
   const [hero, setHero] = useState(false);            // the overlay steps aside while the car rolls in
+  // hold | cranking (start sent) | refused (this screen may not start it) | failed (no catch in 8 s) | caught
+  const [phase, setPhase] = useState('hold');
   const armT = useRef(null);
   const handlers = useRef(() => {});
+  const watch = useRef({ d: catchDetector({ timeout: Infinity }), t0: performance.now() });
+  const live = useRef(null);                          // the latest rpm, for the catch watch between renders
+  const ready = useRef(false);                        // the car is in: the wake can play
+  const pendingEyes = useRef(false);
 
   // register with the stage before its lazy chunk mounts
   useState(() => {
@@ -59,13 +71,18 @@ export default function Ignition({ onPair }) {
   const openEyes = () => {
     const S = stage?.intro;
     if (!S || S.finished || S.eyesAt != null) return;
+    if (!ready.current) { pendingEyes.current = true; return; }   // the car isn't in yet: wake on 'ready'
     S.phase = 'eyes';
     S.eyesAt = performance.now();
     stage.wake();
   };
   handlers.current = (name) => {
     if (name === 'skipped' || name === 'done') finish();
-    if (name === 'ready' && DEV_EYES) setTimeout(openEyes, 1200);
+    if (name === 'ready') {
+      ready.current = true;
+      if (pendingEyes.current) openEyes();
+      else if (DEV_EYES) setTimeout(openEyes, 1200);
+    }
     // the car rolls in: the mist parts around it and the overlay steps aside; back when it stops
     if (name === 'roll') { root().classList.add('ign-rolled'); setHero(true); }
     if (name === 'rolled') setHero(false);
@@ -89,25 +106,62 @@ export default function Ignition({ onPair }) {
     armT.current = setTimeout(() => { armT.current = null; setArming(false); onStarted(); }, HOLD_MS);
   };
   const disarm = () => { if (armT.current) { clearTimeout(armT.current); armT.current = null; } setArming(false); };
-  const onStarted = () => { /* spec §4, phase 3: call the vehicle's start endpoint, then wait for the engine to catch */ };
+  /** A completed hold: the vehicle laptop's own start call, then wait for the engine to catch (spec §4). */
+  const onStarted = () => {
+    if (phase === 'cranking' || phase === 'caught') return;
+    setPhase('cranking');
+    watch.current = { d: catchDetector(), t0: performance.now() };
+    fetch('/vapi/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ignition: true }) })
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); })
+      .catch(() => {
+        // not this laptop's engine to start (the vehicle node only takes it from its own laptop): wait for it
+        watch.current = { d: catchDetector({ timeout: Infinity }), t0: performance.now() };
+        setPhase((p) => (p === 'cranking' ? 'refused' : p));
+      });
+  };
+
+  // dev only: ?ignOff=1 shows the engine-off hold while the vehicle runs (screenshots against the references); a
+  // press of Start lifts it, so the real start can still be tried
+  const forceOff = import.meta.env.DEV && new URLSearchParams(location.search).has('ignOff') && phase === 'hold';
+  const liveRpm = latest?.row?.ignition && !forceOff ? Math.round(latest.row.rpm ?? 0) : 0;
+  live.current = liveRpm;
+  // the catch watch: the live link's rpm, checked ten times a second (its updates come a few times a second).
+  // From the hold too: an engine started from the vehicle laptop, or already running, wakes the lamps the same way.
+  useEffect(() => {
+    if (phase === 'caught' || over || DEV_EYES) return undefined;
+    const id = setInterval(() => {
+      const r = watch.current.d.feed((performance.now() - watch.current.t0) / 1000, live.current);
+      if (r === 'caught') { setPhase('caught'); openEyes(); }
+      else if (r === 'timeout') { setPhase('failed'); watch.current = { d: catchDetector({ timeout: Infinity }), t0: performance.now() }; }
+    }, 100);
+    return () => clearInterval(id);
+  }, [phase, over]);
 
   if (over) return null;
   const v = latest?.vehicle || link.vehicle;
   const unpaired = link.state === 'unpaired' && !latest;
   const type = v?.car_type ?? lastCar();
-  const rpm = latest?.row?.ignition && !(import.meta.env.DEV && new URLSearchParams(location.search).has('ignOff')) ? Math.round(latest.row.rpm ?? 0) : 0;
+  const rpm = liveRpm;
   const L = ladder(latest);
   const c = ignitionColors(DEV_RUNG ?? L?.rung ?? 'none');
   if (stage?.intro) stage.intro.colors = c;            // the lamps light in the cockpit's severity colour
-  // dev only: ?ignOff=1 shows the engine-off hold while the vehicle runs (screenshots against the references)
-  const forceOff = import.meta.env.DEV && new URLSearchParams(location.search).has('ignOff');
   const running = !!latest?.row?.ignition && !forceOff;
 
-  const eyebrow = unpaired ? 'No car paired · nothing streaming'
-    : `${carName(type)}${v?.unit != null ? ` · unit ${v.unit}` : ''} · ${running ? 'running' : 'engine off · last check'}`;
-  const headline = unpaired ? 'No car paired' : HOLD_HEADLINE;
-  const sub = unpaired ? 'Pair this dashboard with a vehicle laptop to start its engine from here.'
-    : 'Hold Start, or hold Space. The lights come on the moment the car reports rpm.';
+  const car = `${carName(type)}${v?.unit != null ? ` · unit ${v.unit}` : ''}`;
+  const r = rpm.toLocaleString('en-US');
+  const COPY = {
+    hold: [`${car} · ${running ? 'running' : 'engine off · last check'}`, HOLD_HEADLINE,
+      'Hold Start, or hold Space. The lights come on the moment the car reports rpm.'],
+    cranking: [`${car} · cranking`, 'Waiting for a pulse…', `Cranking · ${r} rpm · the lights wait for the engine to catch.`],
+    refused: [`${car} · engine off`, 'Start it on the vehicle laptop.',
+      'This screen can’t start the engine. The lights come on the moment the car reports rpm.'],
+    failed: [`${car} · engine off`, 'Didn’t start. Try again.', 'Hold Start, or hold Space.'],
+    caught: [`${car} · running`, 'Pulse found.', `Idle at ${r} rpm · opening the cockpit.`],
+  };
+  const [eyebrow, headline, sub] = unpaired
+    ? ['No car paired · nothing streaming', 'No car paired', 'Pair this dashboard with a vehicle laptop to start its engine from here.']
+    : COPY[phase];
+  const busy = phase === 'cranking' || phase === 'caught';
 
   // outside the shell (which the intro hides): straight into <body>
   return createPortal(
@@ -137,7 +191,8 @@ export default function Ignition({ onPair }) {
               <button className="ign-pair" type="button" onClick={onPair}>Pair</button>
             ) : (
               <>
-                <button className={`ign-start${arming ? ' is-arming' : ''}`} type="button" aria-label="Hold to start the engine"
+                <button className={`ign-start${arming ? ' is-arming' : ''}${busy ? ' is-armed' : ''}`} type="button" aria-label="Hold to start the engine"
+                  disabled={busy}
                   onPointerDown={arm} onPointerUp={disarm} onPointerLeave={disarm} onPointerCancel={disarm}
                   onKeyDown={(e) => { if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) arm(); } }}
                   onKeyUp={(e) => { if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); disarm(); } }}>

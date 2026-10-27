@@ -17,7 +17,7 @@ const SHADER = {
     textureMatrix: { value: null },
     uPool: { value: new THREE.Color() },
     uGlow: { value: 0 },
-    uRefl: { value: 0.22 },
+    uRefl: { value: 0.16 },
     uL0: { value: new THREE.Vector3() }, uL1: { value: new THREE.Vector3() },
     uD0: { value: new THREE.Vector2(1, 0) }, uD1: { value: new THREE.Vector2(1, 0) },
     uCar: { value: new THREE.Vector3() },
@@ -65,14 +65,15 @@ const SHADER = {
       // the mirror, blurred through its mipmaps (smooth even for a small bright lamp; sparse taps scatter it into
       // speckles), more away from the contact with the car, plus a few taps to soften the mip steps
       float k = clamp(fromCar / 4.0, 0.0, 1.0);
-      float bias = mix(1.5, 4.5, k);
-      float rad = (0.004 + 0.01 * k) * vUv.w;
+      float bias = mix(1.5, 3.5, k);
+      float rad = (0.006 + 0.02 * k) * vUv.w;
       vec3 refl = texture2DProj(tDiffuse, vUv, bias).rgb;
-      for (int i = 0; i < 4; i++) {
-        float a = float(i) * 1.5708 + 0.785;
-        refl += texture2DProj(tDiffuse, vUv + vec4(vec2(cos(a), sin(a)) * rad, 0.0, 0.0), bias).rgb;
+      for (int i = 0; i < 8; i++) {
+        float a = float(i) * 0.7854 + 0.39;
+        float s = i < 4 ? 0.5 : 1.0;
+        refl += texture2DProj(tDiffuse, vUv + vec4(vec2(cos(a), sin(a)) * rad * s, 0.0, 0.0), bias).rgb;
       }
-      refl /= 5.0;
+      refl /= 9.0;
       float under = exp(-pow(distance(q, uCar.xz), 2.0) / (2.0 * 0.8 * 0.8));
       float light = (pool(q, uL0, uD0) + pool(q, uL1, uD1)) * 0.16 + under * 0.08;
       vec3 col = refl * uRefl * wet + uPool * light * uGlow * grit * (0.75 + 0.25 * wet);
