@@ -369,6 +369,29 @@ edge light, with thick bright rings that nearly touch (kept as a reference only,
 - **Checks:** frames engine off → wake → approach in red and white; the real start again (caught in 1.47 s, no page
   errors); 7.0 ms average, 12.2 ms p95; `npm test` 86 / 86, typecheck and build OK.
 
+## Spec 5D: the ignition screen's look, six look-dev rounds (27 Oct 2026)
+
+Spec `docs/intro-ref/TORQUETWIN_V5D_IGNITION_LOOK.md`; references in `docs/5d-reference/`, rounds in `docs/5d/`
+(`round-N.md` scored on the frozen `?lookdev=1&state=cranking` frame and on the real end of the roll-in).
+- **Model (§2.1):** sedan.glb 1.97 MB, ~110k triangles, 124 meshes, 17 materials; coupe.glb 1.53 MB, ~114k
+  triangles, 84 meshes, 10 materials; both meshopt, smooth normals, separate front-lamp meshes, no outline pass (the
+  "strokes" were my fresnel edge light, now gone). No `hero-coupe.glb`; the intro always uses our coupé (Krish).
+- **Lamps:** our own units over the model's (whose lamp meshes take the body paint), sized from the car (24 % ×
+  10 % of its width) at the model lamps' outer edges: a slanted housing, a recessed smoked-chrome interior behind a
+  bevelled rim (real depth and parallax while rolling), two thick crisp rings, small dark projectors, the LED eyebrow.
+- **Light:** a black studio, two soft strips above the wings and two vertical strips front-left/right; paint
+  `#07080a` / 0.2 / 0.3 / clearcoat 1; ACES at 0.9; bloom 0.9 / 0.85 / 0.45; no floor.
+- **Smoke:** ~120 canvas-noise sprites in three layers, soft against the car's depth (a half-resolution pre-pass),
+  drifting left to right; the DOM fog is gone (vignette and grain stay).
+- **Framing:** the roll-in stops at 40 % of the width, the lamp line ~56 %, the bumper bottom ~76 %.
+- **Text:** 5D §7 sizes and greys.
+- **Checks:** all 12 checklist items ✅ in round 6 on both frames (notes in `round-6.md`); 6.1 ms average frame time
+  through wake and roll-in (1440 × 900, RTX 4060); a full real run (hold → Start → crank → catch in 0.95 s → wake →
+  roll-in, `docs/5d/fullrun-*.png`), no page errors; `npm test` 87 / 87, typecheck and build OK, `pytest` unchanged.
+  The HUD → dashboard step (phase 5) is not built yet.
+- **Still short of the target:** the coupé's softer, smaller nose and grille; the edge highlights fainter than the
+  target's; the smoke more even than its billows.
+
 ## Spec 5B Part A: the black boxes (27 Oct 2026)
 
 The full bisect is in `docs/BLACKBOX_BISECT.md`.
