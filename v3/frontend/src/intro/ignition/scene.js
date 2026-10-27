@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { forgetScene, loadScene } from '../../stage/carModel.js';
 import { distanceForWidth } from './framing.js';
-import { LAMP_STENCIL, createLamps } from './lamps.js';
+import { BODY_STENCIL, LAMP_STENCIL, createLamps } from './lamps.js';
 import { createFloor } from './floor.js';
 import { straightenFrontWheels, wheelSpinner } from './wheels.js';
 import { approach, emergeAt, glowAt, ringFill } from './wake.js';
@@ -30,9 +30,11 @@ export const NEAR_WIDTH = 0.5;
 // Krish's target: pitch-black, the body a ghost-like silhouette, only razor-sharp glints even close up
 const ENV_OFF = 0.1, ENV_ON = 0.34, RIM_OFF = 0.03, RIM_ON = 0.07;
 /** The lamps' own light on the bodywork right around them, at full wake (cd): a faint, local gleam on the bumper. */
-const LAMP_SPILL = 0.1;
-/** The edge light along the car's silhouette (the glossy-metal outline of the target): a trace engine off -> full. */
-const EDGE_OFF = 0.22, EDGE_ON = 0.55;
+// Krish's target (his second screenshot): the highlights come from the lamps, not the room. The body stays near-black;
+// the lamps' own light catches the bonnet's edge above them, the fenders and the bumper beside them, in their colour.
+const LAMP_SPILL = 0.7;
+/** The edge light along the car's silhouette: only a trace (the roofline and mirrors barely read in the target). */
+const EDGE_OFF = 0.12, EDGE_ON = 0.16;
 /** Where the car's centre sits on screen (fraction of the height from the top). */
 const HOLD_Y = 0.55;
 
@@ -196,7 +198,14 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
     paint.traverse((o) => {
       if (!o.isMesh) return;
       const swap = (m) => {
-        if (!faded.has(m)) { const c = m.clone(); fadeBottom(c, min.y + height * 0.02, min.y + height * 0.2, edge); faded.set(m, c); mats.push(c); }
+        if (!faded.has(m)) {
+          const c = m.clone();
+          fadeBottom(c, min.y + height * 0.02, min.y + height * 0.2, edge);
+          // everything that isn't the lamp clears the stencil where it ends up in front: lamp parts hidden behind the
+          // bonnet would otherwise leave their mark, and the lamp's light would draw over the bonnet there
+          if (m !== lens) Object.assign(c, BODY_STENCIL);
+          faded.set(m, c); mats.push(c);
+        }
         return faded.get(m);
       };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
@@ -204,10 +213,11 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
     car.add(paint);
     lamps = createLamps({ paint, centre, fwd, width, height, length });
     car.add(lamps.group);
-    // the lamps' light on the panels around them: a small light just ahead of each lamp, in its colour
+    // the lamps' light on the panels around them: a short-reach light just ahead of and a little above each lamp, in
+    // its colour, so the bonnet's edge above it, the fender beside it and the bumper below catch it
     for (const L of lamps.lamps) {
-      const p = new THREE.PointLight('#ffffff', 0, 1.1, 2);
-      p.position.copy(L.pos).addScaledVector(fwd, 0.18);
+      const p = new THREE.PointLight('#ffffff', 0, 0.95, 2);
+      p.position.copy(L.pos).addScaledVector(fwd, 0.22).add(new THREE.Vector3(0, 0.06, 0));
       car.add(p);
       spills.push(p);
     }
