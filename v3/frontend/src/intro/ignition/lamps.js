@@ -76,7 +76,7 @@ void main() {
   float l1 = length(p - c1), l2 = length(p - c2);
   float d1 = abs(l1 - R1), d2 = abs(l2 - R2);
   float a1 = upAngle(p, c1), a2 = upAngle(p, c2);
-  float pr1 = 0.3 * R1, pr2 = 0.3 * R2;              // the projector lenses
+  float pr1 = 0.36 * R1, pr2 = 0.36 * R2;            // the projector lenses
   // the chrome strip below the rings
   vec2 sa = vec2(uX.x + 0.08 * W, 0.0), sb = vec2(uX.y - 0.04 * W, 0.0);
   sa.y = lineY(uBot, sa.x) - 0.06 * uH; sb.y = lineY(uBot, sb.x) - 0.06 * uH;
@@ -102,10 +102,11 @@ void main() {
     float m1 = wakeMask(a1, uFill1) * uLevel1, m2 = wakeMask(a2, uFill2) * uLevel2;
     float h1 = wakeHead(a1, uFill1) * uLevel1, h2 = wakeHead(a2, uFill2) * uLevel2;
     float f1 = uFill1 * uLevel1, f2 = uFill2 * uLevel2;
-    vec3 guide = mix(uTube, uCore, 0.3);
-    float line = soft(d1, 1.5) * (m1 + 0.5 * h1) + soft(d2, 1.5) * (m2 + 0.5 * h2);
-    float glow = soft(d1, 4.0) * m1 + soft(d2, 4.0) * m2;
-    vec3 lit = belowBrow * (guide * line * 3.4 + uBloom * glow * 0.3);
+    // a thick, solid band (about 14 % of the ring's radius across), bright, a thin soft edge: the target's rings
+    vec3 guide = mix(uTube, uCore, 0.35);
+    float line = (1.0 - smoothstep(0.05 * R1, 0.085 * R1, d1)) * (m1 + 0.4 * h1) + (1.0 - smoothstep(0.05 * R2, 0.085 * R2, d2)) * (m2 + 0.4 * h2);
+    float glow = soft(d1, 0.09 * R1) * m1 + soft(d2, 0.09 * R2) * m2;
+    vec3 lit = belowBrow * (guide * line * 3.0 + uBloom * glow * 0.3);
     // inside each ring: the reflector bowl lit by the ring, the projector's blue-tinted glass, its highlight
     float bowl = f1 * (1.0 - smoothstep(pr1, R1 - 2.5, l1)) * smoothstep(pr1 - 0.5, pr1 + 0.5, l1)
                + f2 * (1.0 - smoothstep(pr2, R2 - 2.5, l2)) * smoothstep(pr2 - 0.5, pr2 + 0.5, l2);
