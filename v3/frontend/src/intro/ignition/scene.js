@@ -19,7 +19,7 @@ import { distanceForWidth } from './framing.js';
 import { BODY_STENCIL, LAMP_STENCIL, createLamps } from './lamps.js';
 import { createFloor } from './floor.js';
 import { straightenFrontWheels, wheelSpinner } from './wheels.js';
-import { approach, emergeAt, glowAt, ringFill } from './wake.js';
+import { approach, emergeAt, glowAt } from './wake.js';
 
 const FOV = 30;
 /** The car's width as a share of the viewport in the hold, far back in the dark (Krish: further than the mockup). */
@@ -30,9 +30,9 @@ export const NEAR_WIDTH = 0.5;
 // Krish's target: pitch-black, the body a ghost-like silhouette, only razor-sharp glints even close up
 const ENV_OFF = 0.1, ENV_ON = 0.34, RIM_OFF = 0.03, RIM_ON = 0.07;
 /** The lamps' own light on the bodywork right around them, at full wake (cd): a faint, local gleam on the bumper. */
-// Krish's target (his second screenshot): the highlights come from the lamps, not the room. The body stays near-black;
-// the lamps' own light catches the bonnet's edge above them, the fenders and the bumper beside them, in their colour.
-const LAMP_SPILL = 0.7;
+// Krish's target: the body's highlights are the room's dim light (neutral), never the lamps' light bleeding onto the
+// paint. The health colour stays inside the lamps; the room gives the bonnet corners, fender tops and mirrors a
+// soft grey gleam (darkRoom's front softbox).
 /** The edge light along the car's silhouette: only a trace (the roofline and mirrors barely read in the target). */
 const EDGE_OFF = 0.12, EDGE_ON = 0.16;
 /** Where the car's centre sits on screen (fraction of the height from the top). */
@@ -102,6 +102,9 @@ function darkRoom(fwd, side) {
   // (Krish's target: "no broad, soft, or diffuse light is hitting the paint")
   const top = strip(0.09, 7, '#EEF1F6', 3.2, new THREE.Vector3(0, 5.5, 0), new THREE.Vector3(0, 0, 0));
   top.rotation.z = Math.atan2(fwd.z, fwd.x) + Math.PI / 2;
+  // a dim, broad light above and ahead of the car: the room's own light, the soft grey gleam on the bonnet's front
+  // corners, the fender tops and the mirror caps in Krish's target
+  strip(5, 1.6, '#D8DEE8', 0.55, fwd.clone().multiplyScalar(3.2).setY(4.2), new THREE.Vector3(0, 0.7, 0));
   // thin side lines, a little ahead of the car: the mirror caps, the grille edges, the fender shoulders
   for (const s of [-1, 1]) {
     strip(0.07, 3.2, '#E3E8F0', 2.0, side.clone().multiplyScalar(4.5 * s).addScaledVector(fwd, 1.5).setY(1.6), new THREE.Vector3(0, 0.8, 0));
@@ -213,17 +216,7 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
     car.add(paint);
     lamps = createLamps({ paint, centre, fwd, width, height, length });
     car.add(lamps.group);
-    // the lamps' light on the panels around them: a short-reach light just ahead of and a little above each lamp, in
-    // its colour, so the bonnet's edge above it, the fender beside it and the bumper below catch it
-    for (const L of lamps.lamps) {
-      const p = new THREE.PointLight('#ffffff', 0, 0.95, 2);
-      p.position.copy(L.pos).addScaledVector(fwd, 0.22).add(new THREE.Vector3(0, 0.06, 0));
-      car.add(p);
-      spills.push(p);
-    }
   });
-  const spills = [];
-  const spillColor = new THREE.Color();
 
   // the hold pose: head-on along the car's forward axis, the camera a little above the bonnet
   const pose = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: FOV, sx: 0, sy: 0 };
@@ -247,9 +240,6 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
     scene.environmentIntensity = ENV_OFF + (ENV_ON - ENV_OFF) * e;
     rim.intensity = RIM_OFF + (RIM_ON - RIM_OFF) * e;
     edge.strength.value = EDGE_OFF + (EDGE_ON - EDGE_OFF) * e;
-    const lit = t == null ? 0 : S?.reduced ? Math.min(1, t / 0.3) : ringFill(t, 0);
-    if (S?.colors) spillColor.set(S.colors.tube);
-    for (const p of spills) { p.color.copy(spillColor); p.intensity = LAMP_SPILL * lit; }
     if (lamps) {
       car.updateMatrixWorld();
       lamps.lamps.forEach((L, i) => { lampsWorld[i] = { pos: car.localToWorld(L.pos.clone()), dir: L.dir }; });
