@@ -7,6 +7,7 @@ import PairDrawer from './components/PairDrawer.jsx';
 import Report from './components/Report.jsx';
 import { RailLink } from './components/LinkPill.jsx';
 import Bell from './components/notify/Bell.jsx';
+import TopBlur from './components/TopBlur.jsx';
 import { AlarmShape, PRIORITY, prio } from './components/hmi.jsx';
 import Ask from './assistant/Ask.jsx';
 import { goTo, spotlight } from './assistant/nav.js';
@@ -246,6 +247,7 @@ function Shell() {
           </button>
         </div>
       </header>
+      <TopBlur />
 
       {top && (
         <div className="banner" style={{ '--c': PRIORITY[topP].color }} role="alert">
