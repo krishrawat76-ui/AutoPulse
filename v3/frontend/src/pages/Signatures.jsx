@@ -6,11 +6,12 @@ import Heatmap from '../components/charts/Heatmap.jsx';
 import { VBars } from '../components/charts/Bars.jsx';
 import { Tabs } from '../components/ui.jsx';
 import BarPills from '../components/BarPills.jsx';
+import { DevIsland, RpmIsland, StateIsland } from '../components/islands.jsx';
 import { prio, prioColor } from '../components/hmi.jsx';
 import { Term } from '../components/Term.jsx';
 import { useLive } from '../live.jsx';
 import { baselineFor, labStore, sigAt, useLabStore } from './lab/labStore.js';
-import { contextShort, contextWords, onset } from './lab/derive.js';
+import { contextWords, onset } from './lab/derive.js';
 import Verdict from './lab/Verdict.jsx';
 import Detectors from './lab/Detectors.jsx';
 import { useDetails } from '../components/details.jsx';
@@ -179,8 +180,9 @@ function Lab({ modeTabs }) {
   return (
     <div className="lab">
       <BarPills>
-        <span className="hpill"><Term id="engineState" hover={`Normal is learned for each engine state; this one is ${contextWords(engine.context).toLowerCase()}.`}>{contextShort(engine.context)}</Term></span>
-        <span className="hpill"><span className="num">{Math.round(sig.rpm).toLocaleString('en-US')}</span> rpm</span>
+        {engine.context && <StateIsland context={engine.context} />}
+        <RpmIsland rpm={sig.rpm} />
+        {engine.anomaly != null && <DevIsland engine={engine} />}
         {engine.source === 'simulated' && <span className="hpill quiet"><Term id="illustrative" /></span>}
       </BarPills>
 

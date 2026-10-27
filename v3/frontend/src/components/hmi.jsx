@@ -1,7 +1,7 @@
 // Control-room building blocks (ISA-101 / High-Performance HMI, after TorqueTwin's design system):
 // priority shapes, linear gauges with a shaded normal band, band-backed sparklines, KPI and sensor tiles.
 // Grey while healthy; colour appears only with an alarm, and always with its shape and number.
-import { useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { placeTip, useChartHover } from './charts/useChartHover.js';
 
 export const PRIORITY = {
@@ -82,7 +82,9 @@ export function LinearGauge({ label, value, range, priority = null, compact = fa
  * how many seconds before now value i was read (from the history's clocks). Drawn in HTML over the stretched SVG,
  * through refs, so a dot stays round and nothing re-renders.
  */
-export function Sparkline({ values, range, priority = null, height = 40, threshold, ago, label = 'Trend' }) {
+/** `hot` (with `threshold`): the stretches above the threshold in that colour (spec 5C: the deviation pill). */
+export function Sparkline({ values, range, priority = null, height = 40, threshold, ago, label = 'Trend', hot }) {
+  const clipId = `spk-hot-${useId().replace(/[^a-z0-9]/gi, '')}`;
   const v = values.filter((x) => x != null && Number.isFinite(x));
   const [lo, hi] = range.scale;
   const W = 200;
@@ -127,6 +129,13 @@ export function Sparkline({ values, range, priority = null, height = 40, thresho
         {threshold !== undefined && <line x1="0" x2={W} y1={y(threshold)} y2={y(threshold)} stroke="var(--text-dim)" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
         {v.length > 1 && <polyline points={pts} fill="none" stroke={priority ? PRIORITY[priority].color : 'var(--trace)'} strokeWidth="1.25"
           vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
+        {hot && threshold !== undefined && v.length > 1 && (
+          <>
+            <clipPath id={clipId}><rect x="0" y="0" width={W} height={Math.max(0, y(threshold))} /></clipPath>
+            <polyline points={pts} fill="none" stroke={hot} strokeWidth="1.75" clipPath={`url(#${clipId})`}
+              vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          </>
+        )}
       </svg>
       <i ref={cross} className="spark-cross" style={{ display: 'none' }} />
       <i ref={dot} className="spark-dot" style={{ display: 'none', background: priority ? PRIORITY[priority].color : 'var(--trace)' }} />

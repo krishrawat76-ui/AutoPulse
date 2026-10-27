@@ -9,12 +9,12 @@ import { Tabs } from '../components/ui.jsx';
 import { Hint, Term } from '../components/Term.jsx';
 import { glossaryText } from '../copy/glossary.js';
 import BarPills from '../components/BarPills.jsx';
+import { DevIsland, RpmIsland, StateIsland } from '../components/islands.jsx';
 import CountUp from '../components/CountUp.jsx';
 import { carName } from '../cars.js';
 import { series, useLive } from '../live.jsx';
 import { Plot } from './Signatures.jsx';
 import Recorder from './lab/Recorder.jsx';
-import { contextShort, contextWords } from './lab/derive.js';
 import { useSize } from '../components/charts/useWidth.js';
 import { agreeText, displaySystems, displayZones, ladder, modelsOf, recognitionName } from '../copy/ladder.js';
 import { CarPins, useCarShot } from '../stage/stage.jsx';
@@ -157,13 +157,10 @@ export default function Overview() {
   return (
     <div className="ck">
       <BarPills>
-        {running && engine.context && (
-          <span className="hpill"><Term id="engineState" hover={`Normal is learned for each engine state; this one is ${contextWords(engine.context).toLowerCase()}.`}>{contextShort(engine.context)}</Term></span>
-        )}
-        <span className="row" data-spot="readouts" style={{ gap: 8 }}>
-          <span className="hpill"><span className="num"><CountUp value={row.speed_kph} /></span> km/h</span>
-          <span className="hpill"><span className="num"><CountUp value={row.rpm} /></span> rpm</span>
-        </span>
+        {running && engine.context && <StateIsland context={engine.context} />}
+        <span className="hpill" data-spot="readouts"><span className="num"><CountUp value={row.speed_kph} /></span> km/h</span>
+        <RpmIsland rpm={row.rpm} />
+        {running && engine.anomaly != null && <DevIsland engine={engine} />}
         {engine.source === 'simulated' && <span className="hpill quiet"><Term id="illustrative" /></span>}
       </BarPills>
 
