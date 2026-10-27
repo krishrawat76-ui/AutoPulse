@@ -13,7 +13,7 @@ import { ladder } from '../../copy/ladder.js';
 import { HANDOFF } from '../../content/handoff.ts';
 import { lastCar } from '../Intro.jsx';
 import { ignitionColors } from './colors.js';
-import { MistBack, MistDefs, MistFront } from './Mist.jsx';
+import { Beams, MistBack, MistDefs, MistFront } from './Mist.jsx';
 import './ignition.css';
 
 /** The hold's headline (Krish may still swap this one constant). */
@@ -21,6 +21,11 @@ export const HOLD_HEADLINE = 'Give it a pulse.';
 const HOLD_MS = 600;
 const root = () => document.documentElement;
 const storage = (fn, fallback = null) => { try { return fn(); } catch { return fallback; } };
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// dev only: ?ignEyes=1 opens the eyes 1.2 s after the car is in, without starting the engine (reviewing phase 2)
+const DEV_EYES = import.meta.env.DEV && new URLSearchParams(location.search).has('ignEyes');
+// dev only: ?ignRung=critical (none / advisory / warning / moderate / critical) lights the eyes in that rung's colour
+const DEV_RUNG = import.meta.env.DEV ? new URLSearchParams(location.search).get('ignRung') : null;
 
 export default function Ignition({ onPair }) {
   const stage = useStage();
@@ -32,7 +37,7 @@ export default function Ignition({ onPair }) {
 
   // register with the stage before its lazy chunk mounts
   useState(() => {
-    if (stage) stage.intro = { kind: 'ignition', phase: 'hold', finished: false, emit: (n) => handlers.current(n) };
+    if (stage) stage.intro = { kind: 'ignition', phase: 'hold', finished: false, reduced: reducedMotion(), emit: (n) => handlers.current(n) };
   });
   // take over the screen while mounted (an effect, so React's development double mount keeps it)
   useEffect(() => {
@@ -49,7 +54,18 @@ export default function Ignition({ onPair }) {
     history.replaceState(history.state, '', u.pathname + u.search + u.hash);
     setOver(true);
   };
-  handlers.current = (name) => { if (name === 'skipped' || name === 'done') finish(); };
+  /** The eyes open (spec §5): the stage plays the villain blink from now. */
+  const openEyes = () => {
+    const S = stage?.intro;
+    if (!S || S.finished || S.eyesAt != null) return;
+    S.phase = 'eyes';
+    S.eyesAt = performance.now();
+    stage.wake();
+  };
+  handlers.current = (name) => {
+    if (name === 'skipped' || name === 'done') finish();
+    if (name === 'ready' && DEV_EYES) setTimeout(openEyes, 1200);
+  };
   const skip = (e) => {
     e?.preventDefault?.();
     if (!stage?.intro || stage.intro.finished) { finish(); return; }
@@ -77,7 +93,8 @@ export default function Ignition({ onPair }) {
   const type = v?.car_type ?? lastCar();
   const rpm = latest?.row?.ignition && !(import.meta.env.DEV && new URLSearchParams(location.search).has('ignOff')) ? Math.round(latest.row.rpm ?? 0) : 0;
   const L = ladder(latest);
-  const c = ignitionColors(L?.rung ?? 'none');
+  const c = ignitionColors(DEV_RUNG ?? L?.rung ?? 'none');
+  if (stage?.intro) stage.intro.colors = c;            // the lamps light in the cockpit's severity colour
   // dev only: ?ignOff=1 shows the engine-off hold while the vehicle runs (screenshots against the references)
   const forceOff = import.meta.env.DEV && new URLSearchParams(location.search).has('ignOff');
   const running = !!latest?.row?.ignition && !forceOff;
@@ -93,6 +110,7 @@ export default function Ignition({ onPair }) {
     <>
       <MistDefs beamMatrix={c.fogMatrix} />
       <MistBack />
+      <Beams intro={stage?.intro} colors={c} />
       <MistFront />
       <div className="ign-ui" aria-live="polite">
         <header className="ign-top">

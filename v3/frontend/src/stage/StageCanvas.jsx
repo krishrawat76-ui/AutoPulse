@@ -308,6 +308,8 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     camera.setViewOffset(W, H, W / 2 - r.sx, H / 2 - r.sy, W, H);
     camera.lookAt(r.target);
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    S.screen = I.ctl.lampsOnScreen(W, H);               // the page's beams and floor spill sit under the lamps
     return true;
   }
 
