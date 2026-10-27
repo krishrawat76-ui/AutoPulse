@@ -30,8 +30,8 @@ const matName = (o) => (Array.isArray(o.material) ? o.material[0] : o.material)?
 
 /**
  * Straighten every front wheel group under `root`. The angle is fitted on the tyre itself (its material); only the
- * group's parts within the wheel turn (the converter also filed stray interior parts under these groups). Returns the
- * turns applied, by name (degrees), for the dev log.
+ * parts on the hub turn (the converter also filed the arch liner and stray interior parts under these groups).
+ * Returns the turns applied, by name (degrees), for the dev log.
  */
 export function straightenFrontWheels(root, side, maxPoints = 3000) {
   const done = {};
@@ -58,8 +58,12 @@ export function straightenFrontWheels(root, side, maxPoints = 3000) {
     const q = new THREE.Quaternion().setFromAxisAngle(Y, a);
     for (const o of parts) {
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-      const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrix);
-      if (c.length() > 1.2 * r) continue;                // not part of the wheel
+      const bs = o.geometry.boundingSphere;
+      const c = bs.center.clone().applyMatrix4(o.matrix);
+      const size = bs.radius * o.scale.x;
+      // the tyre, rim and brakes sit on the hub; the arch liner (centred above and ahead of it, as tall as the
+      // wheel) and the stray interior parts don't turn
+      if (!tyres.includes(o) && (c.length() > 0.5 * r || size > 1.05 * r)) continue;
       o.position.applyAxisAngle(Y, a);
       o.quaternion.premultiply(q);
     }

@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { forgetScene, loadScene } from '../../stage/carModel.js';
 import { distanceForWidth } from './framing.js';
-import { createLamps } from './lamps.js';
+import { LAMP_STENCIL, createLamps } from './lamps.js';
 import { straightenFrontWheels } from './wheels.js';
 
 const FOV = 30;
@@ -103,9 +103,11 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
 
 
   // ---- post: bloom (only emissive layers, which go over 1.0) and ACES; 4x MSAA, half-float
-  const composer = new EffectComposer(gl, { frameBufferType: THREE.HalfFloatType, multisampling: 4 });
+  // a stencil buffer: the lamps' light is drawn only where the model's own lens and housing are (lamps.js)
+  const composer = new EffectComposer(gl, { frameBufferType: THREE.HalfFloatType, multisampling: 4, stencilBuffer: true });
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new BloomEffect({ luminanceThreshold: 1, luminanceSmoothing: 0.15, mipmapBlur: true, intensity: 1.1, radius: 0.6 });
+  // a tight bloom: the glow stays close to the lamps (spec §5), it doesn't wash over the bodywork
+  const bloom = new BloomEffect({ luminanceThreshold: 1, luminanceSmoothing: 0.15, mipmapBlur: true, intensity: 0.9, radius: 0.42 });
   composer.addPass(new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
 
   // ---- the painted car
@@ -117,6 +119,7 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
     paint = gltf.clone(true);
     const body = new THREE.MeshPhysicalMaterial({ color: '#0B0C0F', metalness: 0.6, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1 });
     const lens = new THREE.MeshPhysicalMaterial({ color: '#0C0C0E', metalness: 0, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04 });
+    Object.assign(lens, LAMP_STENCIL);                  // marks the headlamp's pixels for the light (no bleed past it)
     // tinted glass, a little rough, little direct specular: the rim light must not read as a lamp in the windscreen
     const glass = new THREE.MeshPhysicalMaterial({ color: '#07080A', metalness: 0, roughness: 0.42, specularIntensity: 0.25 });
     mats.push(body, lens, glass);
