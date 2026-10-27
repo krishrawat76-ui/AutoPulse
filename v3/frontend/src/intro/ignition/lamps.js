@@ -1,16 +1,17 @@
 // The ignition intro's eyes (spec 5A, Krish's rework after phase 2), on the painted car: one light plane per
 // headlamp, just in front of the car's own lens, drawn by one shader in the rig's units. As in the references
 // (docs/intro-ref/Headlight-lamp-light.png lit, engine_not_started.png off):
-//   - two bright rings per lamp, fitted to the model's lens (lensfit.js): complete at their bottom and sides, only
-//     their top cut by the lens's brow; a near-white core, a saturated tube in the health colour, a tight bloom;
+//   - two angel-eye rings per lamp, fitted to the front-facing part of the model's lens (lensfit.js): complete at
+//     their bottom and sides, only their top cut by the lens's brow; each one even, solid line of light in the health
+//     colour with a soft edge, as a light guide glows;
 //   - inside each ring the projector lens, dark glass with a faint blue tint and glow (the blue accent), and the
 //     reflector bowl lit by the ring; a chrome strip below the rings catching their light;
 //   - engine off: nothing glows; thin crisp white catch-lines along the upper side of each ring guide, the lens's
 //     top edge and the chrome strip, and a pin-point on each projector;
 //   - the wake: each ring lights from its bottom up both sides; the ring nearest the car's centre first, the outer
 //     one a moment later (wake.js), so the lamp wakes diagonally; both lamps together;
-//   - the light is drawn only on the model's own lamp (stencil), and outside it only a halo at 3 % of the lamp's
-//     brightness; where it lands, it is the floor's (floor.js: the pool along each lamp's aim).
+//   - the light is drawn only on the model's own lamp (stencil): nothing bleeds past it but the tight bloom; where
+//     it lands, it is the floor's (floor.js: the pool along each lamp's aim) and the bodywork's (scene.js).
 // Lamps the model doesn't name (or doesn't have) get the same rig at a place derived from the car's box.
 //
 // createLamps({ paint, centre, fwd, width, height, length }) -> { group, lamps, update(t, colors, reduced),
@@ -27,8 +28,6 @@ const HALF_W = 260, HALF_H = 140;
 /** The mockup's lens, for a lamp without usable meshes: brow, bottom, rings (x, y, r). */
 const MOCKUP_FIT = { x0: 62, x1: 331, top: [83, 233, 318, 284], bot: [92, 301, 311, 326], h: 90,
   rings: [{ x: 134, y: 262, r: 34 }, { x: 256, y: 284, r: 36 }] };
-/** The halo outside the lamp, as a share of the lamp's own brightness (Krish: about 3 %). */
-const HALO = 0.03;
 
 const vertexShader = /* glsl */ `
 uniform float uMirror;
@@ -95,14 +94,15 @@ void main() {
   float on = max(uFill1, uFill2);
   col *= 1.0 - 0.7 * on;                                 // the light takes over
 
-  // ---- lit: the rings wake from the bottom (ref Headlight-lamp-light.png)
+  // ---- lit: the rings wake from the bottom (ref Headlight-lamp-light.png). Angel eyes: a light guide glows as one
+  // even, solid line in its own colour with a soft edge (not a white core in a coloured tube: that reads as neon)
   if (on > 0.0005) {
     float m1 = wakeMask(a1, uFill1), m2 = wakeMask(a2, uFill2);
     float h1 = wakeHead(a1, uFill1), h2 = wakeHead(a2, uFill2);
-    float core = band(d1, 1.7) * (m1 + 0.6 * h1) + band(d2, 1.7) * (m2 + 0.6 * h2);
-    float tube = band(d1, 4.6) * m1 + band(d2, 4.6) * m2;
-    float bloom = soft(d1, 3.2) * m1 + soft(d2, 3.2) * m2;
-    vec3 lit = belowBrow * (uCore * core * 4.5 + uTube * tube * 2.6 + uBloom * bloom * 0.9);
+    vec3 guide = mix(uTube, uCore, 0.3);
+    float line = soft(d1, 1.5) * (m1 + 0.5 * h1) + soft(d2, 1.5) * (m2 + 0.5 * h2);
+    float glow = soft(d1, 4.0) * m1 + soft(d2, 4.0) * m2;
+    vec3 lit = belowBrow * (guide * line * 3.4 + uBloom * glow * 0.35);
     // inside each ring: the reflector bowl lit by the ring, the projector's blue-tinted glass, its highlight
     float bowl = uFill1 * (1.0 - smoothstep(pr1, R1 - 2.5, l1)) * smoothstep(pr1 - 0.5, pr1 + 0.5, l1)
                + uFill2 * (1.0 - smoothstep(pr2, R2 - 2.5, l2)) * smoothstep(pr2 - 0.5, pr2 + 0.5, l2);
@@ -120,23 +120,6 @@ void main() {
   gl_FragColor = vec4(col, 0.0);
 }`;
 
-// Outside the model's lamp only (stencil): a faint halo, 3 % of the lamp's brightness, falling off from the lit
-// rings themselves (not from the lens outline: the sedan's lens wraps round the corner, so its outline reaches past
-// what the lamp covers on screen, and a halo measured from it filled that as a box).
-const haloShader = /* glsl */ `
-${common}
-uniform float uHalo;
-void main() {
-  vec2 p = vP;
-  float g = 0.0;
-  for (int i = 0; i < 2; i++) {
-    vec3 R = i == 0 ? uR1 : uR2;
-    float f = i == 0 ? uFill1 : uFill2;
-    float d = abs(length(p - R.xy) - R.z);
-    g = max(g, exp(-d / (0.3 * R.z)) * wakeMask(upAngle(p, R.xy), f));
-  }
-  gl_FragColor = vec4((uTube * 2.6 + uCore) * uHalo * g * uLit, 0.0);
-}`;
 
 // The lamps' aim (forward and a little down): the floor's light pool falls along it (floor.js). No visible shafts:
 // in the references the light shows only where it lands.
@@ -217,18 +200,24 @@ export function findLamps(paint, { centre, fwd, right, width, height, length }) 
 
 /**
  * The lamp's lens vertices on the lamp plane, in the rig's units (x from the outer end inwards, y down). The lens and
- * its insides (light_front_*), not the housing around them, which is taller.
+ * its insides (light_front_*), not the housing around them, which is taller; and only where they face forward: the
+ * sedan's lens wraps round the car's corner, and rings placed over that part sat outside the lamp on screen.
  */
-function projectLamp(L, right, px, maxPoints = 6000) {
+function projectLamp(L, right, fwd, px, minFacing = 0.45, maxPoints = 6000) {
   const xy = [];
   const v = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const nm = new THREE.Matrix3();
   const mir = L.side < 0 ? 1 : -1;
   const lens = L.meshes.filter((o) => /^light_front_/.test(o.name ?? '') || /^light_front_/.test(o.parent?.name ?? ''));
   for (const o of lens.length ? lens : L.meshes) {
     const pos = o.geometry?.attributes?.position;
     if (!pos) continue;
+    const nor = o.geometry.attributes.normal;
+    nm.getNormalMatrix(o.matrixWorld);
     const every = Math.max(1, Math.floor(pos.count / maxPoints));
     for (let i = 0; i < pos.count; i += every) {
+      if (nor && n.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize().dot(fwd) < minFacing) continue;
       v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
       const r = v.dot(right);
       if (Math.sign(r - L.c0) !== L.side) continue;       // a mesh across both lamps: only this lamp's half
@@ -250,7 +239,8 @@ export function createLamps({ paint, centre, fwd, width, height, length }) {
   const fits = [];
   const eyes = found.map((L) => {
     const px = L.w / (LENS.x1 - LENS.x0);
-    const fit = fitLens(projectLamp(L, right, px)) ?? MOCKUP_FIT;
+    // the front-facing lens; any of it if that leaves too little (a flat or odd model); else the mockup's lens
+    const fit = fitLens(projectLamp(L, right, fwd, px)) ?? fitLens(projectLamp(L, right, fwd, px, -2)) ?? MOCKUP_FIT;
     fits.push(fit);
     const lensUniforms = () => ({
       uMirror: { value: L.side < 0 ? 1 : -1 },
@@ -266,26 +256,18 @@ export function createLamps({ paint, centre, fwd, width, height, length }) {
       vertexShader, fragmentShader, uniforms: lensUniforms(),
       ...ADDITIVE, ...stencilTest(THREE.EqualStencilFunc),     // only on the model's own headlamp: no bleed past it
     });
-    const hm = new THREE.ShaderMaterial({
-      vertexShader, fragmentShader: haloShader, uniforms: { ...lensUniforms(), uHalo: { value: HALO } },
-      ...ADDITIVE, ...stencilTest(THREE.NotEqualStencilFunc),  // only around it: the faint halo
-    });
     const pos = new THREE.Vector3().addScaledVector(right, L.r).addScaledVector(up, L.y).addScaledVector(fwd, L.front + 0.004);
-    const plane = (mat, name) => {
-      const mesh = new THREE.Mesh(g, mat);
-      mesh.name = name;
-      mesh.quaternion.setFromRotationMatrix(basis);
-      mesh.position.copy(pos);                             // just in front of the lamp's glass
-      mesh.renderOrder = 10;
-      mesh.frustumCulled = false;
-      group.add(mesh);
-    };
-    plane(m, `ignition-eye-${L.side < 0 ? 'l' : 'r'}`);
-    plane(hm, `ignition-halo-${L.side < 0 ? 'l' : 'r'}`);
-    mats.push(m, hm); geoms.push(g);
+    const mesh = new THREE.Mesh(g, m);
+    mesh.name = `ignition-eye-${L.side < 0 ? 'l' : 'r'}`;
+    mesh.quaternion.setFromRotationMatrix(basis);
+    mesh.position.copy(pos);                               // just in front of the lamp's glass
+    mesh.renderOrder = 10;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    mats.push(m); geoms.push(g);
 
     const dir = fwd.clone().multiplyScalar(Math.cos(BEAM_DIP)).addScaledVector(up, -Math.sin(BEAM_DIP)).normalize();
-    return { L, lamp: [m, hm], pos, dir };
+    return { L, lamp: [m], pos, dir };
   });
   if (import.meta.env?.DEV) {
     console.info('[ignition] lamps:', found.map((L, i) => {

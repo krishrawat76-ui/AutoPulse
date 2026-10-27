@@ -19,7 +19,7 @@ import { distanceForWidth } from './framing.js';
 import { LAMP_STENCIL, createLamps } from './lamps.js';
 import { createFloor } from './floor.js';
 import { straightenFrontWheels, wheelSpinner } from './wheels.js';
-import { approach, emergeAt, glowAt } from './wake.js';
+import { approach, emergeAt, glowAt, ringFill } from './wake.js';
 
 const FOV = 30;
 /** The car's width as a share of the viewport in the hold, far back in the dark (Krish: further than the mockup). */
@@ -27,7 +27,9 @@ export const HOLD_WIDTH = 0.32;
 /** ... and where it stops after rolling in (the lamps stay well inside the frame). */
 export const NEAR_WIDTH = 0.5;
 /** The room's light on the body: engine off (only catch-lines read) -> fully emerged. */
-const ENV_OFF = 0.1, ENV_ON = 0.42, RIM_OFF = 0.04, RIM_ON = 0.12;
+const ENV_OFF = 0.1, ENV_ON = 0.9, RIM_OFF = 0.04, RIM_ON = 0.16;
+/** The lamps' own light on the bodywork around them (bumper, grille surround, bonnet edge), at full wake (cd). */
+const LAMP_SPILL = 0.9;
 /** Where the car's centre sits on screen (fraction of the height from the top). */
 const HOLD_Y = 0.55;
 
@@ -60,18 +62,32 @@ function fadeBottom(material, lo, hi) {
   material.customProgramCacheKey = () => `ign-fade-${lo}-${hi}`;
   material.needsUpdate = true;
 }
-function darkRoom(fwd) {
+/**
+ * The room the paint reflects: a dark studio. Black, with long thin softboxes, so the clearcoat carries long clean
+ * highlight lines (Krish: "the reflection of the proper metal body"): one low and far in front (the bonnet's leading
+ * edge, the badge, the lens edges), one overhead along the car (the roof, the bonnet's crown), one high behind (the
+ * roofline), and one along each side (the fender shoulders and the flanks). Engine off, the room's intensity keeps
+ * all of it to a trace; it rises as the car comes close (ENV_OFF -> ENV_ON).
+ */
+function darkRoom(fwd, side) {
   const room = new THREE.Scene();
   room.background = new THREE.Color(0, 0, 0);
-  const strip = (w, h, color, pos, look) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+  const strip = (w, h, color, gain, pos, look) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(gain), side: THREE.DoubleSide }));
     m.position.copy(pos);
     m.lookAt(look);
     room.add(m);
     return m;
   };
-  strip(16, 0.25, new THREE.Color('#DCE4F2').multiplyScalar(2.2), fwd.clone().multiplyScalar(9).setY(0.3), new THREE.Vector3(0, 0.8, 0));
-  strip(14, 0.12, new THREE.Color('#E6EBF5').multiplyScalar(1.8), fwd.clone().multiplyScalar(-1).setY(8), new THREE.Vector3(0, 1.2, 0));
+  strip(16, 0.25, '#DCE4F2', 2.2, fwd.clone().multiplyScalar(9).setY(0.3), new THREE.Vector3(0, 0.8, 0));
+  strip(14, 0.12, '#E6EBF5', 1.8, fwd.clone().multiplyScalar(-1).setY(8), new THREE.Vector3(0, 1.2, 0));
+  // the overhead softbox, long along the car
+  const top = strip(1.1, 7, '#EEF1F6', 2.6, new THREE.Vector3(0, 5.5, 0), new THREE.Vector3(0, 0, 0));
+  top.rotation.z = Math.atan2(fwd.z, fwd.x) + Math.PI / 2;
+  // the side strips, tall and thin, a little ahead of the car
+  for (const s of [-1, 1]) {
+    strip(0.35, 3.2, '#E3E8F0', 1.4, side.clone().multiplyScalar(4.5 * s).addScaledVector(fwd, 1.5).setY(1.6), new THREE.Vector3(0, 0.8, 0));
+  }
   return room;
 }
 
@@ -98,7 +114,7 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
 
   // ---- environment and light: almost nothing (spec §3, ref 03)
   const pmrem = new THREE.PMREMGenerator(gl);
-  const room = darkRoom(fwd);
+  const room = darkRoom(fwd, side);
   const env = keep(pmrem.fromScene(room, 0.02).texture);
   pmrem.dispose();
   room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
@@ -113,7 +129,7 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
   rim.position.copy(centre).addScaledVector(fwd, -2.5).add(new THREE.Vector3(0, 6, 0));
   rim.target.position.copy(centre);
   car.add(rim, rim.target);
-  const floor = createFloor({ ground: min.y, hidden: (o) => /^ignition-halo-/.test(o.name) });
+  const floor = createFloor({ ground: min.y });
   group.add(floor.mesh);
 
 
@@ -123,7 +139,7 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
   composer.addPass(new RenderPass(scene, camera));
   // a tight bloom: the glow stays close to the lamps (spec §5), it doesn't wash over the bodywork; the threshold is
   // above the paint's brightest glints (badge, grille), below the lamps' cores and tubes
-  const bloom = new BloomEffect({ luminanceThreshold: 1.35, luminanceSmoothing: 0.15, mipmapBlur: true, intensity: 0.9, radius: 0.42 });
+  const bloom = new BloomEffect({ luminanceThreshold: 1.35, luminanceSmoothing: 0.15, mipmapBlur: true, intensity: 0.7, radius: 0.3 });
   composer.addPass(new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
 
   // ---- the painted car
@@ -168,7 +184,16 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
     car.add(paint);
     lamps = createLamps({ paint, centre, fwd, width, height, length });
     car.add(lamps.group);
+    // the lamps' light on the panels around them: a small light just ahead of each lamp, in its colour
+    for (const L of lamps.lamps) {
+      const p = new THREE.PointLight('#ffffff', 0, 2.2, 2);
+      p.position.copy(L.pos).addScaledVector(fwd, 0.18);
+      car.add(p);
+      spills.push(p);
+    }
   });
+  const spills = [];
+  const spillColor = new THREE.Color();
 
   // the hold pose: head-on along the car's forward axis, the camera a little above the bonnet
   const pose = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: FOV, sx: 0, sy: 0 };
@@ -191,6 +216,9 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
     const e = t == null ? 0 : S?.reduced ? a : emergeAt(t);
     scene.environmentIntensity = ENV_OFF + (ENV_ON - ENV_OFF) * e;
     rim.intensity = RIM_OFF + (RIM_ON - RIM_OFF) * e;
+    const lit = t == null ? 0 : S?.reduced ? Math.min(1, t / 0.3) : ringFill(t, 0);
+    if (S?.colors) spillColor.set(S.colors.tube);
+    for (const p of spills) { p.color.copy(spillColor); p.intensity = LAMP_SPILL * lit; }
     if (lamps) {
       car.updateMatrixWorld();
       lamps.lamps.forEach((L, i) => { lampsWorld[i] = { pos: car.localToWorld(L.pos.clone()), dir: L.dir }; });
