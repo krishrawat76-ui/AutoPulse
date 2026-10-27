@@ -17,7 +17,7 @@ const SHADER = {
     textureMatrix: { value: null },
     uPool: { value: new THREE.Color() },
     uGlow: { value: 0 },
-    uRefl: { value: 0.16 },
+    uRefl: { value: 0.1 },
     uL0: { value: new THREE.Vector3() }, uL1: { value: new THREE.Vector3() },
     uD0: { value: new THREE.Vector2(1, 0) }, uD1: { value: new THREE.Vector2(1, 0) },
     uCar: { value: new THREE.Vector3() },
@@ -75,7 +75,8 @@ const SHADER = {
       }
       refl /= 9.0;
       float under = exp(-pow(distance(q, uCar.xz), 2.0) / (2.0 * 0.8 * 0.8));
-      float light = (pool(q, uL0, uD0) + pool(q, uL1, uD1)) * 0.16 + under * 0.08;
+      // only the lamps' drop-off reaches the ground: faint (Krish's target: no bright glow on the floor)
+      float light = (pool(q, uL0, uD0) + pool(q, uL1, uD1)) * 0.05 + under * 0.015;
       vec3 col = refl * uRefl * wet + uPool * light * uGlow * grit * (0.75 + 0.25 * wet);
       gl_FragColor = vec4(col * fade, 0.0);
     }`,

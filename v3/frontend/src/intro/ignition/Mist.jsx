@@ -12,10 +12,11 @@ export function MistDefs({ beamMatrix }) {
   return (
     <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
       <defs>
-        <filter id="ign-fogBack" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.0026 0.014" numOctaves="4" seed="3" stitchTiles="stitch" /><feColorMatrix type="matrix" values="0 0 0 0 0.86  0 0 0 0 0.88  0 0 0 0 0.92  1.8 0 0 0 -0.66" /></filter>
-        <filter id="ign-fogMid" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.0038 0.02" numOctaves="4" seed="11" stitchTiles="stitch" /><feColorMatrix type="matrix" values="0 0 0 0 0.86  0 0 0 0 0.88  0 0 0 0 0.92  2.0 0 0 0 -0.78" /></filter>
-        <filter id="ign-fogFront" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.0052 0.028" numOctaves="4" seed="23" stitchTiles="stitch" /><feColorMatrix type="matrix" values="0 0 0 0 0.88  0 0 0 0 0.9  0 0 0 0 0.94  2.2 0 0 0 -0.9" /></filter>
-        <filter id="ign-fogPuff" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.009 0.011" numOctaves="4" seed="5" /><feColorMatrix type="matrix" values="0 0 0 0 0.88  0 0 0 0 0.9  0 0 0 0 0.94  2.0 0 0 0 -0.75" /></filter>
+        {/* dark smoke (Krish's target): the tiles' grey at about 0.6, not the mockup's near-white */}
+        <filter id="ign-fogBack" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.0026 0.014" numOctaves="4" seed="3" stitchTiles="stitch" /><feColorMatrix type="matrix" values="0 0 0 0 0.58  0 0 0 0 0.6  0 0 0 0 0.63  1.8 0 0 0 -0.66" /></filter>
+        <filter id="ign-fogMid" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.0038 0.02" numOctaves="4" seed="11" stitchTiles="stitch" /><feColorMatrix type="matrix" values="0 0 0 0 0.58  0 0 0 0 0.6  0 0 0 0 0.63  2.0 0 0 0 -0.78" /></filter>
+        <filter id="ign-fogFront" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.0052 0.028" numOctaves="4" seed="23" stitchTiles="stitch" /><feColorMatrix type="matrix" values="0 0 0 0 0.6  0 0 0 0 0.62  0 0 0 0 0.65  2.2 0 0 0 -0.9" /></filter>
+        <filter id="ign-fogPuff" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.009 0.011" numOctaves="4" seed="5" /><feColorMatrix type="matrix" values="0 0 0 0 0.6  0 0 0 0 0.62  0 0 0 0 0.65  2.0 0 0 0 -0.75" /></filter>
         <filter id="ign-grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="9" /><feColorMatrix type="saturate" values="0" /></filter>
         <filter id="ign-fogBeam" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.014" numOctaves="4" seed="17" stitchTiles="stitch" /><feColorMatrix type="matrix" values={beamMatrix} /></filter>
       </defs>

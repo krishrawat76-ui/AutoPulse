@@ -340,6 +340,20 @@ Spec §5R (`docs/intro-ref/TORQUETWIN_V5_IGNITION_INTRO.md`). Still behind `/das
 - **Checks:** frames engine off → wake → approach in red and white; frame time 7.0 ms average, 12.2 ms p95, 24 ms
   worst (1440 × 900, RTX 4060); `npm test` 85 / 85, typecheck and build OK, `pytest` 72 passed, 3 skipped.
 
+## Spec 5A, Krish's third review: the pitch-black "eye" look (27 Oct 2026)
+
+From his target image and prompt (rings stay in the health colour, his choice):
+- **The eye:** the inner ring (nearer the grille) still wakes first, then settles to 22 % once the outer ring is lit
+  (`innerLevel`, `wake.js`, tested); the outer rings dominate.
+- **Pitch black:** the room's light on the body peaks at 0.34 (was 0.9), rim 0.07; the overhead and side
+  softboxes are thin lines and the paint's base roughness 0.2, so the body is a silhouette with razor-sharp glints
+  only (bonnet crown, grille edges, mirror caps), no light blobs. The lamps' gleam on the bumper is a tenth of a
+  candela over 1.1 m. Bloom 0.5, radius 0.28.
+- **Smoke:** darker tiles (grey ~0.6), the layers lower (56 / 62 / 70 % from the top) and 35 % fainter again.
+- **Floor:** the light pool about a third of before, the reflection 0.1.
+- **Checks:** frames engine off → wake → approach in red and white; the real start again (caught in 1.35 s, no page
+  errors); 6.9 ms average, 12.2 ms p95; `npm test` 86 / 86, typecheck and build OK.
+
 ## Spec 5B Part A: the black boxes (27 Oct 2026)
 
 The full bisect is in `docs/BLACKBOX_BISECT.md`.

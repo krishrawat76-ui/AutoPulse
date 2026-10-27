@@ -40,13 +40,15 @@ html.ign .car-stage { animation: ign-camdrift 16s ease-in-out infinite alternate
   100% { transform: translate(0, 0) scaleY(1); }
 }
 @keyframes ign-flow-b { from { transform: scaleY(-1) translateX(0); } to { transform: scaleY(-1) translateX(-50%); } }
-.ign-fog--back { top: 44%; bottom: 0; opacity: .108; }
+/* Krish's target: dark, low-lying ground smoke, faint and in shadow (layers lower and 35 % fainter again; the
+   tiles' colour is darker too, Mist.jsx) */
+.ign-fog--back { top: 56%; bottom: 0; opacity: .07; }
 .ign-fog--back svg { animation: ign-flow 80s linear infinite; }
-.ign-fog--mid { top: 54%; bottom: 0; opacity: .093; }
+.ign-fog--mid { top: 62%; bottom: 0; opacity: .06; }
 .ign-fog--mid svg { animation: ign-flow 52s linear infinite; }
 @property --ign-hw { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 @property --ign-hh { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
-.ign-fog--front { top: 66%; bottom: -4%; opacity: .108;
+.ign-fog--front { top: 70%; bottom: -4%; opacity: .07;
   -webkit-mask-image: radial-gradient(ellipse var(--ign-hw) var(--ign-hh) at 50% 16%, rgba(0, 0, 0, .18) 0%, rgba(0, 0, 0, .18) 50%, #000 100%), linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .4) 30%, #000 75%);
   -webkit-mask-composite: source-in;
   mask-image: radial-gradient(ellipse var(--ign-hw) var(--ign-hh) at 50% 16%, rgba(0, 0, 0, .18) 0%, rgba(0, 0, 0, .18) 50%, #000 100%), linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .4) 30%, #000 75%);
@@ -64,9 +66,9 @@ html.ign .car-stage { animation: ign-camdrift 16s ease-in-out infinite alternate
 /* puffs roll in on the wind, to the left, on a curving path */
 @keyframes ign-puff {
   0% { opacity: 0; transform: translate(0, 4vh) scale(.8); }
-  30% { opacity: .066; transform: translate(-6vw, 1vh) scale(.95); }
+  30% { opacity: .043; transform: translate(-6vw, 1vh) scale(.95); }
   55% { transform: translate(-10vw, 2.5vh) scale(1.05); }
-  70% { opacity: .048; transform: translate(-13vw, -1.5vh) scale(1.12); }
+  70% { opacity: .031; transform: translate(-13vw, -1.5vh) scale(1.12); }
   100% { opacity: 0; transform: translate(-19vw, -5vh) scale(1.25); }
 }
 .ign-push { position: absolute; width: 30vw; height: 30vh; transform: translate(-50%, -50%) scale(.4); opacity: 0;
