@@ -1,22 +1,21 @@
 // The ignition intro's smoke (spec 5D add-on 3 §2): a platform of low-lying fog the car sits and drives on, like a
 // stage covered in dry-ice fog.
-//   - The bed: three stacked horizontal planes (0.06, 0.15, 0.24 m above the ground: a mostly level top surface at the
-//     bottom third of the tyres, just under the front lip), animated 3-D fractal noise (a slow drift left to right, a gentle rolling texture on
-//     top), from behind the car to the camera, fading out at its far edges and into the dark behind the car (a
-//     horizon). Soft against the car's depth (the tyres sink in; a depth pre-pass at half resolution, scene.js).
+//   - The bed: three stacked horizontal planes, a mostly level top surface at 15 % of the screen's height above the
+//     ground at the car (Krish, overriding add-on 3's 15-25 cm: ~0.33 m at the stop framing, over the lower bumper),
+//     the layers below it at a quarter and two thirds of that; animated 3-D fractal noise (a slow drift left to right,
+//     a gentle rolling texture on top), from behind the car to the camera, fading out at its far edges and into the
+//     dark behind the car (a horizon). Soft against the car's depth (the tyres sink in; a depth pre-pass at half resolution, scene.js).
 //   - Sitting on it: the car's contact shadow darkens the fog's surface under it; two soft streaks of the lamps' light
 //     (the health colour, low contrast) skim the top surface ahead of the car; during the roll-in the fog parts round
 //     the front tyres and swirls behind them (`wake`, settling ~2 s after the car stops).
 //   - A few sprites, a fixed count set once (recycled, never added): low lumps along the bed's front edge, thin wisps
-//     at the far left and right edges no higher than the bumper, a soft haze rising off the bed and thinning out by
-//     15 % of the frame's height above it (Krish: "make the smoke radiate a bit"), and a very faint high haze. Each
-//     wraps left to right
-//     inside its own band, and its height limit is checked at its current position, so nothing rises or wanders in
-//     front of the car. (Round 8's bug: a sprite's allowed rise was fixed where it spawned, at the frame's edges, and
+//     at the far left and right edges no higher than the bumper, a soft haze radiating a little off the bed's top
+//     (Krish), and a very faint high haze. Each wraps left to right inside its own band, and its height limit is
+//     checked at its current position, so nothing rises or wanders in front of the car. (Round 8's bug: a sprite's allowed rise was fixed where it spawned, at the frame's edges, and
 //     it then drifted across the whole frame; after a few minutes the tall plumes covered the screen.)
 // Seeded, so frames are repeatable; `time` can be frozen (?lookdev=1).
 // createSmoke({ ground, fwd, right, front, bumperY, footprint }) -> { group, update({ time, lamps, lit, tint, car,
-//   wheels, wake }), setDepth(texture, W, H, camera), dispose() }. `front`: the car's front at the end of its roll-in,
+//   wheels, wake, frameH }), setDepth(texture, W, H, camera), dispose() }. `front`: the car's front at the end of its roll-in,
 //   on the ground; `footprint`: the car's half length and half width (m), for its shadow.
 import * as THREE from 'three';
 
@@ -32,11 +31,15 @@ function rng(seed) {
   };
 }
 
-/** The bed's layers: height above the ground (m), opacity, and 0..1 from the bottom (the top one carries the light). */
+/** The bed's top surface: its height above the ground as a share of the frame's height at the car (Krish: ~15 %). */
+export const PLATFORM = 0.15;
+/** Until the frame is known: the top at the 1440 x 900 stop framing (m). */
+const TOP_DEFAULT = 0.33;
+/** The bed's layers: height as a share of the top, opacity, and 0..1 from the bottom (the top one carries the light). */
 export const BED = [
-  { h: 0.06, alpha: 0.1, k: 0 },
-  { h: 0.15, alpha: 0.075, k: 0.5 },
-  { h: 0.24, alpha: 0.062, k: 1 },
+  { f: 0.25, alpha: 0.1, k: 0 },
+  { f: 0.62, alpha: 0.075, k: 0.5 },
+  { f: 1, alpha: 0.062, k: 1 },
 ];
 /**
  * The sprites' bands, relative to the car's front at the end of its roll-in: lateral (m, screen right +) and along
@@ -48,14 +51,13 @@ export const SPRITES = [
   { name: 'left wisps', n: 5, lat: [-3.7, -2.5], along: [-3.0, -1.5], size: [0.5, 0.8], y: [0.12, 0.2], top: 'bumper', alpha: [0.06, 0.1] },
   { name: 'right wisps', n: 5, lat: [2.5, 3.7], along: [-3.0, -1.5], size: [0.5, 0.8], y: [0.12, 0.2], top: 'bumper', alpha: [0.06, 0.1] },
   { name: 'high haze', n: 4, lat: [-6, 6], along: [-9, -6], size: [4, 6], y: [1.2, 1.8], top: null, alpha: [0.02, 0.03] },
-  // (Krish, after add-on 3: "make the smoke radiate a bit, to a height of ~15 %") a soft haze rising off the bed,
-  // fading out by RISE of the frame's height above the bed's top (~0.35 m at the car, just under the lamps)
-  { name: 'rising haze', n: 14, lat: [-4.5, 4.5], along: [-2.0, 2.4], size: [0.9, 1.4], y: [0.28, 0.42], top: 'rise', alpha: [0.7, 0.95] },
+  // (Krish: "make the smoke radiate a bit") a soft haze over the bed's top surface, fading out RISE above it
+  { name: 'rising haze', n: 14, lat: [-4.5, 4.5], along: [-2.0, 2.4], size: [0.9, 1.4], y: [0.26, 0.38], top: 'rise', alpha: [0.7, 0.95] },
 ];
-/** The rising haze's reach above the bed's top, as a share of the frame's height at the car. */
-export const RISE = 0.15;
-/** The bed's top surface (m above the ground). */
-export const BED_TOP = Math.max(...BED.map((L) => L.h));
+/** How far the haze radiates above the bed's top (m). */
+export const RISE = 0.12;
+/** The bed's top (m above the ground) for a frame `frameH` m high at the car. */
+export const bedTop = (frameH) => (frameH > 0 ? PLATFORM * frameH : TOP_DEFAULT);
 
 /** Where a sprite starting at `r0` is at `time`, drifting at `speed` (m/s), wrapping inside [min, min + span). */
 export function wrapInBand(r0, min, span, speed, time) {
@@ -233,7 +235,7 @@ void main() {
   float a = texture2D(uTex, vUv).a * vAlpha;
   // never above its band's limit, wherever it has drifted to; the rising haze thins steadily from the bed's top
   float h = vWorld.y - uGround;
-  if (vTop < 0.0) a *= pow(1.0 - smoothstep(uBedTop, uRiseTop, h), 1.6);
+  if (vTop < 0.0) a *= pow(1.0 - smoothstep(uBedTop - 0.05, uRiseTop, h), 1.6);
   else a *= 1.0 - smoothstep(vTop - 0.12, vTop, h);
   a *= soft(vViewZ, uSoft);
   if (a < 0.002) discard;
@@ -254,7 +256,7 @@ export function createSmoke({ ground, fwd, right, front, bumperY, footprint }) {
     uLow: { value: new THREE.Color('#2a2a2a') }, uHigh: { value: new THREE.Color('#4a4a4a') },
     uCamRight: { value: new THREE.Vector3(1, 0, 0) }, uCamUp: { value: new THREE.Vector3(0, 1, 0) },
     uFront: { value: front.clone() }, uWake: { value: 0 },
-    uBedTop: { value: BED_TOP }, uRiseTop: { value: BED_TOP + 0.35 },
+    uBedTop: { value: TOP_DEFAULT }, uRiseTop: { value: TOP_DEFAULT + RISE },
     uW0: { value: new THREE.Vector2() }, uW1: { value: new THREE.Vector2() },
     uL0: { value: new THREE.Vector2(-9, -9) }, uL1: { value: new THREE.Vector2(9, -9) },
   };
@@ -263,10 +265,12 @@ export function createSmoke({ ground, fwd, right, front, bumperY, footprint }) {
 
   // ---- the bed: flat planes in the world, from behind the car to the camera, wider than the frame
   const LAT = [-8.5, 8.5], ALONG = [-10, 4.6];
-  const corner = (l, a, h) => front.clone().addScaledVector(right, l).addScaledVector(fwd, a).setY(ground + h);
+  // (built on the ground; each layer is lifted to its share of the top as the frame's size is known, in update)
+  const corner = (l, a) => front.clone().addScaledVector(right, l).addScaledVector(fwd, a).setY(ground);
+  const layers = [];
   for (const L of BED) {
     const g = new THREE.BufferGeometry();
-    const c = [corner(LAT[0], ALONG[0], L.h), corner(LAT[1], ALONG[0], L.h), corner(LAT[1], ALONG[1], L.h), corner(LAT[0], ALONG[1], L.h)];
+    const c = [corner(LAT[0], ALONG[0]), corner(LAT[1], ALONG[0]), corner(LAT[1], ALONG[1]), corner(LAT[0], ALONG[1])];
     g.setAttribute('position', new THREE.Float32BufferAttribute(c.flatMap((v) => v.toArray()), 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
     const m = new THREE.ShaderMaterial({
@@ -278,7 +282,9 @@ export function createSmoke({ ground, fwd, right, front, bumperY, footprint }) {
     mesh.name = `ignition-fog-${L.k}`;
     mesh.frustumCulled = false;
     mesh.renderOrder = 17 + L.k * 2;          // the bottom layer first: the camera looks down onto the stack
+    mesh.position.y = L.f * TOP_DEFAULT;
     group.add(mesh);
+    layers.push({ mesh, f: L.f });
     mats.push(m); geos.push(g);
   }
 
@@ -327,11 +333,16 @@ export function createSmoke({ ground, fwd, right, front, bumperY, footprint }) {
   /**
    * time (s): the smoke's clock; lamps: [{ pos }] (world); lit 0..1: the lamps on; tint: the health colour; car: its
    * centre on the ground; wheels: the front wheels' centres (world); wake 0..1: how much the rolling car stirs the fog;
-   * frameH: the frame's height (m) at the car's front where its roll-in stops (the rising haze's reach).
+   * frameH: the frame's height (m) at the car's front where its roll-in stops (the bed's top is a share of it).
    */
   function update({ time, lamps, lit = 0, tint, car, wheels, wake = 0, frameH }) {
     shared.uTime.value = time;
-    if (frameH) shared.uRiseTop.value = BED_TOP + RISE * frameH;
+    const top = bedTop(frameH);
+    if (top !== shared.uBedTop.value) {
+      shared.uBedTop.value = top;
+      shared.uRiseTop.value = top + RISE;
+      for (const L of layers) L.mesh.position.y = L.f * top;
+    }
     shared.uLit.value = lit;
     shared.uWake.value = wake;
     if (tint) shared.uTint.value.set(tint);

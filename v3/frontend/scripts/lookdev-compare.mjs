@@ -6,6 +6,9 @@
 //   lamps-N.png                       the left lamp at 3x, ours | target
 //   rollin-N.png, compare-rollin-N.png  the real end of the roll-in (the clock running, lamps lit, final framing)
 //   rollin-N-mid1.png, -mid2.png      two frames mid-roll (the lamps' depth while the car moves)
+//   rollin-N-first.png                the roll-in's first frame (add-on 4 §4.4)
+//   orbit-N-plus12.png, -minus12.png  the frozen cranking frame, the camera turned ±12° round the car (add-on 4 §4.4)
+// --zone: lamp-zone-front[-N].png and the IoU / §0 numbers (add-on 4 §4.1-2)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,26 +16,23 @@ import { chromium } from 'playwright';
 
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
 const ROUND = arg('round', null);
-const OPENING = process.argv.includes('--opening');
-if (!ROUND && !OPENING) { console.error('usage: node scripts/lookdev-compare.mjs --round N | --opening'); process.exit(2); }
+const ZONE = process.argv.includes('--zone');
+if (!ROUND && !ZONE) { console.error('usage: node scripts/lookdev-compare.mjs --round N | --zone [--round N]'); process.exit(2); }
 const BASE = arg('base', 'http://localhost:5173');
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = join(here, '..', '..', 'docs', '5d');
 
-// ---- add-on 3 §1c: the model's lamp opening front-on (the car's right-hand lamp, outboard on the right), 2048 px
-// wide, for new lamp images drawn inside that exact outline: lamp-opening-front.png, lamp-opening-mask.png
-if (OPENING) {
+// ---- add-on 4 §4.1: the opening front-on (orthographic) against the outlines and the kit's masks, and §0's table:
+// lamp-zone-front.png (the opening white, the outline's edge green, the mask's edge magenta), the numbers on stdout
+if (ZONE) {
   const browser = await chromium.launch({ channel: 'chrome' });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-  await page.goto(`${BASE}/dashboard?intro=ignition&lookdev=opening&ignRung=none`);
-  await page.waitForFunction(() => window.__ignOpening?.length === 2, null, { timeout: 30000 });
-  const all = await page.evaluate(() => window.__ignOpening);
+  await page.goto(`${BASE}/dashboard?intro=ignition&lookdev=zone&ignRung=none`);
+  await page.waitForFunction(() => window.__ignZone?.picture, null, { timeout: 30000 });
+  const z = await page.evaluate(() => window.__ignZone);
   mkdirSync(OUT, { recursive: true });
-  const png = (url) => Buffer.from(url.split(',')[1], 'base64');
-  const R = all.find((o) => o.side > 0);
-  writeFileSync(join(OUT, 'lamp-opening-front.png'), png(R.front));
-  writeFileSync(join(OUT, 'lamp-opening-mask.png'), png(R.mask));
-  console.log('opening:', JSON.stringify(all.map(({ side, W, H, view, parts }) => ({ side, W, H, view, parts }))));
+  writeFileSync(join(OUT, ROUND ? `lamp-zone-front-${ROUND}.png` : 'lamp-zone-front.png'), Buffer.from(z.picture.split(',')[1], 'base64'));
+  console.log('zone:', JSON.stringify({ iou: z.iou, iouMask: z.iouMask, measures: z.measures }, (k, v) => (typeof v === 'number' ? +v.toFixed(3) : v)));
   await browser.close();
   process.exit(0);
 }
@@ -121,9 +121,16 @@ for (const state of ['cranking', 'idle']) {
 await page.goto(`${BASE}/dashboard?intro=ignition&ignEyes=1&ignOff=1&ignRung=none`);
 await page.waitForFunction(() => window.__stage?.intro?.eyesAt != null, null, { timeout: 30000 });
 const at = (t) => page.waitForFunction((tt) => (performance.now() - window.__stage.intro.eyesAt) / 1000 >= tt, t, { timeout: 15000, polling: 'raf' });
+await at(1.0); await page.screenshot({ path: join(OUT, `rollin-${ROUND}-first.png`) });
 await at(2.3); await page.screenshot({ path: join(OUT, `rollin-${ROUND}-mid1.png`) });
 await at(3.4); await page.screenshot({ path: join(OUT, `rollin-${ROUND}-mid2.png`) });
 await at(5.8); await page.screenshot({ path: join(OUT, `rollin-${ROUND}.png`) });
 await compose(join(OUT, `rollin-${ROUND}.png`), TARGET, join(OUT, `compare-rollin-${ROUND}.png`));
+for (const [deg, name] of [[12, 'plus12'], [-12, 'minus12']]) {
+  await page.goto(`${BASE}/dashboard?intro=ignition&lookdev=1&state=cranking&ignRung=none&orbit=${deg}`);
+  await ready();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: join(OUT, `orbit-${ROUND}-${name}.png`) });
+}
 console.log(`round ${ROUND}: written to docs/5d/; page errors: ${errors.join(' | ') || 'none'}`);
 await browser.close();

@@ -457,6 +457,52 @@ arrived (Krish: skip it): round 8's contact shadow and studio strips stand in fo
   takes over 2.5 s, so the intro falls back to its short version. It does the same on the committed code without this
   change, so it predates add-on 3.
 
+## Spec 5D add-on 4: the coupé's lamp zone rebuilt for lamp kit v2 (27 Oct 2026)
+
+Spec `docs/intro-ref/TORQUETWIN_V5D_ADDON4_RESHAPE_CAR_FOR_LAMPS.md`; round 12 in `docs/5d/round-12.md`.
+- **Lamp kit v2:** Krish's eight `lamp-{left,right}-{on,off,glow,mask}.png` (665 × 420, with alpha) copied from
+  `docs/Car lamps/` into `public/intro/lamp/`, replacing v1's right-hand images.
+- **Route A** (Blender 5.2.3 is installed), built by `scripts/build-hero.sh`:
+  - **Script:** `scripts/model/reshape_coupe_lamps.py` produces `public/models/paint/coupe-hero.glb` (1.62 MB,
+    110,874 triangles) and `coupe-hero.json`.
+  - **Outlines:** traced from the kit masks with the mounting tabs opened away (`scripts/model/lamp_outline.py`).
+  - **Body changes:** the brow is pushed 1.5 cm forward; the old lamp parts are removed and the old lens is kept as
+    body panel.
+  - **New parts:** a recess, a lamp face carrying the image, a 3 mm rim and a glass layer.
+  - **Not a boolean:** the opening is cut at load time by a discard in every car material (`lampZone.js`). Blender's
+    boolean, even hole-tolerant, deleted the whole bonnet.
+- **Decisions (Krish):**
+  - **Placement:** the outer end 2.5 % in from the side, so the inner end lands 27.5 % from the centre, not the
+    table's 9–10 %.
+  - **Size:** 20 % of the width, the middle option. At the table's 24 % the lamp would have notched about 1 m into the
+    bonnet.
+- **§4 checks:**
+  - **Opening vs outline (IoU):** 0.999 / 1.000 against the placed outline, and 0.997 / 0.998 against the kit masks on
+    the faces.
+  - **Placement:** width 20 %, outer gap 2.5 %, centre at 59 % of the front height, aspect 1.66 : 1, brow 15.2°; the
+    outer end is 2.3× taller than the inner end.
+  - **Silhouette:** front, side and top are pixel-identical before and after.
+  - **Colours:** white and every health colour, on both lamps.
+- **Fog** (Krish): the platform's top is 15 % of the screen's height above the ground at the car, about 0.33 m at the
+  1440 × 900 stop framing. It replaces add-on 3's 15–25 cm.
+  - **Amount:** it adds 1.30 (cranking) and 0.98 (idle) to the frame's mean brightness, against round 8's 9.39 and
+    8.41.
+  - **`e2e/smoke-longrun.mjs`:** all 8 checks pass.
+
+    | Case | Top 60 % | Lamps + bonnet |
+    |---|---|---|
+    | Idle | 7.80–7.81 | 8.53–8.58 |
+    | Lamps woken | 10.72–10.77 | 39.34–39.53 |
+
+- **Checks:** 6.2 ms average frame time (p95 6.2 ms); `npm test` 94 / 94 (the add-on 3 fit's tests removed with
+  `lampFit.js`; new zone, measure and lid tests); typecheck and build OK.
+- **Removed:** add-on 3's projection (`lampFit.js`) and round 8's plane lamps (`planeLamps.js`, `?lamps=plane`).
+  `?lamps=procedural` still shows the drawn lamps on the original coupé.
+- **New dev flags:**
+  - `?lookdev=zone`: the opening check (`lookdev-compare.mjs --zone`);
+  - `?orbit=±12`: the camera turned round the car;
+  - `?lampsOff=1`: the lamps stay dark.
+
 ## Spec 5B Part A: the black boxes (27 Oct 2026)
 
 The full bisect is in `docs/BLACKBOX_BISECT.md`.

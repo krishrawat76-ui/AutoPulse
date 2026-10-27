@@ -4,7 +4,9 @@
 //   - Near-black paint read only through sharp highlights from a small studio: one large soft light overhead, two
 //     thin vertical strips front-left and front-right (5D §4). Nothing low in front: that is what put sparkle dots
 //     on the bonnet and bumper.
-//   - Our own lamp units (lamps.js) wake (wake.js); the car rolls out of the dark (a gentle start, a long
+//   - The hero coupé (coupe-hero.glb, spec 5D add-on 4): the coupé with its lamp zone rebuilt round lamp kit v2
+//     (scripts/build-hero.sh); the opening is cut at load time (lampZone.js), the lamps fill it (imageLamps.js).
+//   - The lamps wake (wake.js); the car rolls out of the dark (a gentle start, a long
 //     deceleration, the wheels turning with the distance) and stops at the target's framing: 40 % of the width, the
 //     lamp line at 57 % of the height (5D §6). The camera stays put, at lamp height + 0.25 m, turning to follow.
 //   - It sits on a platform of low fog (smoke.js), softened against the car's depth (a half-resolution depth
@@ -20,28 +22,32 @@ import * as THREE from 'three';
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { forgetScene, loadScene } from '../../stage/carModel.js';
 import { distanceForWidth } from './framing.js';
-import { createLamps, findLamps } from './lamps.js';
-import { createImageLamps } from './imageLamps.js';
-import { createPlaneLamps } from './planeLamps.js';
-import { renderOpening } from './lampFit.js';
+import { createLamps } from './lamps.js';
+import { OUTLINE_URL, createImageLamps } from './imageLamps.js';
+import { createCut, isZonePart, loadZone, measureZone, zoneMeasures } from './lampZone.js';
 import { createSmoke } from './smoke.js';
 import { straightenFrontWheels, wheelSpinner } from './wheels.js';
 import { approach, emergeAt, ringFill } from './wake.js';
 
-/** The intro's car (5D §2): our own sleek coupé, closest to the target. */
-export const HERO = 'coupe';
+/** The intro's car (5D §2): our own sleek coupé, its lamp zone rebuilt for lamp kit v2 (add-on 4). */
+export const HERO = 'coupe-hero';
 const FOV = 30;
 /** The car's width as a share of the viewport: far back in the dark, and where the roll-in stops (the target). */
 // (measured on the compares: at 0.46 the car came out 46 % wide against the target's ~39 %; 0.41 matches it)
 export const HOLD_WIDTH = 0.3;
 export const NEAR_WIDTH = 0.41;
 /**
- * The lamps: Krish's image lamp kit projected onto the model's lens (imageLamps.js); dev ?lamps=plane: round 8's flat
- * plane in front of it (planeLamps.js); ?lamps=procedural: the drawn ones (lamps.js).
+ * The lamps: lamp kit v2 in the hero's rebuilt lamp zone (imageLamps.js); dev ?lamps=procedural: the drawn ones
+ * (lamps.js) on the original coupé.
  */
 const LAMPS = import.meta.env?.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lamps') : null;
-/** Dev ?lookdev=opening: render the lamp openings front-on for new lamp images (window.__ignOpening). */
-const OPENING_TOOL = import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('lookdev') === 'opening';
+const PROCEDURAL = LAMPS === 'procedural';
+/** Dev ?lookdev=zone (add-on 4 §4.1): the opening front-on against the outlines (window.__ignZone). */
+const ZONE_TOOL = import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('lookdev') === 'zone';
+/** Dev ?lampsOff=1: the lamps stay dark wherever the car is (the housing, rim and glass on their own). */
+const LAMPS_OFF = import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('lampsOff');
+/** Dev ?orbit=12: the camera turned that many degrees round the car (add-on 4 §4.4's orbit shots). */
+const ORBIT = (import.meta.env?.DEV && typeof location !== 'undefined' && Number(new URLSearchParams(location.search).get('orbit'))) || 0;
 /** Dev ?smoke=0: no smoke; ?smoke=bed / sprites: only that part (measuring how much the smoke adds to the frame). */
 const SMOKE_PART = import.meta.env?.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('smoke') : null;
 /** Where the lamp line sits on screen (fraction of the height from the top), and the camera above it (m). */
@@ -176,19 +182,24 @@ export function createIgnition({ gl, scene, camera, geo }) {
   let smoke = null;
   let lampY = null;
   const mats = [];
-  const url = `/models/paint/${HERO}.glb`;
-  const ready = loadScene(url).then((gltf) => {
+  let cut = null;
+  const url = `/models/paint/${PROCEDURAL ? 'coupe' : HERO}.glb`;
+  const zoneData = PROCEDURAL ? Promise.resolve(null) : Promise.all([loadZone(), fetch(OUTLINE_URL).then((r) => r.json())]);
+  const ready = Promise.all([loadScene(url), zoneData]).then(([gltf, z]) => {
     paint = gltf.clone(true);
     F = heroFrame(paint);
     // 5D §4: near-black paint, a clear coat for the sharp highlights; dark tinted glass with faint reflections
     const body = new THREE.MeshPhysicalMaterial({ color: '#07080a', metalness: 0.2, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.8 });
     const glass = new THREE.MeshPhysicalMaterial({ color: '#050608', metalness: 0, roughness: 0.06, envMapIntensity: 0.5 });
-    mats.push(body, glass);
+    const rim = body.clone();
+    mats.push(body, glass, rim);
     paint.traverse((o) => {
       if (!o.isMesh) return;
       const name = o.name || '', parent = o.parent?.name ?? '';
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
-      // the model's lamps become body panel: our own lamp units (lamps.js) stand in their openings
+      // the rebuilt lamp zone's own parts: imageLamps.js dresses them; the rim is body paint, never cut
+      if (isZonePart(o)) { if (/^lamp_rim_/.test(name)) o.material = rim; return; }
+      // (the original coupé, ?lamps=procedural) the model's lamps become body panel, the drawn lamps stand in them
       if (LENS.test(name) || LENS.test(parent)) o.material = body;
       else if (GLASS.test(name) || GLASS.test(parent)) o.material = glass;
       else if (m && PAINT.test(m.name)) o.material = body;
@@ -202,15 +213,17 @@ export function createIgnition({ gl, scene, camera, geo }) {
     // back for the hold, and findLamps measures in the world (round 8 lost every lamp mesh that way in the real flow,
     // and placed the lamps on its fallback box)
     paint.updateMatrixWorld(true);
-    const make = { procedural: createLamps, plane: createPlaneLamps }[LAMPS] ?? createImageLamps;
-    lamps = make({ gl, paint, centre: F.centre, fwd: F.fwd, width: F.width, height: F.height, length: F.length });
-    // dev ?lookdev=opening (add-on 3 §1c): the model's lamp openings front-on, 2048 px wide, for new lamp images
-    if (OPENING_TOOL) {
-      const found = findLamps(paint, { centre: F.centre, fwd: F.fwd, right: F.right, width: F.width, height: F.height, length: F.length });
-      window.__ignOpening = found.map((L) => {
-        const r = renderOpening(gl, { meshes: L.meshes, side: L.side, right: F.right, fwd: F.fwd, W: 2048, paint, picture: true });
-        return { side: L.side, W: r.W, H: r.H, view: r.view, ...r.pictures };
+    if (PROCEDURAL) lamps = createLamps({ paint, centre: F.centre, fwd: F.fwd, width: F.width, height: F.height, length: F.length });
+    else {
+      const [zone, outline] = z;
+      lamps = createImageLamps({ paint, outline });
+      // the openings: every car material except the zone's own parts discards inside the outlines (add-on 4 §2)
+      cut = createCut(zone);
+      paint.traverse((o) => {
+        if (!o.isMesh || isZonePart(o) || /^ignition-/.test(o.name)) return;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(cut.patch);
       });
+      if (ZONE_TOOL) lamps.texturesReady.then(() => { window.__ignZone = { ...measureZone(gl, paint, cut, lamps.faces), measures: zoneMeasures(zone) }; });
     }
     car.add(paint);
     car.add(lamps.group);
@@ -244,7 +257,7 @@ export function createIgnition({ gl, scene, camera, geo }) {
     // out of the dark: the room's light on the body comes up as the car comes in
     const e = t == null ? 0 : S?.reduced ? a : emergeAt(t);
     scene.environmentIntensity = ENV_OFF + (ENV_ON - ENV_OFF) * e;
-    lamps?.update(t, S?.colors, S?.reduced, e);
+    lamps?.update(LAMPS_OFF ? null : t, S?.colors, S?.reduced, e);
     // the fog stirs with the car's speed (~1 m/s at its fastest) and settles within ~2 s of it stopping
     const dist = (dHold - dNear) * a;
     const dt = last == null ? 0 : Math.min(0.1, (now - last) / 1000);
@@ -254,6 +267,7 @@ export function createIgnition({ gl, scene, camera, geo }) {
     t0 ??= now;
     if (lamps && smoke) {
       car.updateMatrixWorld();
+      cut?.setCar(car.matrixWorld);
       lamps.lamps.forEach((L, i) => { lampsWorld[i] = { pos: car.localToWorld(L.pos.clone()), dir: L.dir }; });
       wheels?.front.forEach((w, i) => car.localToWorld(wheelsWorld[i].copy(w)));
       const lit = t == null ? 0 : S?.reduced ? Math.min(1, t / 0.3) : ringFill(t, 0);
@@ -271,6 +285,10 @@ export function createIgnition({ gl, scene, camera, geo }) {
     const widest = F.centre.clone().addScaledVector(F.fwd, F.half * 0.45);
     pose.pos.copy(widest).addScaledVector(F.fwd, dNear).setY(ly + CAMERA_ABOVE_LAMPS);
     pose.target.copy(F.centre).addScaledVector(F.fwd, F.half - back).setY(ly - 0.04);
+    if (ORBIT) {
+      const pivot = F.centre.clone().addScaledVector(F.fwd, -back);
+      pose.pos.sub(pivot).applyAxisAngle(new THREE.Vector3(0, 1, 0), (ORBIT * Math.PI) / 180).add(pivot);
+    }
     pose.fov = FOV;
     pose.sx = W / 2;
     pose.sy = LAMP_LINE * H;
@@ -319,6 +337,8 @@ export function createIgnition({ gl, scene, camera, geo }) {
     lamps = null;
     smoke?.dispose();
     smoke = null;
+    cut?.dispose();
+    cut = null;
     if (paint) forgetScene(url);
     paint = null;
   }
