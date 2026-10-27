@@ -20,6 +20,11 @@ Changes: re-oriented and scaled; x-ray: textures removed, parts reclassified, li
 battery / fuel system (and engine where absent) added; painted: wheels grouped on their axles, lamps renamed,
 geometry compressed (meshopt) and textures re-encoded as WebP at 1024 px (`scripts/build-paint.sh`).
 
+The ignition intro's hero car (`public/models/paint/coupe-hero.glb`) is the Coupe above, **modified**
+(`scripts/build-hero.sh`): its front lamp zone rebuilt round the project's own lamp images (the old lamp parts
+removed, a brow raised above each lamp, a recess, rim and glass added; the opening cut at load time). The rest of
+the car is unchanged. Lamp images: Krish's own (`public/intro/lamp/`).
+
 ## Sound
 
 `public/audio/starter.mp3` and `public/audio/idle.mp3` are synthesized for this project by

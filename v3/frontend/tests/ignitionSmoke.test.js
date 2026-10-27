@@ -2,7 +2,7 @@
 // spawned and it then drifted across the whole frame; each sprite now wraps inside its own band.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BED, BED_TOP, RISE, SPRITES, wrapInBand } from '../src/intro/ignition/smoke.js';
+import { BED, PLATFORM, RISE, SPRITES, bedTop, wrapInBand } from '../src/intro/ignition/smoke.js';
 
 test('wrapInBand stays inside its band at any time, forward and back', () => {
   for (const t of [0, 0.5, 8, 60, 180, 3600, 86400, -5]) {
@@ -13,10 +13,13 @@ test('wrapInBand stays inside its band at any time, forward and back', () => {
   }
 });
 
-test('the bed: a level top surface 15-25 cm above the ground', () => {
-  const top = Math.max(...BED.map((L) => L.h));
-  assert.ok(top >= 0.15 && top <= 0.25, `top at ${top} m`);
-  assert.ok(BED.every((L) => L.alpha <= 0.35));
+test("the bed: a level top surface at 15 % of the frame's height above the ground (Krish)", () => {
+  assert.equal(PLATFORM, 0.15);
+  const frameH = 2.23;                           // the frame's height at the car, 1440 x 900 stop framing (m)
+  assert.ok(Math.abs(bedTop(frameH) - 0.15 * frameH) < 1e-9);
+  assert.ok(bedTop(0) > 0.25 && bedTop(0) < 0.4, 'a sensible top before the frame is known');
+  assert.equal(Math.max(...BED.map((L) => L.f)), 1, 'the top layer is the top surface');
+  assert.ok(BED.every((L) => L.f > 0 && L.f <= 1 && L.alpha <= 0.35));
 });
 
 test('sprites: a fixed count, low bands low, the side wisps at the edges, the haze faint', () => {
@@ -26,8 +29,7 @@ test('sprites: a fixed count, low bands low, the side wisps at the edges, the ha
     else if (typeof B.top === 'number') assert.ok(B.top <= 0.35, `${B.name}: no higher than the bumper's lower edge`);
     else assert.ok(B.top === 'bumper' || B.top === 'rise', `${B.name}: a known band top`);
   }
-  // Krish: the haze radiates off the bed to ~15 % of the frame's height above it, no more
+  // Krish: the haze radiates only a little above the bed's top
   assert.ok(RISE <= 0.15);
-  assert.equal(BED_TOP, Math.max(...BED.map((L) => L.h)));
   for (const B of SPRITES.filter((b) => /wisps/.test(b.name))) assert.ok(Math.min(...B.lat.map(Math.abs)) >= 2.4, `${B.name}: only at the edges`);
 });
