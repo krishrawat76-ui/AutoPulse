@@ -14,6 +14,7 @@ import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect,
 import { forgetScene, loadScene } from '../../stage/carModel.js';
 import { distanceForWidth } from './framing.js';
 import { createLamps } from './lamps.js';
+import { straightenFrontWheels } from './wheels.js';
 
 const FOV = 30;
 /** The car's width as a share of the viewport in the hold (the mockup's scale(.5) start). */
@@ -129,6 +130,9 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
       else if (m && PAINT.test(m.name)) o.material = body;
     });
     if (import.meta.env?.DEV) console.info('[ignition] lens meshes:', lensNames.join(', ') || 'none');
+    // the models' front wheels are modelled steered: straight ahead for the head-on shots
+    const turned = straightenFrontWheels(paint, side);
+    if (import.meta.env?.DEV) console.info('[ignition] front wheels straightened (deg):', JSON.stringify(turned));
     // every material on the car fades out below the sills (cloned, so the shared GLB stays untouched)
     const faded = new Map();
     paint.traverse((o) => {
