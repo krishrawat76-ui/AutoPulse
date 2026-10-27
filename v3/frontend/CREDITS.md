@@ -36,6 +36,8 @@ the car is unchanged. Lamp images: Krish's own (`public/intro/lamp/`).
 |------|-------|---------|
 | Geist, Geist Mono (Vercel), via Google Fonts | dashboard, vehicle panel | SIL Open Font License 1.1 |
 | Space Grotesk, JetBrains Mono (self-hosted in `public/fonts/`) | landing page | SIL Open Font License 1.1 |
+| [Mrs Saint Delafield](https://fonts.google.com/specimen/Mrs+Saint+Delafield) (Alejandro Paul), via `@fontsource` | the loader's signature: its letters are baked into `index.html` as outlines (`scripts/loader/`), so no font file ships | SIL Open Font License 1.1 (`public/fonts/OFL-MrsSaintDelafield.txt`) |
+| Geist 500, latin (self-hosted in `public/fonts/`) | the loader's caption | SIL Open Font License 1.1 (`public/fonts/OFL-Geist.txt`) |
 
 ## Libraries added in v4
 
@@ -45,5 +47,7 @@ the car is unchanged. Lamp images: Krish's own (`public/intro/lamp/`).
 | [glTF Transform](https://gltf-transform.dev) (dev) | compressing and checking the painted models | MIT |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) (dev) | decoding them in the alignment check | MIT |
 | [Playwright](https://playwright.dev) (dev) | end-to-end checks in `e2e/` | Apache 2.0 |
+| [opentype.js](https://opentype.js.org) (dev) | turning the signature font into outlines (`scripts/loader/glyphs.mjs`) | MIT |
+| [sharp](https://sharp.pixelplumbing.com) (dev) | rasterising the outlines for the guide path and the checks | Apache 2.0 |
 
 The landing page's own credits (techniques and libraries) are in the v3 README.

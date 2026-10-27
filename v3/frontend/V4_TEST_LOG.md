@@ -609,3 +609,26 @@ frosted panel blurring the bright car behind it.
   Chrome.
 - **Safari:** not available on Linux. The hover cards and chart tooltips use solid glass in every browser (no
   backdrop-filter), so they add nothing to Part A's WebKit concern.
+
+## Spec 5E: the landing loader, "AutoPulse" written as a signature (28 Oct 2026)
+
+Spec `docs/intro-ref/TORQUETWIN_V5E_LANDING_LOADER.md`; notes and frames in `docs/loader/README.md`.
+- **What changed:** the loader in `index.html` no longer shows the "AUTOPULSE" wordmark. A pen writes the name in
+  Mrs Saint Delafield (about 1.1 s), then the crossbars, an underline flourish and `CALIBRATING SIGNATURES` under
+  the right half. The counter, the bar and everything the loader waits for are unchanged, except that it can't leave
+  before the signature has finished (about 1.95 s; the old floor was 1.1 s).
+- **Built from the font, not typed in:** `scripts/loader/glyphs.mjs` (outlines) → `guide.mjs` (the pen's path, from the
+  letters' own skeleton) → `inline.mjs` (into `index.html`). The font is not loaded at run time; Geist 500 is the only
+  font added (the caption).
+- **Checks (`e2e/loader.mjs --frames --checks`):** all pass.
+  - **End state (1440 × 900, DPR 2):** the masked letters equal the unmasked letters. 0 px differ by more than 12 %;
+    3 px by up to 30 / 255 (antialiasing). The flourish: 0.
+  - **Real load:** the loader left 3.4 s after the pen started, the counter reached 100, `is-loading` was lifted, no
+    console errors.
+  - **Phone (390 × 844):** the signature is 80 % wide and the caption fits.
+  - **Fallbacks:** reduced motion and "signature can't run" both work. A slow load holds the finished signature.
+  - **Ignition:** `/dashboard?intro=ignition` never shows the loader.
+- **Unit tests and build:** `npm test` 99 / 99 (5 new), typecheck and build OK.
+- **Dev server:** `vite.config.js` now ignores `docs/`, `scripts/` and `e2e/` in its file watcher. Writing images
+  there while the server ran crashed it twice (EBUSY on OneDrive).
+- **`e2e/intro-check.mjs`:** unchanged, still stops at its second step on this laptop (as before).
