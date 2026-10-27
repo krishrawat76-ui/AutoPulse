@@ -2,7 +2,7 @@
 // of the time since the lamps start waking. Pure, tested in node.
 //   - the wake: per lamp, the ring nearest the car's centre lights first, filling from its bottom up both sides;
 //     the outer ring follows a moment later, also from the bottom, so the lamp wakes diagonally; then the inner ring
-//     settles dim and the outer one stays bright (the "eye" look);
+//     settles a little dimmer than the outer one;
 //   - the approach: the car rolls out of the dark toward the camera, a gentle start and a long deceleration;
 //   - the light it brings: the floor pool and the body emerging from the dark.
 
@@ -54,8 +54,8 @@ export function ringFill(t, delay = 0) {
   return k >= 1 ? 1 : fillEase(k);
 }
 
-/** How dim the inner ring settles (Krish's "eye" look: the outer rings dominate, the inner ones barely lit). */
-export const INNER_DIM = 0.22;
+/** How the inner ring settles (spec 5D §3: the outer ring slightly brighter than the inner). */
+export const INNER_DIM = 0.8;
 
 /** The inner ring's brightness: full while it wakes first, then, once the outer ring is lit, down to INNER_DIM. */
 export function innerLevel(t) {

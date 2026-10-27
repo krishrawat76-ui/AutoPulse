@@ -46,3 +46,35 @@ export function fitLens(xy) {
   const h = ((a.bot - a.top) + (b.bot - b.top)) / 2;
   return { x0, x1, top, bot, h, rings: [ring(0.285), ring(0.715)] };
 }
+
+/**
+ * Spec 5D §3: our own lamp unit inside the model's lamp opening (the fit above). A slim, slanted housing: the outer
+ * end full height, the top edge sloping down toward the grille so the inner end is under half as tall (the angry
+ * "eyebrow"); two rings sized to the housing's local height, the outer one larger; the LED eyebrow along the top
+ * edge, curving down at the outer end. All in the rig's units (x from the outer end inwards, y down).
+ * -> { poly: [[x, y] x4] (outer top, inner top, inner bottom, outer bottom), rings: [{x, y, r}] (outer, inner),
+ *      brow: [[x, y] x3] (outer drop, outer top, inner top) }
+ */
+export function housingFor(fit) {
+  const { x0, x1, top, bot, h } = fit;
+  const W = x1 - x0;
+  const yOn = (L, x) => L[1] + ((x - L[0]) * (L[3] - L[1])) / (L[2] - L[0]);
+  const ox = x0 + 0.02 * W, ix = x1 - 0.02 * W;
+  const oTop = yOn(top, ox) + 0.04 * h, oBot = yOn(bot, ox) - 0.04 * h;
+  const iBot = yOn(bot, ix) - 0.06 * h;
+  const iTop = iBot - 0.45 * (oBot - oTop);
+  const poly = [[ox, oTop], [ix, iTop], [ix - 0.03 * W, iBot], [ox + 0.05 * W, oBot]];
+  const topAt = (x) => oTop + ((x - ox) * (iTop - oTop)) / (ix - ox);
+  const botAt = (x) => oBot + ((x - ox) * (iBot - oBot)) / (ix - ox);
+  const ring = (u, cap) => {
+    const x = ox + u * (ix - ox);
+    const t = topAt(x), b = botAt(x), hl = b - t;
+    const r = Math.min(0.47 * hl, cap * W);
+    return { x, y: t + 0.52 * hl, r };
+  };
+  const rings = [ring(0.3, 0.2), ring(0.66, 0.17)];
+  const hOut = oBot - oTop;
+  const bx = ix - 0.03 * W;
+  const brow = [[ox + 0.01 * W, oTop + 0.4 * hOut], [ox + 0.04 * W, oTop + 0.07 * hOut], [bx, topAt(bx) + 0.07 * hOut]];
+  return { poly, rings, brow };
+}

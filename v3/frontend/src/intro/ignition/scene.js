@@ -1,118 +1,119 @@
-// The ignition intro's 3-D side (spec 5A), played on the persistent stage (spec 01): the painted car in a dark room.
-// Phase 1, the hold (§3): the car far back (its width ~45 % of the viewport), low in frame, head-on, the engine off.
-// Only a dim top rim light and a faint cool glow far in front catch it: the roofline, the bonnet's leading edge, the
-// badge and the lamp lens edges. The lamps are unlit, dark glass. The room itself (black, mist, grain) is DOM around
-// the transparent canvas (Mist.jsx).
-// Krish's rework after phase 2, "the wolf out of the dark": engine off, the car further back and nearly invisible,
-// only the lamps' catch-lines; S.eyesAt (a performance.now() time) starts the wake (lamps.js, wake.js), in the
-// health colours S.colors; then the car rolls out of the dark toward the camera (a gentle start, a long
-// deceleration, the wheels turning with the distance), emerging as it comes, its light pooling on a wet floor that
-// reflects it (floor.js). The camera stays put. Events through S.emit: 'roll' when it starts, 'rolled' when it stops.
+// The ignition intro's 3-D side, played on the persistent stage (spec 01). Spec 5D: the look of Krish's target.
+//   - The car is always our painted coupé (Krish's choice, 5D §2), whatever car is paired: its frame (box, forward
+//     axis) comes from the model itself once it is in.
+//   - Near-black paint read only through sharp highlights from a small studio: one large soft light overhead, two
+//     thin vertical strips front-left and front-right (5D §4). Nothing low in front: that is what put sparkle dots
+//     on the bonnet and bumper.
+//   - Our own lamp units (lamps.js) wake (wake.js); the car rolls out of the dark (a gentle start, a long
+//     deceleration, the wheels turning with the distance) and stops at the target's framing: 40 % of the width, the
+//     lamp line at 57 % of the height (5D §6). The camera stays put, at lamp height + 0.25 m, turning to follow.
+//   - It sits in 3-D smoke (smoke.js), softened against the car's depth (a half-resolution depth pre-pass).
+//   - ACES at exposure 0.9, bloom only on the lamps. No floor.
+// S.eyesAt (a performance.now() time) starts the wake; S.debugT freezes the clock (e2e, ?lookdev=1), S.smokeT the
+// smoke's. Events through S.emit: 'roll' when the car starts rolling, 'rolled' when it stops.
 //
-// createIgnition({ gl, scene, camera, type, geo }) -> { ready, update(now, W, H, S) -> pose, render(dt), setSize,
-//   lampsOnScreen(W, H), detach(), dispose() }. `geo` is the x-ray car's geometry (geometryOf): the painted model
-//   shares its frame.
+// createIgnition({ gl, scene, camera, geo }) -> { ready, update(now, W, H, S) -> pose, render(dt), setSize,
+//   lampsOnScreen(W, H), detach(), dispose() }. `geo` (the paired x-ray car's geometry) frames the room until the
+//   coupé is in.
 import * as THREE from 'three';
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { forgetScene, loadScene } from '../../stage/carModel.js';
 import { distanceForWidth } from './framing.js';
-import { BODY_STENCIL, LAMP_STENCIL, createLamps } from './lamps.js';
-import { createFloor } from './floor.js';
+import { createLamps } from './lamps.js';
+import { createSmoke } from './smoke.js';
 import { straightenFrontWheels, wheelSpinner } from './wheels.js';
-import { approach, emergeAt, glowAt } from './wake.js';
+import { approach, emergeAt, ringFill } from './wake.js';
 
+/** The intro's car (5D §2): our own sleek coupé, closest to the target. */
+export const HERO = 'coupe';
 const FOV = 30;
-/** The car's width as a share of the viewport in the hold, far back in the dark (Krish: further than the mockup). */
-export const HOLD_WIDTH = 0.32;
-/** ... and where it stops after rolling in (the lamps stay well inside the frame). */
-export const NEAR_WIDTH = 0.5;
-/** The room's light on the body: engine off (only catch-lines read) -> fully emerged. */
-// Krish's target: pitch-black, the body a ghost-like silhouette, only razor-sharp glints even close up
-const ENV_OFF = 0.1, ENV_ON = 0.34, RIM_OFF = 0.03, RIM_ON = 0.07;
-/** The lamps' own light on the bodywork right around them, at full wake (cd): a faint, local gleam on the bumper. */
-// Krish's target: the body's highlights are the room's dim light (neutral), never the lamps' light bleeding onto the
-// paint. The health colour stays inside the lamps; the room gives the bonnet corners, fender tops and mirrors a
-// soft grey gleam (darkRoom's front softbox).
-/** The edge light along the car's silhouette: only a trace (the roofline and mirrors barely read in the target). */
-const EDGE_OFF = 0.12, EDGE_ON = 0.16;
-/** Where the car's centre sits on screen (fraction of the height from the top). */
-const HOLD_Y = 0.55;
+/** The car's width as a share of the viewport: far back in the dark, and where the roll-in stops (the target). */
+export const HOLD_WIDTH = 0.28;
+export const NEAR_WIDTH = 0.4;
+/** Where the lamp line sits on screen (fraction of the height from the top), and the camera above it (m). */
+const LAMP_LINE = 0.57, CAMERA_ABOVE_LAMPS = 0.25;
+/** The room's light on the body: engine off (a trace) -> the car fully in. */
+const ENV_OFF = 0.3, ENV_ON = 1;
 
-const PAINT = /car paint/i;
-const GLASS = /windshield|window-glass|glass-rear/;
-const LENS = /^(light_front_|headlights-frame)/;
+const PAINT = /car[- ]?(paint|body)/i;
+const GLASS = /windshield|window|glass/i;
+const LENS = /^(light_front_|headlights?-frame)/;
 
 /**
- * The dark room the paint reflects (spec §3, ref 03): black, with one long thin strip low and far in front of the
- * car (the faint cool glow: it draws the bonnet's leading edge, the badge and the lens edges) and one high in front
- * (towards the roofline). Thin lines in the clearcoat, never a hot spot.
+ * The lower body fades out low down (alpha and colour together: the canvas is premultiplied), by world height, into
+ * the dark and the smoke. Opaque materials stay opaque to depth.
  */
-/**
- * The lower body fades out (spec §6: no hard bottom edge, ever): alpha and colour together (the canvas is
- * premultiplied), by world height, so the mist behind shows through. Opaque materials stay opaque to depth.
- */
-function fadeBottom(material, lo, hi, rim) {
+function fadeBottom(material, lo, hi) {
   const prev = material.onBeforeCompile;
   material.onBeforeCompile = (shader, r) => {
     prev?.(shader, r);
     shader.uniforms.uFadeLo = { value: lo };
     shader.uniforms.uFadeHi = { value: hi };
-    shader.uniforms.uRim = rim.strength;
-    shader.uniforms.uRimCol = rim.color;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vIgnY;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvIgnY = (modelMatrix * vec4(transformed, 1.0)).y;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vIgnY;\nuniform float uFadeLo;\nuniform float uFadeHi;\nuniform float uRim;\nuniform vec3 uRimCol;')
-      // the edge light (Krish: "the metal glossy look highlighting the outline of the car shape"): a thin, bright
-      // line where the surface turns away from the eye, the way a studio's strip lights trace a dark car's
-      // silhouette: the roofline, the pillars, the bonnet's shoulders, the mirrors, the fenders. Narrow (a steep
-      // power of the grazing term), fading out toward the underbody with the rest of the car.
-      .replace('#include <opaque_fragment>', `{
-  float g = 1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0);
-  float edge = smoothstep(0.68, 0.98, g);
-  outgoingLight += uRimCol * (edge * edge) * uRim;
-}
-#include <opaque_fragment>`)
+      .replace('#include <common>', '#include <common>\nvarying float vIgnY;\nuniform float uFadeLo;\nuniform float uFadeHi;')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor *= smoothstep(uFadeLo, uFadeHi, vIgnY);');
   };
-  material.customProgramCacheKey = () => `ign-fade-rim-${lo}-${hi}`;
+  material.customProgramCacheKey = () => `ign-fade-${lo}-${hi}`;
   material.needsUpdate = true;
 }
+
 /**
- * The room the paint reflects: a dark studio. Black, with long thin softboxes, so the clearcoat carries long clean
- * highlight lines (Krish: "the reflection of the proper metal body"): one low and far in front (the bonnet's leading
- * edge, the badge, the lens edges), one overhead along the car (the roof, the bonnet's crown), one high behind (the
- * roofline), and one along each side (the fender shoulders and the flanks). Engine off, the room's intensity keeps
- * all of it to a trace; it rises as the car comes close (ENV_OFF -> ENV_ON).
+ * The studio the paint reflects (5D §4): black; soft light overhead (the bonnet's creases, the roofline, the tops of
+ * the wings); two thin vertical strips front-left and front-right (the A-pillars, the mirror tops, the wings' edges).
+ * Flat panels facing the camera see black.
  */
-function darkRoom(fwd, side) {
+function studio(fwd, side) {
   const room = new THREE.Scene();
   room.background = new THREE.Color(0, 0, 0);
-  const strip = (w, h, color, gain, pos, look) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(gain), side: THREE.DoubleSide }));
+  const panel = (w, h, gain, pos, look) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color('#EEF0F4').multiplyScalar(gain), side: THREE.DoubleSide }));
     m.position.copy(pos);
     m.lookAt(look);
     room.add(m);
     return m;
   };
-  strip(16, 0.25, '#DCE4F2', 2.2, fwd.clone().multiplyScalar(9).setY(0.3), new THREE.Vector3(0, 0.8, 0));
-  strip(14, 0.12, '#E6EBF5', 1.8, fwd.clone().multiplyScalar(-1).setY(8), new THREE.Vector3(0, 1.2, 0));
-  // a thin line overhead, long along the car: razor-sharp glints along the bonnet's crown, never a broad light blob
-  // (Krish's target: "no broad, soft, or diffuse light is hitting the paint")
-  const top = strip(0.09, 7, '#EEF1F6', 3.2, new THREE.Vector3(0, 5.5, 0), new THREE.Vector3(0, 0, 0));
-  top.rotation.z = Math.atan2(fwd.z, fwd.x) + Math.PI / 2;
-  // a dim, broad light above and ahead of the car: the room's own light, the soft grey gleam on the bonnet's front
-  // corners, the fender tops and the mirror caps in Krish's target
-  strip(5, 1.6, '#D8DEE8', 0.55, fwd.clone().multiplyScalar(3.2).setY(4.2), new THREE.Vector3(0, 0.7, 0));
-  // thin side lines, a little ahead of the car: the mirror caps, the grille edges, the fender shoulders
+  // the overhead light as two long soft strips above the wings, the middle dark (look-dev: one centred panel painted
+  // the bonnet grey (round 3), then put a blob on the nose and the grille centre (round 4)); the creases, the
+  // roofline and the wing tops catch them
   for (const s of [-1, 1]) {
-    strip(0.07, 3.2, '#E3E8F0', 2.0, side.clone().multiplyScalar(4.5 * s).addScaledVector(fwd, 1.5).setY(1.6), new THREE.Vector3(0, 0.8, 0));
+    const strip = panel(0.6, 4.2, 3.4, side.clone().multiplyScalar(1.1 * s).setY(5), side.clone().multiplyScalar(1.1 * s));
+    strip.rotation.z = Math.atan2(fwd.z, fwd.x) + Math.PI / 2;
   }
+  // the side strips: the A-pillars and the mirror caps (look-dev rounds 2 and 5: too dim against the target)
+  for (const s of [-1, 1]) panel(0.22, 3.6, 1.8, side.clone().multiplyScalar(3.6 * s).addScaledVector(fwd, 3.6).setY(2.0), new THREE.Vector3(0, 0.9, 0));
   return room;
 }
 
-export function createIgnition({ gl, scene, camera, type, geo }) {
+/** The car's frame from a box and its forward / side axes (as geometryOf in carModel.js). */
+function frameOf(box, fwdXZ, sideXZ) {
+  const fwd = new THREE.Vector3(fwdXZ[0], 0, fwdXZ[1]);
+  const side = new THREE.Vector3(sideXZ[0], 0, sideXZ[1]);
+  const min = box.min.clone(), max = box.max.clone();
+  const size = max.clone().sub(min);
+  const centre = min.clone().add(max).multiplyScalar(0.5);
+  const width = Math.abs(side.x) * size.x + Math.abs(side.z) * size.z;
+  const length = Math.abs(fwd.x) * size.x + Math.abs(fwd.z) * size.z;
+  const up = new THREE.Vector3(0, 1, 0);
+  const right = new THREE.Vector3().crossVectors(fwd.clone().negate(), up).normalize();
+  return { fwd, side, right, min, max, size, centre, width, length, height: size.y, half: length / 2 };
+}
+
+/** The painted model's own frame: its box, the long axis forward, toward its front lamps. */
+function heroFrame(paint) {
+  paint.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(paint);
+  const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+  const along = s.x >= s.z ? 'x' : 'z';
+  let lampAt = 0, n = 0;
+  paint.traverse((o) => { if (/^light_front_/.test(o.name ?? '')) { lampAt += o.getWorldPosition(new THREE.Vector3())[along]; n++; } });
+  const sign = n ? Math.sign(lampAt / n - c[along]) || 1 : 1;
+  return frameOf(box, along === 'x' ? [sign, 0] : [0, sign], along === 'x' ? [0, 1] : [1, 0]);
+}
+
+export function createIgnition({ gl, scene, camera, geo }) {
   const group = new THREE.Group();
   group.name = 'ignition';
   scene.add(group);
@@ -123,142 +124,132 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
   scene.background = null;                            // transparent: the DOM room shows through
   scene.fog = null;
   gl.toneMapping = THREE.NoToneMapping;               // the composer tone-maps (ACES), once
+  gl.toneMappingExposure = 0.9;                       // which reads the renderer's exposure (5D §4)
 
-  const fwd = new THREE.Vector3(geo.fwd[0], 0, geo.fwd[1]);
-  const side = new THREE.Vector3(geo.side[0], 0, geo.side[1]);
-  const min = new THREE.Vector3(...geo.box.min), max = new THREE.Vector3(...geo.box.max);
-  const size = max.clone().sub(min);
-  const centre = min.clone().add(max).multiplyScalar(0.5);
-  const width = Math.abs(side.x) * size.x + Math.abs(side.z) * size.z;
-  const length = Math.abs(fwd.x) * size.x + Math.abs(fwd.z) * size.z;
-  const height = size.y;
+  // until the coupé is in, the paired car's frame places the room
+  let F = frameOf(new THREE.Box3(new THREE.Vector3(...geo.box.min), new THREE.Vector3(...geo.box.max)), geo.fwd, geo.side);
 
-  // ---- environment and light: almost nothing (spec §3, ref 03)
   const pmrem = new THREE.PMREMGenerator(gl);
-  const room = darkRoom(fwd, side);
-  const env = keep(pmrem.fromScene(room, 0.02).texture);
+  const room = studio(F.fwd, F.side);
+  const env = keep(pmrem.fromScene(room, 0.04).texture);
   pmrem.dispose();
   room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   scene.environment = env;
   scene.environmentIntensity = ENV_OFF;
-  // the car, its lamps and their cones roll together; the floor and the camera stay
+  // the car and its lamps roll together; the smoke and the camera stay
   const car = new THREE.Group();
   car.name = 'ignition-car';
   group.add(car);
-  // a dim top rim light, from above and a little behind: the roofline and the bonnet's top edge (it rides with the car)
-  const rim = new THREE.DirectionalLight('#E6EBF5', RIM_OFF);
-  rim.position.copy(centre).addScaledVector(fwd, -2.5).add(new THREE.Vector3(0, 6, 0));
-  rim.target.position.copy(centre);
-  car.add(rim, rim.target);
-  const floor = createFloor({ ground: min.y });
-  group.add(floor.mesh);
 
-
-  // ---- post: bloom (only emissive layers, which go over 1.0) and ACES; 4x MSAA, half-float
-  // a stencil buffer: the lamps' light is drawn only where the model's own lens and housing are (lamps.js)
-  const composer = new EffectComposer(gl, { frameBufferType: THREE.HalfFloatType, multisampling: 4, stencilBuffer: true });
+  // ---- post: bloom on the lamps only (threshold 0.9: their emissive is ~7), ACES; 4x MSAA, half-float
+  const composer = new EffectComposer(gl, { frameBufferType: THREE.HalfFloatType, multisampling: 4 });
   composer.addPass(new RenderPass(scene, camera));
-  // a tight bloom: the glow stays close to the lamps (spec §5), it doesn't wash over the bodywork; the threshold is
-  // above the paint's brightest glints (badge, grille), below the lamps' cores and tubes
-  const bloom = new BloomEffect({ luminanceThreshold: 1.35, luminanceSmoothing: 0.15, mipmapBlur: true, intensity: 0.5, radius: 0.28 });
+  // (look-dev round 2: 1.2 / 0.6 washed the lamp units grey; the target's rings stay crisp)
+  const bloom = new BloomEffect({ luminanceThreshold: 0.9, luminanceSmoothing: 0.1, mipmapBlur: true, intensity: 0.85, radius: 0.45 });
   composer.addPass(new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
+  // the car's depth for the smoke's soft fade, at half resolution
+  const depthRT = keep(new THREE.WebGLRenderTarget(2, 2, { depthTexture: new THREE.DepthTexture(2, 2), depthBuffer: true }));
+  const bufSize = new THREE.Vector2();
 
-  // the edge light's shared uniforms: engine off, a trace; it comes up as the car emerges from the dark
-  const edge = { strength: { value: EDGE_OFF }, color: { value: new THREE.Color('#BFCBE0') } };
-
-  // ---- the painted car
+  // ---- the painted coupé
   let paint = null;
   let lamps = null;
   let wheels = null;
+  let smoke = null;
+  let lampY = null;
   const mats = [];
-  const url = `/models/paint/${type}.glb`;
+  const url = `/models/paint/${HERO}.glb`;
   const ready = loadScene(url).then((gltf) => {
     paint = gltf.clone(true);
-    // a low base roughness: the room's thin lines stay razor-sharp glints on the metal, not soft blobs
-    const body = new THREE.MeshPhysicalMaterial({ color: '#0B0C0F', metalness: 0.6, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1 });
-    const lens = new THREE.MeshPhysicalMaterial({ color: '#0C0C0E', metalness: 0, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04 });
-    Object.assign(lens, LAMP_STENCIL);                  // marks the headlamp's pixels for the light (no bleed past it)
-    // tinted glass, a little rough, little direct specular: the rim light must not read as a lamp in the windscreen
-    const glass = new THREE.MeshPhysicalMaterial({ color: '#07080A', metalness: 0, roughness: 0.42, specularIntensity: 0.25 });
-    mats.push(body, lens, glass);
-    const lensNames = [];
+    F = heroFrame(paint);
+    // 5D §4: near-black paint, a clear coat for the sharp highlights; dark tinted glass with faint reflections
+    const body = new THREE.MeshPhysicalMaterial({ color: '#07080a', metalness: 0.2, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.8 });
+    const glass = new THREE.MeshPhysicalMaterial({ color: '#050608', metalness: 0, roughness: 0.06, envMapIntensity: 0.5 });
+    mats.push(body, glass);
     paint.traverse((o) => {
       if (!o.isMesh) return;
-      const name = o.name || o.parent?.name || '';
+      const name = o.name || '', parent = o.parent?.name ?? '';
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (LENS.test(name) || LENS.test(o.parent?.name ?? '')) { o.material = lens; lensNames.push(name); }
-      else if (GLASS.test(name) || GLASS.test(o.parent?.name ?? '')) o.material = glass;
+      // the model's lamps become body panel: our own lamp units (lamps.js) stand in their openings
+      if (LENS.test(name) || LENS.test(parent)) o.material = body;
+      else if (GLASS.test(name) || GLASS.test(parent)) o.material = glass;
       else if (m && PAINT.test(m.name)) o.material = body;
     });
-    if (import.meta.env?.DEV) console.info('[ignition] lens meshes:', lensNames.join(', ') || 'none');
-    // the models' front wheels are modelled steered: straight ahead for the head-on shots
-    const turned = straightenFrontWheels(paint, side);
-    if (import.meta.env?.DEV) console.info('[ignition] front wheels straightened (deg):', JSON.stringify(turned));
-    wheels = wheelSpinner(paint, fwd);
-    // every material on the car fades out low down (cloned, so the shared GLB stays untouched): into the dark and
-    // the mist, but low enough that the car still stands on the floor
+    const turned = straightenFrontWheels(paint, F.side);
+    if (import.meta.env?.DEV) console.info('[ignition] coupe; front wheels straightened (deg):', JSON.stringify(turned));
+    wheels = wheelSpinner(paint, F.fwd);
     const faded = new Map();
     paint.traverse((o) => {
       if (!o.isMesh) return;
       const swap = (m) => {
-        if (!faded.has(m)) {
-          const c = m.clone();
-          fadeBottom(c, min.y + height * 0.02, min.y + height * 0.2, edge);
-          // everything that isn't the lamp clears the stencil where it ends up in front: lamp parts hidden behind the
-          // bonnet would otherwise leave their mark, and the lamp's light would draw over the bonnet there
-          if (m !== lens) Object.assign(c, BODY_STENCIL);
-          faded.set(m, c); mats.push(c);
-        }
+        if (!faded.has(m)) { const c = m.clone(); fadeBottom(c, F.min.y + F.height * 0.01, F.min.y + F.height * 0.14); faded.set(m, c); mats.push(c); }
         return faded.get(m);
       };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
     car.add(paint);
-    lamps = createLamps({ paint, centre, fwd, width, height, length });
+    lamps = createLamps({ paint, centre: F.centre, fwd: F.fwd, width: F.width, height: F.height, length: F.length });
     car.add(lamps.group);
+    lampY = lamps.lamps.reduce((s, L) => s + L.pos.y, 0) / lamps.lamps.length;
+    const front = F.centre.clone().addScaledVector(F.fwd, F.half).setY(F.min.y);
+    smoke = createSmoke({ ground: F.min.y, fwd: F.fwd, right: F.right, front });
+    group.add(smoke.group);
   });
 
-  // the hold pose: head-on along the car's forward axis, the camera a little above the bonnet
   const pose = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: FOV, sx: 0, sy: 0 };
-  const half = (Math.abs(fwd.x) * size.x + Math.abs(fwd.z) * size.z) / 2;
-  const front = new THREE.Vector3();
   const lampsWorld = [];
   let rolling = 0;                                    // 0 still, 1 rolling ('roll' sent), 2 stopped ('rolled' sent)
   function update(now, W, H, S) {
-    // S.debugT: a fixed time, to check a beat's frame (e2e)
     const t = S?.debugT ?? (S?.eyesAt != null ? (now - S.eyesAt) / 1000 : null);
-    lamps?.update(t, S?.colors, S?.reduced);
-    // the camera holds the far framing; the car rolls toward it, to the near framing
-    const d = distanceForWidth(width, HOLD_WIDTH, W, H) + half * 0.45;   // the widest part sits ahead of the centre
-    const dNear = distanceForWidth(width, NEAR_WIDTH, W, H) + half * 0.45;
+    // the camera's distance to the car's widest part for each framing; the car starts back by the difference
+    const dHold = distanceForWidth(F.width, HOLD_WIDTH, W, H, FOV);
+    const dNear = distanceForWidth(F.width, NEAR_WIDTH, W, H, FOV);
     const a = t == null ? 0 : S?.reduced ? (t > 0.3 ? 1 : 0) : approach(t);
-    const moved = (d - dNear) * a;
-    car.position.copy(fwd).multiplyScalar(moved);
-    wheels?.spin(moved);
-    // out of the dark: the room's light on the body comes up as the car comes close
+    const back = (dHold - dNear) * (1 - a);
+    car.position.copy(F.fwd).multiplyScalar(-back);
+    wheels?.spin((dHold - dNear) * a);
+    // out of the dark: the room's light on the body comes up as the car comes in
     const e = t == null ? 0 : S?.reduced ? a : emergeAt(t);
     scene.environmentIntensity = ENV_OFF + (ENV_ON - ENV_OFF) * e;
-    rim.intensity = RIM_OFF + (RIM_ON - RIM_OFF) * e;
-    edge.strength.value = EDGE_OFF + (EDGE_ON - EDGE_OFF) * e;
-    if (lamps) {
+    lamps?.update(t, S?.colors, S?.reduced, e);
+    if (lamps && smoke) {
       car.updateMatrixWorld();
       lamps.lamps.forEach((L, i) => { lampsWorld[i] = { pos: car.localToWorld(L.pos.clone()), dir: L.dir }; });
-      front.copy(centre).addScaledVector(fwd, half * 0.8 + moved).setY(min.y);
-      floor.update(lampsWorld, front, S?.colors, t == null ? 0 : S?.reduced ? Math.min(1, t / 0.3) : glowAt(t));
+      const lit = t == null ? 0 : S?.reduced ? Math.min(1, t / 0.3) : ringFill(t, 0);
+      smoke.update(S?.smokeT ?? now / 1000, lampsWorld, lit);
     }
     if (rolling === 0 && a > 0) { rolling = 1; S?.emit?.('roll'); }
     if (rolling === 1 && a >= 1) { rolling = 2; S?.emit?.('rolled'); }
-    // the camera stays where it stood; it only turns to keep the car where it was on screen as it comes
-    pose.pos.set(centre.x, height * 0.42, centre.z).addScaledVector(fwd, d).setY(height * 0.42 + d * Math.tan(0.06));
-    pose.target.set(centre.x, height * 0.42, centre.z).addScaledVector(fwd, moved);
+    // 5D §6: the camera at lamp height + 0.25 m, front-on at the near framing, aimed at the grille; it stays where it
+    // stood and turns to keep the lamp line at 57 % of the height as the car comes
+    const ly = lampY ?? F.min.y + 0.55 * F.height;
+    const widest = F.centre.clone().addScaledVector(F.fwd, F.half * 0.45);
+    pose.pos.copy(widest).addScaledVector(F.fwd, dNear).setY(ly + CAMERA_ABOVE_LAMPS);
+    pose.target.copy(F.centre).addScaledVector(F.fwd, F.half - back).setY(ly - 0.04);
     pose.fov = FOV;
     pose.sx = W / 2;
-    pose.sy = HOLD_Y * H;
+    pose.sy = LAMP_LINE * H;
     return pose;
   }
 
-  function render(dt) { composer.render(dt); }
-  function setSize(W, H) { composer.setSize(W, H); floor.setSize(W, H); }
+  function render(dt) {
+    if (smoke && paint) {
+      // the car's depth first (the smoke's soft fade), then the frame
+      const prevRT = gl.getRenderTarget();
+      gl.setRenderTarget(depthRT);
+      gl.clear(true, true, false);
+      gl.render(car, camera);
+      gl.setRenderTarget(prevRT);
+      gl.getDrawingBufferSize(bufSize);
+      smoke.setDepth(depthRT.depthTexture, bufSize.x, bufSize.y, camera);
+    }
+    composer.render(dt);
+  }
+  function setSize(W, H) {
+    composer.setSize(W, H);
+    gl.getDrawingBufferSize(bufSize);
+    depthRT.setSize(Math.max(2, Math.round(bufSize.x / 2)), Math.max(2, Math.round(bufSize.y / 2)));
+  }
   /** The lamps on screen (CSS px) and the car's width there, once the model is in; else null. */
   function lampsOnScreen(W, H) { return lamps ? lamps.onScreen(camera, W, H) : null; }
 
@@ -281,7 +272,8 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
     composer.dispose();
     lamps?.dispose();
     lamps = null;
-    floor.dispose();
+    smoke?.dispose();
+    smoke = null;
     if (paint) forgetScene(url);
     paint = null;
   }

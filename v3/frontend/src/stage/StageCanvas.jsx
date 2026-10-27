@@ -294,7 +294,8 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     if (!cur) return true;                             // no car known yet (or none paired): the room alone
     let I = intro.current;
     if (!I) {
-      const ctlr = createIgnition({ gl, scene, camera, type: cur.type, geo: cur.geo });
+      // spec 5D: the intro always shows our coupé; the paired car's geometry only frames the room until it's in
+      const ctlr = createIgnition({ gl, scene, camera, geo: cur.geo });
       I = intro.current = { ctl: ctlr, mode: 'ignition', start: now, ready: false };
       I.compiled = ctlr.ready
         .then(() => (gl.compileAsync ? gl.compileAsync(scene, camera) : gl.compile(scene, camera)))

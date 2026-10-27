@@ -19,7 +19,7 @@ import { HANDOFF } from '../../content/handoff.ts';
 import { lastCar } from '../Intro.jsx';
 import { ignitionColors } from './colors.js';
 import { catchDetector } from './crank.js';
-import { MistBack, MistDefs, MistFront } from './Mist.jsx';
+import { MistDefs, MistFront } from './Mist.jsx';
 import './ignition.css';
 
 /** The hold's headline (Krish may still swap this one constant). */
@@ -32,6 +32,11 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 const DEV_EYES = import.meta.env.DEV && new URLSearchParams(location.search).has('ignEyes');
 // dev only: ?ignRung=critical (none / advisory / warning / moderate / critical) lights the eyes in that rung's colour
 const DEV_RUNG = import.meta.env.DEV ? new URLSearchParams(location.search).get('ignRung') : null;
+// dev only (spec 5D §1): ?lookdev=1&state=idle|cranking freezes the screen for the look-dev compares. cranking: the
+// cranking copy with the lamps lit and the car where its roll-in stops (the target); idle: engine off, far back.
+// The smoke is paused at t = 8 s, the cursor hidden, no catch watch.
+const LOOKDEV = import.meta.env.DEV && new URLSearchParams(location.search).get('lookdev') === '1'
+  ? (new URLSearchParams(location.search).get('state') === 'idle' ? 'idle' : 'cranking') : null;
 
 export default function Ignition({ onPair }) {
   const stage = useStage();
@@ -40,7 +45,7 @@ export default function Ignition({ onPair }) {
   const [over, setOver] = useState(false);
   const [hero, setHero] = useState(false);            // the overlay steps aside while the car rolls in
   // hold | cranking (start sent) | refused (this screen may not start it) | failed (no catch in 8 s) | caught
-  const [phase, setPhase] = useState('hold');
+  const [phase, setPhase] = useState(LOOKDEV === 'cranking' ? 'cranking' : 'hold');
   const armT = useRef(null);
   const handlers = useRef(() => {});
   const watch = useRef({ d: catchDetector({ timeout: Infinity }), t0: performance.now() });
@@ -50,11 +55,15 @@ export default function Ignition({ onPair }) {
 
   // register with the stage before its lazy chunk mounts
   useState(() => {
-    if (stage) stage.intro = { kind: 'ignition', phase: 'hold', finished: false, reduced: reducedMotion(), emit: (n) => handlers.current(n) };
+    if (stage) {
+      stage.intro = { kind: 'ignition', phase: 'hold', finished: false, reduced: reducedMotion(), emit: (n) => handlers.current(n) };
+      if (LOOKDEV) Object.assign(stage.intro, { smokeT: 8, debugT: LOOKDEV === 'cranking' ? 8 : undefined });
+    }
   });
   // take over the screen while mounted (an effect, so React's development double mount keeps it)
   useEffect(() => {
     root().classList.add('ign');
+    if (LOOKDEV) root().classList.add('ign-lookdev');
     document.getElementById('intro-veil')?.remove();    // the room replaces the black first paint
     return () => { clearTimeout(armT.current); root().classList.remove('ign', 'ign-rolled'); };
   }, []);
@@ -84,6 +93,7 @@ export default function Ignition({ onPair }) {
       else if (DEV_EYES) setTimeout(openEyes, 1200);
     }
     // the car rolls in: the mist parts around it and the overlay steps aside; back when it stops
+    if (LOOKDEV) return;                               // the frozen look-dev frame keeps its overlay
     if (name === 'roll') { root().classList.add('ign-rolled'); setHero(true); }
     if (name === 'rolled') setHero(false);
   };
@@ -123,12 +133,12 @@ export default function Ignition({ onPair }) {
   // dev only: ?ignOff=1 shows the engine-off hold while the vehicle runs (screenshots against the references); a
   // press of Start lifts it, so the real start can still be tried
   const forceOff = import.meta.env.DEV && new URLSearchParams(location.search).has('ignOff') && phase === 'hold';
-  const liveRpm = latest?.row?.ignition && !forceOff ? Math.round(latest.row.rpm ?? 0) : 0;
+  const liveRpm = latest?.row?.ignition && !forceOff && !LOOKDEV ? Math.round(latest.row.rpm ?? 0) : 0;
   live.current = liveRpm;
   // the catch watch: the live link's rpm, checked ten times a second (its updates come a few times a second).
   // From the hold too: an engine started from the vehicle laptop, or already running, wakes the lamps the same way.
   useEffect(() => {
-    if (phase === 'caught' || over || DEV_EYES) return undefined;
+    if (phase === 'caught' || over || DEV_EYES || LOOKDEV) return undefined;
     const id = setInterval(() => {
       const r = watch.current.d.feed((performance.now() - watch.current.t0) / 1000, live.current);
       if (r === 'caught') { setPhase('caught'); openEyes(); }
@@ -166,8 +176,7 @@ export default function Ignition({ onPair }) {
   // outside the shell (which the intro hides): straight into <body>
   return createPortal(
     <>
-      <MistDefs beamMatrix={c.fogMatrix} />
-      <MistBack />
+      <MistDefs />
       <MistFront />
       <div className={`ign-ui${hero ? ' is-hero' : ''}`} aria-live="polite">
         <header className="ign-top">
