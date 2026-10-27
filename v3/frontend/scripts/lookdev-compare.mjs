@@ -66,6 +66,25 @@ for (const state of ['cranking', 'idle']) {
   }
 }
 
+// ---- the lit lamp in every health colour, 3x (5D add-on §5): docs/5d/lamp-tints.png
+{
+  const crops = [];
+  for (const rung of ['none', 'advisory', 'warning', 'critical']) {
+    await page.goto(`${BASE}/dashboard?intro=ignition&lookdev=1&state=cranking&ignRung=${rung}`);
+    await ready();
+    await page.waitForTimeout(1500);
+    const s = await page.evaluate(() => window.__stage.intro.screen);
+    const p = s.lamps[0];
+    const file = join(OUT, `.tint-${rung}.png`);
+    await page.screenshot({ path: file, clip: { x: p.x - CROP.w / 2, y: p.y - CROP.h / 2, width: CROP.w, height: CROP.h } });
+    crops.push(file);
+  }
+  const p = await browser.newPage({ viewport: { width: CROP.w * 3 * 2 + 8, height: CROP.h * 3 * 2 + 8 }, deviceScaleFactor: 1 });
+  await p.setContent(`<body style="margin:0;background:#000;display:grid;grid-template-columns:repeat(2,${CROP.w * 3}px);gap:8px">${crops.map((f) => `<img src="${dataUrl(f)}" style="width:${CROP.w * 3}px">`).join('')}</body>`);
+  await p.screenshot({ path: join(OUT, 'lamp-tints.png') });
+  await p.close();
+}
+
 // ---- the real roll-in, the clock running (dev ?ignEyes=1 wakes the lamps 1.2 s after the car is in)
 await page.goto(`${BASE}/dashboard?intro=ignition&ignEyes=1&ignOff=1&ignRung=none`);
 await page.waitForFunction(() => window.__stage?.intro?.eyesAt != null, null, { timeout: 30000 });

@@ -20,6 +20,7 @@ import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect,
 import { forgetScene, loadScene } from '../../stage/carModel.js';
 import { distanceForWidth } from './framing.js';
 import { createLamps } from './lamps.js';
+import { createImageLamps } from './imageLamps.js';
 import { createSmoke } from './smoke.js';
 import { straightenFrontWheels, wheelSpinner } from './wheels.js';
 import { approach, emergeAt, ringFill } from './wake.js';
@@ -28,8 +29,11 @@ import { approach, emergeAt, ringFill } from './wake.js';
 export const HERO = 'coupe';
 const FOV = 30;
 /** The car's width as a share of the viewport: far back in the dark, and where the roll-in stops (the target). */
-export const HOLD_WIDTH = 0.28;
-export const NEAR_WIDTH = 0.4;
+// (measured on the compares: at 0.46 the car came out 46 % wide against the target's ~39 %; 0.41 matches it)
+export const HOLD_WIDTH = 0.3;
+export const NEAR_WIDTH = 0.41;
+/** The lamps: Krish's image lamp kit (imageLamps.js), or the procedural ones (lamps.js) behind dev ?lamps=procedural. */
+const PROCEDURAL_LAMPS = import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('lamps') === 'procedural';
 /** Where the lamp line sits on screen (fraction of the height from the top), and the camera above it (m). */
 const LAMP_LINE = 0.57, CAMERA_ABOVE_LAMPS = 0.25;
 /** The room's light on the body: engine off (a trace) -> the car fully in. */
@@ -79,12 +83,37 @@ function studio(fwd, side) {
   // the bonnet grey (round 3), then put a blob on the nose and the grille centre (round 4)); the creases, the
   // roofline and the wing tops catch them
   for (const s of [-1, 1]) {
-    const strip = panel(0.6, 4.2, 3.4, side.clone().multiplyScalar(1.1 * s).setY(5), side.clone().multiplyScalar(1.1 * s));
+    const strip = panel(0.6, 4.2, 4.0, side.clone().multiplyScalar(1.1 * s).setY(5), side.clone().multiplyScalar(1.1 * s));
     strip.rotation.z = Math.atan2(fwd.z, fwd.x) + Math.PI / 2;
   }
-  // the side strips: the A-pillars and the mirror caps (look-dev rounds 2 and 5: too dim against the target)
-  for (const s of [-1, 1]) panel(0.22, 3.6, 1.8, side.clone().multiplyScalar(3.6 * s).addScaledVector(fwd, 3.6).setY(2.0), new THREE.Vector3(0, 0.9, 0));
+  // the side strips: the A-pillars and the mirror caps (look-dev rounds 2, 5 and the add-on: too dim against the target)
+  for (const s of [-1, 1]) panel(0.22, 3.6, 2.4, side.clone().multiplyScalar(3.6 * s).addScaledVector(fwd, 3.6).setY(2.0), new THREE.Vector3(0, 0.9, 0));
   return room;
+}
+
+/**
+ * The car's contact shadow (5D add-on §4): a soft dark ellipse on the ground under it, darkest between the wheels,
+ * so it is parked on the smoky floor rather than floating. It rides with the car; the smoke darkens under it too.
+ */
+function contactShadow(F) {
+  const g = new THREE.PlaneGeometry(F.length * 1.15, F.width * 1.1);
+  const m = new THREE.ShaderMaterial({
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 vUv;
+      void main() {
+        vec2 e = (vUv - 0.5) * 2.0;
+        float a = 1.0 - smoothstep(0.45, 1.0, length(e));
+        gl_FragColor = vec4(vec3(0.0), 0.85 * a);
+      }`,
+    transparent: true, depthWrite: false,
+  });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.name = 'ignition-contact-shadow';
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.z = Math.atan2(F.fwd.z, F.fwd.x);
+  mesh.position.copy(F.centre).setY(F.min.y + 0.004);
+  mesh.renderOrder = 15;
+  return mesh;
 }
 
 /** The car's frame from a box and its forward / side axes (as geometryOf in carModel.js). */
@@ -188,17 +217,22 @@ export function createIgnition({ gl, scene, camera, geo }) {
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
     car.add(paint);
-    lamps = createLamps({ paint, centre: F.centre, fwd: F.fwd, width: F.width, height: F.height, length: F.length });
+    const make = PROCEDURAL_LAMPS ? createLamps : createImageLamps;
+    lamps = make({ paint, centre: F.centre, fwd: F.fwd, width: F.width, height: F.height, length: F.length });
     car.add(lamps.group);
     lampY = lamps.lamps.reduce((s, L) => s + L.pos.y, 0) / lamps.lamps.length;
+    car.add(contactShadow(F));
+    // the smoke lies on the ground: a bed to the bumper line, gone by the bottom of the lamps (5D add-on §4)
     const front = F.centre.clone().addScaledVector(F.fwd, F.half).setY(F.min.y);
-    smoke = createSmoke({ ground: F.min.y, fwd: F.fwd, right: F.right, front });
+    smoke = createSmoke({ ground: F.min.y, fwd: F.fwd, right: F.right, front,
+      bumperY: F.min.y + 0.4, lampBottomY: lampY - 0.07, footprint: [F.half, F.width / 2] });
     group.add(smoke.group);
   });
 
   const pose = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: FOV, sx: 0, sy: 0 };
   const lampsWorld = [];
-  let rolling = 0;                                    // 0 still, 1 rolling ('roll' sent), 2 stopped ('rolled' sent)
+  const carGround = new THREE.Vector3();
+  let rolling = 0;                                   // 0 still, 1 rolling ('roll' sent), 2 stopped ('rolled' sent)
   function update(now, W, H, S) {
     const t = S?.debugT ?? (S?.eyesAt != null ? (now - S.eyesAt) / 1000 : null);
     // the camera's distance to the car's widest part for each framing; the car starts back by the difference
@@ -216,7 +250,8 @@ export function createIgnition({ gl, scene, camera, geo }) {
       car.updateMatrixWorld();
       lamps.lamps.forEach((L, i) => { lampsWorld[i] = { pos: car.localToWorld(L.pos.clone()), dir: L.dir }; });
       const lit = t == null ? 0 : S?.reduced ? Math.min(1, t / 0.3) : ringFill(t, 0);
-      smoke.update(S?.smokeT ?? now / 1000, lampsWorld, lit);
+      carGround.copy(F.centre).add(car.position).setY(F.min.y);
+      smoke.update(S?.smokeT ?? now / 1000, lampsWorld, lit, carGround);
     }
     if (rolling === 0 && a > 0) { rolling = 1; S?.emit?.('roll'); }
     if (rolling === 1 && a >= 1) { rolling = 2; S?.emit?.('rolled'); }
