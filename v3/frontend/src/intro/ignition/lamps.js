@@ -4,7 +4,9 @@
 //   - unlit (§3): grey rings at 0.09, the strip at 0.07, a highlight along the lens top, pin-points on the projectors;
 //   - lit (§5): per guide a near-white core, a saturated tube and a soft bloom, clipped to the lens so only the ")("
 //     side arcs show, a coloured wash inside the lens (brightest along the bottom), a faint ring reflection in the
-//     cover, the soft veil around the lamp, and the glare streak;
+//     cover, the soft veil around the lamp, and the glare streak; inside the lamp, where the light is made, a
+//     white-hot projector lens in each ring, its reflector bowl and the strip's discrete LEDs;
+//   - the light leaving each lens: a soft cone forward and a little down through the mist, on with the beams;
 //   - the lid: an upper eyelid whose edge runs along the lens brow (~12 deg, mirrored on the right lamp), feathered,
 //     applied to every lit layer in the shader, so the bloom pass (threshold 1) only ever sees the uncovered light.
 // Lamps the model doesn't name (or doesn't have) get the same rig at a place derived from the car's box.
@@ -12,7 +14,7 @@
 // createLamps({ paint, centre, fwd, width, height, length }) -> { group, update(t, colors, reduced), onScreen(camera,
 //   W, H), dispose() }. t = seconds since the eyes started opening (< 0: shut, unlit).
 import * as THREE from 'three';
-import { flareAt, lidAt, lidOffset, litAt, swellAt } from './lid.js';
+import { beamAt, flareAt, lidAt, lidOffset, litAt, swellAt } from './lid.js';
 
 const LAMP = /^(light_front_|headlights?-frame)/;
 /** The mockup lens's box and the light plane around it, in mockup units. */
@@ -100,11 +102,19 @@ void main() {
     vec3 stripC = sy < 0.72 ? uBloom : mix(uBloom, uTube, (sy - 0.72) / 0.28);
     float refl = 0.2 * max(soft(abs(length(p - c1 - 5.0) - R1), 1.4), soft(abs(length(p - c2 - 5.0) - R2), 1.4));
     vec3 lit = clip * (uCore * core * 4.2 + uTube * tube * 2.4 + uBloom * bloom * 0.9 + uBloom * wash * 1.4 + stripC * stripA * 1.4 + uTube * refl * 1.6);
-    // outside the lens: the soft veil (blurred lens and rings), kept close to the lamp, and the projectors' glow
+    // inside the lamp, where the light is made: a projector lens in each ring (white-hot at its centre, a thin rim),
+    // the reflector bowl around it, and the strip's LEDs as discrete points along the guide
+    float hot = max(soft(l1, 3.2), soft(l2, 3.4));
+    float prRim = max(band(abs(l1 - 13.0), 1.2), band(abs(l2 - 14.0), 1.2));
+    float bowl = max(smoothstep(12.5, 13.5, l1) * (1.0 - smoothstep(13.0, R1 - 3.0, l1)),
+                     smoothstep(13.5, 14.5, l2) * (1.0 - smoothstep(14.0, R2 - 3.0, l2)));
+    vec2 sa = vec2(92.0, 299.5), sb = vec2(311.0, 324.5);
+    float ss = clamp(dot(p - sa, sb - sa) / dot(sb - sa, sb - sa), 0.0, 1.0);
+    float led = band(ds, 2.4) * pow(0.5 + 0.5 * cos(6.28318 * ss * 18.0), 6.0);
+    lit += clip * (uCore * hot * 5.0 + uTube * prRim * 1.6 + uBloom * bowl * 0.35 + uCore * led * 2.5);
+    // outside the lens: the soft veil (blurred lens and rings), kept close to the lamp
     float veil = 0.4 * (0.35 * (1.0 - smoothstep(-18.0, 18.0, sd)) + 0.4 * soft(dr, 10.0) * clip);
     lit += uBloom * veil * 0.6;
-    float pg = max(1.0 - smoothstep(12.0, 13.5, l1), 1.0 - smoothstep(13.0, 14.5, l2));
-    lit += uBloom * 0.16 * pg;
     col += lit * k;
   }
 
@@ -116,6 +126,42 @@ void main() {
     col += (uTube * band(dy, 2.0) * 2.6 + uBloom * soft(dy, 7.0) * 0.55) * along * uFlareA * lid;
   }
   gl_FragColor = vec4(col, 0.0);
+}`;
+
+// The light leaving each lens (Krish, after phase 2): an open cone from the lens, forward and a little down, drawn
+// additively as a soft sheet. Brightest where the eye looks through it (facing ratio), falling off with distance,
+// broken up by the mist flowing sideways, and gone below the floor. Not raymarching (spec §8).
+const BEAM_LEN = 3.2, BEAM_SPREAD = (11 * Math.PI) / 180, BEAM_DIP = (7 * Math.PI) / 180;
+const beamVertex = /* glsl */ `
+varying float vT;
+varying vec3 vWorld, vNormal;
+void main() {
+  vT = clamp(-position.y / ${BEAM_LEN.toFixed(1)}, 0.0, 1.0);
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  vNormal = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const beamFragment = /* glsl */ `
+uniform vec3 uBloom;
+uniform float uOn, uTime;
+varying float vT;
+varying vec3 vWorld, vNormal;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+void main() {
+  if (uOn < 0.001) discard;
+  vec3 v = normalize(cameraPosition - vWorld);
+  float facing = abs(dot(normalize(vNormal), v));
+  float fall = pow(max(1.0 - vT, 0.0), 2.6) * smoothstep(0.0, 0.05, vT);   // max: pow of a negative is NaN, and bloom spreads NaN over the frame
+  vec2 q = vWorld.xz * 1.3 + vec2(uTime * 0.09, 0.0);
+  float mist = 0.55 + 0.45 * (0.6 * noise(q) + 0.4 * noise(q * 2.7 + 3.1));
+  float floorFade = smoothstep(0.0, 0.35, vWorld.y);
+  gl_FragColor = vec4(uBloom * pow(facing, 1.4) * fall * mist * floorFade * uOn * 0.3, 0.0);
 }`;
 
 /** The extent [lo, hi] of a box along a unit axis. */
@@ -208,7 +254,26 @@ export function createLamps({ paint, centre, fwd, width, height, length }) {
     mesh.frustumCulled = false;
     group.add(mesh);
     mats.push(m); geoms.push(g);
-    return { L, mesh, m, pos };
+
+    // the light leaving the lens: apex on the lens, opening forward and a little down
+    const cg = new THREE.ConeGeometry(BEAM_LEN * Math.tan(BEAM_SPREAD), BEAM_LEN, 48, 1, true).translate(0, -BEAM_LEN / 2, 0);
+    const cm = new THREE.ShaderMaterial({
+      vertexShader: beamVertex, fragmentShader: beamFragment,
+      uniforms: { uBloom: { value: new THREE.Color() }, uOn: { value: 0 }, uTime: { value: 0 } },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+      blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    });
+    const cone = new THREE.Mesh(cg, cm);
+    cone.name = `ignition-beam-${L.side < 0 ? 'l' : 'r'}`;
+    const dir = fwd.clone().multiplyScalar(Math.cos(BEAM_DIP)).addScaledVector(up, -Math.sin(BEAM_DIP)).normalize();
+    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+    cone.position.copy(pos).addScaledVector(fwd, 0.01);
+    cone.renderOrder = 11;
+    cone.frustumCulled = false;
+    group.add(cone);
+    mats.push(cm); geoms.push(cg);
+    return { L, mesh, m, cm, pos };
   });
   if (import.meta.env?.DEV) console.info('[ignition] lamps:', found.map((L) => `${L.side < 0 ? 'left' : 'right'} ${L.w.toFixed(3)} x ${L.h.toFixed(3)} m`).join(', '));
 
@@ -221,13 +286,18 @@ export function createLamps({ paint, centre, fwd, width, height, length }) {
     if (k !== key) { key = k; lin.core.set(c.core); lin.tube.set(c.tube); lin.bloom.set(c.bloom); }
     for (const e of eyes) {
       const u = e.m.uniforms;
+      const b = e.cm.uniforms;
       u.uCore.value.copy(lin.core); u.uTube.value.copy(lin.tube); u.uBloom.value.copy(lin.bloom);
-      if (t == null || t < 0) { u.uOn.value = 0; u.uFlareA.value = 0; u.uOffset.value = 84; continue; }
+      b.uBloom.value.copy(lin.bloom);
+      b.uTime.value = performance.now() / 1000;
+      if (t == null || t < 0) { u.uOn.value = 0; u.uFlareA.value = 0; u.uOffset.value = 84; b.uOn.value = 0; continue; }
       if (reduced) {                                       // no blink: the eyes fade on in 0.3 s, already narrowed
         u.uOn.value = Math.min(1, t / 0.3); u.uOffset.value = lidOffset(0.95); u.uLit.value = 1; u.uSwell.value = 1;
         u.uFlareA.value = 0.3 * u.uOn.value; u.uFlareSx.value = 0.85;
+        b.uOn.value = u.uOn.value;
         continue;
       }
+      b.uOn.value = beamAt(t);
       const te = e.L.side > 0 ? t - RIGHT_LAG : t;
       u.uOn.value = 1;
       u.uOffset.value = lidOffset(lidAt(te));
