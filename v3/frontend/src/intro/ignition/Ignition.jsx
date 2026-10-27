@@ -13,7 +13,7 @@ import { ladder } from '../../copy/ladder.js';
 import { HANDOFF } from '../../content/handoff.ts';
 import { lastCar } from '../Intro.jsx';
 import { ignitionColors } from './colors.js';
-import { Beams, MistBack, MistDefs, MistFront } from './Mist.jsx';
+import { MistBack, MistDefs, MistFront } from './Mist.jsx';
 import './ignition.css';
 
 /** The hold's headline (Krish may still swap this one constant). */
@@ -32,6 +32,7 @@ export default function Ignition({ onPair }) {
   const { latest, link } = useLive();
   const [arming, setArming] = useState(false);
   const [over, setOver] = useState(false);
+  const [hero, setHero] = useState(false);            // the overlay steps aside while the car rolls in
   const armT = useRef(null);
   const handlers = useRef(() => {});
 
@@ -43,18 +44,18 @@ export default function Ignition({ onPair }) {
   useEffect(() => {
     root().classList.add('ign');
     document.getElementById('intro-veil')?.remove();    // the room replaces the black first paint
-    return () => { clearTimeout(armT.current); root().classList.remove('ign'); };
+    return () => { clearTimeout(armT.current); root().classList.remove('ign', 'ign-rolled'); };
   }, []);
 
   const finish = () => {
-    root().classList.remove('ign');                    // the component stays mounted (it renders nothing): hand back now
+    root().classList.remove('ign', 'ign-rolled');      // the component stays mounted (it renders nothing): hand back now
     storage(() => sessionStorage.setItem(HANDOFF.played, '1'));
     const u = new URL(location.href);
     u.searchParams.delete(HANDOFF.param);
     history.replaceState(history.state, '', u.pathname + u.search + u.hash);
     setOver(true);
   };
-  /** The eyes open (spec §5): the stage plays the villain blink from now. */
+  /** The lamps wake (Krish's rework of spec §5): the stage plays the wake, then the roll-in, from now. */
   const openEyes = () => {
     const S = stage?.intro;
     if (!S || S.finished || S.eyesAt != null) return;
@@ -65,6 +66,9 @@ export default function Ignition({ onPair }) {
   handlers.current = (name) => {
     if (name === 'skipped' || name === 'done') finish();
     if (name === 'ready' && DEV_EYES) setTimeout(openEyes, 1200);
+    // the car rolls in: the mist parts around it and the overlay steps aside; back when it stops
+    if (name === 'roll') { root().classList.add('ign-rolled'); setHero(true); }
+    if (name === 'rolled') setHero(false);
   };
   const skip = (e) => {
     e?.preventDefault?.();
@@ -110,9 +114,8 @@ export default function Ignition({ onPair }) {
     <>
       <MistDefs beamMatrix={c.fogMatrix} />
       <MistBack />
-      <Beams intro={stage?.intro} colors={c} />
       <MistFront />
-      <div className="ign-ui" aria-live="polite">
+      <div className={`ign-ui${hero ? ' is-hero' : ''}`} aria-live="polite">
         <header className="ign-top">
           <div className="ign-brand">Auto<span>Pulse</span></div>
           <div className="ign-topright">

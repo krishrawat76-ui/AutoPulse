@@ -294,6 +294,34 @@ start yet, that's phase 3); dev-only `?ignRung=none|advisory|warning|critical` f
   - `e2e/intro-check.mjs` now fails on `?intro=1`: the spec-02 intro plays its short version in a fresh browser.
     The ignition intro replaces it in phase 5.
 
+## Spec 5A rework after Krish's phase 2 review: wake, approach, floor (27 Oct 2026)
+
+Spec §5R (`docs/intro-ref/TORQUETWIN_V5_IGNITION_INTRO.md`). Still behind `/dashboard?intro=ignition`; dev
+`?ignEyes=1` starts the wake, `?ignRung=` forces the colour, `store.intro.debugT` freezes the clock for frames.
+
+- **Earlier review fixes (same day):** front wheels modelled steered 26.5° straightened (`wheels.js`, only the
+  parts on the hub turn); mist 40 % fainter, swaying on irregular paths with the wind to the left; the lamps' light
+  confined to the model's own lamp (stencil) with a 3 % halo; rings fitted to the model's lens (`lensfit.js`).
+- **The lamps:** as `Headlight-lamp-light.png`: two rings cut only at the top, blue-tinted projector lenses,
+  reflector bowls, a chrome strip; engine off, only thin white catch-lines (`engine_not_started.png`). The brow
+  LED, bottom strip, lid, glare streak, light cones and DOM beam columns are gone. The beam columns' top edge was the
+  hard line through the mist at the lamps' height.
+- **The wake** (`wake.js`, tested): each ring from its bottom up both sides in 0.7 s, the inner ring first, the outer
+  90 ms later.
+- **The approach:** the car rolls from 32 % to 50 % of the width in 3.8 s (gentle start, long deceleration), wheels
+  spinning with the distance, the camera turning to follow, the body emerging from the dark.
+- **The floor** (`floor.js`): three's Reflector at half resolution with a mipmap blur, a wet / dry noise, the lamps'
+  light pool in the health colour; additive, so the mist still shows. The halos are left out of the mirror.
+- **Checks:**
+  - Frames at engine off, the wake (0.15–1.0 s), the approach (25 / 50 / 75 / 100 %), in red and white.
+  - Frame time through wake and approach: 6.7 ms average, 12.1 ms p95, 18 ms worst (1440 × 900, RTX 4060).
+  - `npm test` 82 / 82, typecheck and build OK, `pytest` unchanged.
+- **Not yet / short of the references:**
+  - The badge and grille-centre glints still flare a little; §3 wants two small highlights there.
+  - A faint smudge of the lamps' reflection remains at the very bottom edge mid-approach.
+  - Only the sedan was checked; the other models' lens fits are untested.
+  - The detailed sedan (subdivision on) is still waiting on the Sketchfab source.
+
 ## Spec 5B Part A: the black boxes (27 Oct 2026)
 
 The full bisect is in `docs/BLACKBOX_BISECT.md`.

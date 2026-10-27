@@ -1,4 +1,5 @@
-// The lamp rig follows the model's own lens: its brow, its bottom, and rings cut only at the top and bottom.
+// The lamp rig follows the model's own lens: its brow, its bottom, and rings cut only at the top (ref
+// Headlight-lamp-light.png).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fitLens } from '../src/intro/ignition/lensfit.js';
@@ -22,14 +23,13 @@ test('finds the lens range, brow and bottom', () => {
   assert.ok(f.h > 70 && f.h < 100, `height ${f.h}`);
 });
 
-test('the rings are cut at the top and bottom, never at their sides', () => {
+test('the rings are cut only at the top: bottom and sides inside the lens', () => {
   const f = fitLens(sweptLens());
   const yOn = (L, x) => L[1] + ((x - L[0]) * (L[3] - L[1])) / (L[2] - L[0]);
   for (const r of f.rings) {
-    const h = yOn(f.bot, r.x) - yOn(f.top, r.x);
-    assert.ok(2 * r.r > h, 'taller than the lens: its top and bottom are cut');
+    assert.ok(r.y - r.r < yOn(f.top, r.x), 'its top rises above the brow: cut');
+    assert.ok(r.y + r.r < yOn(f.bot, r.x), 'its bottom stays inside the lens');
     assert.ok(r.x - r.r >= f.x0 && r.x + r.r <= f.x1, 'both sides inside the lens');
-    assert.ok(Math.abs(r.y - (yOn(f.top, r.x) + yOn(f.bot, r.x)) / 2) < 1e-9, 'centred between brow and bottom');
   }
   const [a, b] = f.rings;
   assert.ok(b.x - a.x > a.r + b.r, 'a gap between the two rings');
