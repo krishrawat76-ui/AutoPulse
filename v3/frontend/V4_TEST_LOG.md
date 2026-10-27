@@ -392,6 +392,24 @@ Spec `docs/intro-ref/TORQUETWIN_V5D_IGNITION_LOOK.md`; references in `docs/5d-re
 - **Still short of the target:** the coupé's softer, smaller nose and grille; the edge highlights fainter than the
   target's; the smoke more even than its billows.
 
+## Spec 5D add-on: image-based headlamps, smoke as a ground bed (27 Oct 2026)
+
+Spec `docs/intro-ref/TORQUETWIN_V5D_ADDON_LAMP_TEXTURES.md`; rounds 7–8 in `docs/5d/`.
+- **The lamp kit** (`public/intro/lamp/`, Krish's own images): off, on, glow, mask, the preview. The chat delivered
+  them as RGB on white, so the mask (tightened) is the alpha. `imageLamps.js`: a base layer (the off image at the
+  room's light, alpha = mask) and an emission layer (on − off, tinted with the hot core kept white, gained so only
+  the rings, projector and strip bloom); the lid's edge parallel to the measured LED strip (slope −0.26), mirrored
+  with the image for the left lamp. Each lamp 23 % of the front width, outer ends on the model lamps' edges. The
+  procedural lamps stay behind dev `?lamps=procedural`.
+- **Smoke:** a ground bed (dense to the bumper line, gone by the lamps' bottom, only the side plumes rise), crossing
+  the lower bumper and the wheels; darker under the car (and a contact-shadow plane); two soft pools of lamp light on
+  the ground ahead of the lamps; a 0.15 m soft fade.
+- **Framing:** measured on the compares, the roll-in now ends with the car 40 % wide (the target ~39 %).
+- **Not done:** a separate additive spill of the lamps onto the bodywork (add-on §3); the bloom does that job, and
+  Krish asked earlier that the body's light be the room's, not the lamps'.
+- **Checks:** the add-on lamp checklist all ✅ (`round-8.md`), `lamp-tints.png` in every health colour; 6.2 ms
+  average frame time; the real start caught in 1.16 s, no page errors; `npm test` 87 / 87, typecheck and build OK.
+
 ## Spec 5B Part A: the black boxes (27 Oct 2026)
 
 The full bisect is in `docs/BLACKBOX_BISECT.md`.
