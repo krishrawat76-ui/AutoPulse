@@ -354,6 +354,21 @@ From his target image and prompt (rings stay in the health colour, his choice):
 - **Checks:** frames engine off → wake → approach in red and white; the real start again (caught in 1.35 s, no page
   errors); 6.9 ms average, 12.2 ms p95; `npm test` 86 / 86, typecheck and build OK.
 
+## Spec 5A, Krish's fourth review: the lamp shape and the metal outline (27 Oct 2026)
+
+Target: his screenshot of a dark sedan whose roofline, pillars, bonnet shoulders and mirrors are traced by a thin
+edge light, with thick bright rings that nearly touch (kept as a reference only, not copied into the repo).
+- **Rings** (`lensfit.js`, `lamps.js`): a thick solid band (about 14 % of the ring's radius across) instead of a thin
+  line; bigger rings that fill the lamp (the top ~15 % of the diameter cut straight by the brow, the bottom inside
+  with a margin); positioned at 28.5 % and 71.5 % of the lens, so the two nearly touch (a gap of ~5 %); the
+  projector lens 36 % of the ring.
+- **The edge light** (`scene.js`, `fadeBottom`): a thin grazing-angle highlight on all the paint, glass and trim
+  (a smoothstep on `1 − |N·V|`, squared, in a cool grey): a trace engine off (0.22), 0.55 once the car has come
+  in. It outlines the roofline, the A-pillars, the bonnet's shoulders, the mirrors and the fenders, and fades
+  with the rest of the car toward the underbody.
+- **Checks:** frames engine off → wake → approach in red and white; the real start again (caught in 1.47 s, no page
+  errors); 7.0 ms average, 12.2 ms p95; `npm test` 86 / 86, typecheck and build OK.
+
 ## Spec 5B Part A: the black boxes (27 Oct 2026)
 
 The full bisect is in `docs/BLACKBOX_BISECT.md`.

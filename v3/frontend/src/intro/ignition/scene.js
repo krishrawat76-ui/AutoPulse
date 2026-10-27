@@ -31,6 +31,8 @@ export const NEAR_WIDTH = 0.5;
 const ENV_OFF = 0.1, ENV_ON = 0.34, RIM_OFF = 0.03, RIM_ON = 0.07;
 /** The lamps' own light on the bodywork right around them, at full wake (cd): a faint, local gleam on the bumper. */
 const LAMP_SPILL = 0.1;
+/** The edge light along the car's silhouette (the glossy-metal outline of the target): a trace engine off -> full. */
+const EDGE_OFF = 0.22, EDGE_ON = 0.55;
 /** Where the car's centre sits on screen (fraction of the height from the top). */
 const HOLD_Y = 0.55;
 
@@ -47,20 +49,32 @@ const LENS = /^(light_front_|headlights-frame)/;
  * The lower body fades out (spec §6: no hard bottom edge, ever): alpha and colour together (the canvas is
  * premultiplied), by world height, so the mist behind shows through. Opaque materials stay opaque to depth.
  */
-function fadeBottom(material, lo, hi) {
+function fadeBottom(material, lo, hi, rim) {
   const prev = material.onBeforeCompile;
   material.onBeforeCompile = (shader, r) => {
     prev?.(shader, r);
     shader.uniforms.uFadeLo = { value: lo };
     shader.uniforms.uFadeHi = { value: hi };
+    shader.uniforms.uRim = rim.strength;
+    shader.uniforms.uRimCol = rim.color;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vIgnY;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvIgnY = (modelMatrix * vec4(transformed, 1.0)).y;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vIgnY;\nuniform float uFadeLo;\nuniform float uFadeHi;')
+      .replace('#include <common>', '#include <common>\nvarying float vIgnY;\nuniform float uFadeLo;\nuniform float uFadeHi;\nuniform float uRim;\nuniform vec3 uRimCol;')
+      // the edge light (Krish: "the metal glossy look highlighting the outline of the car shape"): a thin, bright
+      // line where the surface turns away from the eye, the way a studio's strip lights trace a dark car's
+      // silhouette: the roofline, the pillars, the bonnet's shoulders, the mirrors, the fenders. Narrow (a steep
+      // power of the grazing term), fading out toward the underbody with the rest of the car.
+      .replace('#include <opaque_fragment>', `{
+  float g = 1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0);
+  float edge = smoothstep(0.68, 0.98, g);
+  outgoingLight += uRimCol * (edge * edge) * uRim;
+}
+#include <opaque_fragment>`)
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor *= smoothstep(uFadeLo, uFadeHi, vIgnY);');
   };
-  material.customProgramCacheKey = () => `ign-fade-${lo}-${hi}`;
+  material.customProgramCacheKey = () => `ign-fade-rim-${lo}-${hi}`;
   material.needsUpdate = true;
 }
 /**
@@ -144,6 +158,9 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
   const bloom = new BloomEffect({ luminanceThreshold: 1.35, luminanceSmoothing: 0.15, mipmapBlur: true, intensity: 0.5, radius: 0.28 });
   composer.addPass(new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
 
+  // the edge light's shared uniforms: engine off, a trace; it comes up as the car emerges from the dark
+  const edge = { strength: { value: EDGE_OFF }, color: { value: new THREE.Color('#BFCBE0') } };
+
   // ---- the painted car
   let paint = null;
   let lamps = null;
@@ -179,7 +196,7 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
     paint.traverse((o) => {
       if (!o.isMesh) return;
       const swap = (m) => {
-        if (!faded.has(m)) { const c = m.clone(); fadeBottom(c, min.y + height * 0.02, min.y + height * 0.2); faded.set(m, c); mats.push(c); }
+        if (!faded.has(m)) { const c = m.clone(); fadeBottom(c, min.y + height * 0.02, min.y + height * 0.2, edge); faded.set(m, c); mats.push(c); }
         return faded.get(m);
       };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
@@ -219,6 +236,7 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
     const e = t == null ? 0 : S?.reduced ? a : emergeAt(t);
     scene.environmentIntensity = ENV_OFF + (ENV_ON - ENV_OFF) * e;
     rim.intensity = RIM_OFF + (RIM_ON - RIM_OFF) * e;
+    edge.strength.value = EDGE_OFF + (EDGE_ON - EDGE_OFF) * e;
     const lit = t == null ? 0 : S?.reduced ? Math.min(1, t / 0.3) : ringFill(t, 0);
     if (S?.colors) spillColor.set(S.colors.tube);
     for (const p of spills) { p.color.copy(spillColor); p.intensity = LAMP_SPILL * lit; }

@@ -36,12 +36,13 @@ export function fitLens(xy) {
   const ring = (u) => {
     const x = x0 + u * W;
     const t = yOn(top, x), btm = yOn(bot, x), h = btm - t;
-    // the bottom a margin above the lens bottom, the top 35 % of r above the brow: y + r = btm - m, y - r = t - 0.35 r.
-    // Never wider than the room on either side: the rings sit at 27 % and 71 % of the lens, so up to 0.2 W fits.
-    const m = 0.08 * h;
-    const r = Math.max(0.3 * h, Math.min((h - m) / 1.65, 0.2 * W));
+    // big rings that fill the lamp, as in the target (Krish: "the shape of the lamp is still not right"): the bottom a
+    // margin above the lens bottom, the top about 15 % of the diameter above the brow, cut straight by it. The two
+    // nearly touch (a gap of ~5 % of the lens), never wider than the room on either side.
+    const m = 0.07 * h;
+    const r = Math.max(0.3 * h, Math.min((h - m) / 1.7, 0.22 * W));
     return { x, y: btm - m - r, r };
   };
   const h = ((a.bot - a.top) + (b.bot - b.top)) / 2;
-  return { x0, x1, top, bot, h, rings: [ring(0.27), ring(0.71)] };
+  return { x0, x1, top, bot, h, rings: [ring(0.285), ring(0.715)] };
 }
