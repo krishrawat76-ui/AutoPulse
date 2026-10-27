@@ -164,6 +164,16 @@ void main() {
   gl_FragColor = vec4(uBloom * pow(facing, 1.4) * fall * mist * floorFade * uOn * 0.3, 0.0);
 }`;
 
+/** The model's lens and housing meshes write 1 to the stencil buffer (scene.js); the light planes draw only there. */
+export const LAMP_STENCIL = {
+  stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc,
+  stencilZPass: THREE.ReplaceStencilOp, stencilZFail: THREE.KeepStencilOp, stencilFail: THREE.KeepStencilOp,
+};
+const IN_LAMP = {
+  stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc, stencilWriteMask: 0x00,
+  stencilZPass: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilFail: THREE.KeepStencilOp,
+};
+
 /** The extent [lo, hi] of a box along a unit axis. */
 function extent(box, axis) {
   const c = box.getCenter(new THREE.Vector3());
@@ -243,6 +253,7 @@ export function createLamps({ paint, centre, fwd, width, height, length }) {
       transparent: true, depthWrite: false,
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
       blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      ...IN_LAMP,                                          // only inside the model's own headlamp: no bleed past it
     });
     const mesh = new THREE.Mesh(g, m);
     mesh.name = `ignition-eye-${L.side < 0 ? 'l' : 'r'}`;
