@@ -27,9 +27,10 @@ export const HOLD_WIDTH = 0.32;
 /** ... and where it stops after rolling in (the lamps stay well inside the frame). */
 export const NEAR_WIDTH = 0.5;
 /** The room's light on the body: engine off (only catch-lines read) -> fully emerged. */
-const ENV_OFF = 0.1, ENV_ON = 0.9, RIM_OFF = 0.04, RIM_ON = 0.16;
-/** The lamps' own light on the bodywork around them (bumper, grille surround, bonnet edge), at full wake (cd). */
-const LAMP_SPILL = 0.9;
+// Krish's target: pitch-black, the body a ghost-like silhouette, only razor-sharp glints even close up
+const ENV_OFF = 0.1, ENV_ON = 0.34, RIM_OFF = 0.03, RIM_ON = 0.07;
+/** The lamps' own light on the bodywork right around them, at full wake (cd): a faint, local gleam on the bumper. */
+const LAMP_SPILL = 0.1;
 /** Where the car's centre sits on screen (fraction of the height from the top). */
 const HOLD_Y = 0.55;
 
@@ -81,12 +82,13 @@ function darkRoom(fwd, side) {
   };
   strip(16, 0.25, '#DCE4F2', 2.2, fwd.clone().multiplyScalar(9).setY(0.3), new THREE.Vector3(0, 0.8, 0));
   strip(14, 0.12, '#E6EBF5', 1.8, fwd.clone().multiplyScalar(-1).setY(8), new THREE.Vector3(0, 1.2, 0));
-  // the overhead softbox, long along the car
-  const top = strip(1.1, 7, '#EEF1F6', 2.6, new THREE.Vector3(0, 5.5, 0), new THREE.Vector3(0, 0, 0));
+  // a thin line overhead, long along the car: razor-sharp glints along the bonnet's crown, never a broad light blob
+  // (Krish's target: "no broad, soft, or diffuse light is hitting the paint")
+  const top = strip(0.09, 7, '#EEF1F6', 3.2, new THREE.Vector3(0, 5.5, 0), new THREE.Vector3(0, 0, 0));
   top.rotation.z = Math.atan2(fwd.z, fwd.x) + Math.PI / 2;
-  // the side strips, tall and thin, a little ahead of the car
+  // thin side lines, a little ahead of the car: the mirror caps, the grille edges, the fender shoulders
   for (const s of [-1, 1]) {
-    strip(0.35, 3.2, '#E3E8F0', 1.4, side.clone().multiplyScalar(4.5 * s).addScaledVector(fwd, 1.5).setY(1.6), new THREE.Vector3(0, 0.8, 0));
+    strip(0.07, 3.2, '#E3E8F0', 2.0, side.clone().multiplyScalar(4.5 * s).addScaledVector(fwd, 1.5).setY(1.6), new THREE.Vector3(0, 0.8, 0));
   }
   return room;
 }
@@ -139,7 +141,7 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
   composer.addPass(new RenderPass(scene, camera));
   // a tight bloom: the glow stays close to the lamps (spec §5), it doesn't wash over the bodywork; the threshold is
   // above the paint's brightest glints (badge, grille), below the lamps' cores and tubes
-  const bloom = new BloomEffect({ luminanceThreshold: 1.35, luminanceSmoothing: 0.15, mipmapBlur: true, intensity: 0.7, radius: 0.3 });
+  const bloom = new BloomEffect({ luminanceThreshold: 1.35, luminanceSmoothing: 0.15, mipmapBlur: true, intensity: 0.5, radius: 0.28 });
   composer.addPass(new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
 
   // ---- the painted car
@@ -150,7 +152,8 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
   const url = `/models/paint/${type}.glb`;
   const ready = loadScene(url).then((gltf) => {
     paint = gltf.clone(true);
-    const body = new THREE.MeshPhysicalMaterial({ color: '#0B0C0F', metalness: 0.6, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1 });
+    // a low base roughness: the room's thin lines stay razor-sharp glints on the metal, not soft blobs
+    const body = new THREE.MeshPhysicalMaterial({ color: '#0B0C0F', metalness: 0.6, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1 });
     const lens = new THREE.MeshPhysicalMaterial({ color: '#0C0C0E', metalness: 0, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04 });
     Object.assign(lens, LAMP_STENCIL);                  // marks the headlamp's pixels for the light (no bleed past it)
     // tinted glass, a little rough, little direct specular: the rim light must not read as a lamp in the windscreen
@@ -186,7 +189,7 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
     car.add(lamps.group);
     // the lamps' light on the panels around them: a small light just ahead of each lamp, in its colour
     for (const L of lamps.lamps) {
-      const p = new THREE.PointLight('#ffffff', 0, 2.2, 2);
+      const p = new THREE.PointLight('#ffffff', 0, 1.1, 2);
       p.position.copy(L.pos).addScaledVector(fwd, 0.18);
       car.add(p);
       spills.push(p);

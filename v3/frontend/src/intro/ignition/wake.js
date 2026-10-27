@@ -1,7 +1,8 @@
 // The ignition intro's timing (spec 5A, Krish's rework after phase 2: "the wolf out of the dark"), as pure functions
 // of the time since the lamps start waking. Pure, tested in node.
 //   - the wake: per lamp, the ring nearest the car's centre lights first, filling from its bottom up both sides;
-//     the outer ring follows a moment later, also from the bottom, so the lamp wakes diagonally;
+//     the outer ring follows a moment later, also from the bottom, so the lamp wakes diagonally; then the inner ring
+//     settles dim and the outer one stays bright (the "eye" look);
 //   - the approach: the car rolls out of the dark toward the camera, a gentle start and a long deceleration;
 //   - the light it brings: the floor pool and the body emerging from the dark.
 
@@ -51,6 +52,16 @@ export function ringFill(t, delay = 0) {
   const k = (t - delay) / FILL;
   if (!(k > 0)) return 0;
   return k >= 1 ? 1 : fillEase(k);
+}
+
+/** How dim the inner ring settles (Krish's "eye" look: the outer rings dominate, the inner ones barely lit). */
+export const INNER_DIM = 0.22;
+
+/** The inner ring's brightness: full while it wakes first, then, once the outer ring is lit, down to INNER_DIM. */
+export function innerLevel(t) {
+  const k = (t - (FILL + OUTER_DELAY)) / 0.6;
+  if (!(k > 0)) return 1;
+  return 1 - (1 - INNER_DIM) * smooth(Math.min(1, k));
 }
 
 /** The approach 0..1: 0 the car far back in the dark, 1 stopped close to the camera. */

@@ -9,7 +9,8 @@
 //   - engine off: nothing glows; thin crisp white catch-lines along the upper side of each ring guide, the lens's
 //     top edge and the chrome strip, and a pin-point on each projector;
 //   - the wake: each ring lights from its bottom up both sides; the ring nearest the car's centre first, the outer
-//     one a moment later (wake.js), so the lamp wakes diagonally; both lamps together;
+//     one a moment later (wake.js), so the lamp wakes diagonally; both lamps together; then the inner ring settles
+//     dim and the outer one stays bright (the "eye" look);
 //   - the light is drawn only on the model's own lamp (stencil): nothing bleeds past it but the tight bloom; where
 //     it lands, it is the floor's (floor.js: the pool along each lamp's aim) and the bodywork's (scene.js).
 // Lamps the model doesn't name (or doesn't have) get the same rig at a place derived from the car's box.
@@ -17,7 +18,7 @@
 // createLamps({ paint, centre, fwd, width, height, length }) -> { group, lamps, update(t, colors, reduced),
 //   onScreen(camera, W, H), dispose() }. t = seconds since the wake started (< 0 or null: engine off).
 import * as THREE from 'three';
-import { OUTER_DELAY, ringFill } from './wake.js';
+import { INNER_DIM, OUTER_DELAY, innerLevel, ringFill } from './wake.js';
 import { fitLens } from './lensfit.js';
 
 const LAMP = /^(light_front_|headlights?-frame)/;
@@ -46,6 +47,7 @@ uniform vec4 uTop, uBot;        // the lens brow and bottom edge: x0, y0, x1, y1
 uniform vec2 uX;                // the lens's x range
 uniform float uH;               // the lens's height
 uniform float uFill1, uFill2;   // the rings' wake, 0..1 (outer, inner)
+uniform float uLevel1, uLevel2; // the rings' brightness (the inner one settles dim: the "eye" look)
 uniform float uLit;             // overall brightness of the lit layers
 varying vec2 vP;
 #define PI 3.14159265
@@ -97,19 +99,20 @@ void main() {
   // ---- lit: the rings wake from the bottom (ref Headlight-lamp-light.png). Angel eyes: a light guide glows as one
   // even, solid line in its own colour with a soft edge (not a white core in a coloured tube: that reads as neon)
   if (on > 0.0005) {
-    float m1 = wakeMask(a1, uFill1), m2 = wakeMask(a2, uFill2);
-    float h1 = wakeHead(a1, uFill1), h2 = wakeHead(a2, uFill2);
+    float m1 = wakeMask(a1, uFill1) * uLevel1, m2 = wakeMask(a2, uFill2) * uLevel2;
+    float h1 = wakeHead(a1, uFill1) * uLevel1, h2 = wakeHead(a2, uFill2) * uLevel2;
+    float f1 = uFill1 * uLevel1, f2 = uFill2 * uLevel2;
     vec3 guide = mix(uTube, uCore, 0.3);
     float line = soft(d1, 1.5) * (m1 + 0.5 * h1) + soft(d2, 1.5) * (m2 + 0.5 * h2);
     float glow = soft(d1, 4.0) * m1 + soft(d2, 4.0) * m2;
-    vec3 lit = belowBrow * (guide * line * 3.4 + uBloom * glow * 0.35);
+    vec3 lit = belowBrow * (guide * line * 3.4 + uBloom * glow * 0.3);
     // inside each ring: the reflector bowl lit by the ring, the projector's blue-tinted glass, its highlight
-    float bowl = uFill1 * (1.0 - smoothstep(pr1, R1 - 2.5, l1)) * smoothstep(pr1 - 0.5, pr1 + 0.5, l1)
-               + uFill2 * (1.0 - smoothstep(pr2, R2 - 2.5, l2)) * smoothstep(pr2 - 0.5, pr2 + 0.5, l2);
-    float glass = uFill1 * (1.0 - smoothstep(pr1 - 1.0, pr1, l1)) * (0.25 + 0.75 * l1 / pr1)
-                + uFill2 * (1.0 - smoothstep(pr2 - 1.0, pr2, l2)) * (0.25 + 0.75 * l2 / pr2);
-    float rim = uFill1 * band(abs(l1 - pr1), 1.3) + uFill2 * band(abs(l2 - pr2), 1.3);
-    float spec = uFill1 * soft(length(p - c1 + vec2(0.2, 0.25) * pr1), 0.09 * pr1) + uFill2 * soft(length(p - c2 + vec2(0.2, 0.25) * pr2), 0.09 * pr2);
+    float bowl = f1 * (1.0 - smoothstep(pr1, R1 - 2.5, l1)) * smoothstep(pr1 - 0.5, pr1 + 0.5, l1)
+               + f2 * (1.0 - smoothstep(pr2, R2 - 2.5, l2)) * smoothstep(pr2 - 0.5, pr2 + 0.5, l2);
+    float glass = f1 * (1.0 - smoothstep(pr1 - 1.0, pr1, l1)) * (0.25 + 0.75 * l1 / pr1)
+                + f2 * (1.0 - smoothstep(pr2 - 1.0, pr2, l2)) * (0.25 + 0.75 * l2 / pr2);
+    float rim = f1 * band(abs(l1 - pr1), 1.3) + f2 * band(abs(l2 - pr2), 1.3);
+    float spec = f1 * soft(length(p - c1 + vec2(0.2, 0.25) * pr1), 0.09 * pr1) + f2 * soft(length(p - c2 + vec2(0.2, 0.25) * pr2), 0.09 * pr2);
     // the glass: mostly dark, a deep blue tint brightest towards its rim (the light it catches from the ring)
     vec3 blue = vec3(0.16, 0.32, 1.0);
     lit += inLens * (uBloom * bowl * 0.1 + blue * glass * 0.14 + uTube * rim * 0.6 + vec3(1.0) * spec * 1.1);
@@ -249,7 +252,7 @@ export function createLamps({ paint, centre, fwd, width, height, length }) {
       uR2: { value: new THREE.Vector3(fit.rings[1].x, fit.rings[1].y, fit.rings[1].r) },
       uTop: { value: new THREE.Vector4(...fit.top) }, uBot: { value: new THREE.Vector4(...fit.bot) },
       uX: { value: new THREE.Vector2(fit.x0, fit.x1) }, uH: { value: fit.h },
-      uFill1: { value: 0 }, uFill2: { value: 0 }, uLit: { value: 1 },
+      uFill1: { value: 0 }, uFill2: { value: 0 }, uLevel1: { value: 1 }, uLevel2: { value: 1 }, uLit: { value: 1 },
     });
     const g = new THREE.PlaneGeometry(2 * HALF_W * px, 2 * HALF_H * px);
     const m = new THREE.ShaderMaterial({
@@ -287,12 +290,14 @@ export function createLamps({ paint, centre, fwd, width, height, length }) {
     // reduced motion: no sweep, both rings fade on together in 0.3 s
     const inner = off ? 0 : reduced ? Math.min(1, t / 0.3) : ringFill(t, 0);
     const outer = off ? 0 : reduced ? inner : ringFill(t, OUTER_DELAY);
+    const innerDim = off ? 1 : reduced ? INNER_DIM : innerLevel(t);    // the inner ring settles dim: the "eye" look
     for (const e of eyes) {
       for (const mat of e.lamp) {
         const u = mat.uniforms;
         u.uCore.value.copy(lin.core); u.uTube.value.copy(lin.tube); u.uBloom.value.copy(lin.bloom);
         u.uFill1.value = outer;                            // uR1 is the outer ring, uR2 the one nearest the centre
         u.uFill2.value = inner;
+        u.uLevel2.value = innerDim;
       }
     }
   }
