@@ -117,6 +117,11 @@ void main() {
     // the glass: mostly dark, a deep blue tint brightest towards its rim (the light it catches from the ring)
     vec3 blue = vec3(0.16, 0.32, 1.0);
     lit += inLens * (uBloom * bowl * 0.1 + blue * glass * 0.14 + uTube * rim * 0.6 + vec3(1.0) * spec * 1.1);
+    // the whole lamp lit from inside (Krish's target): its housing, reflectors and chrome glow in the rings' light,
+    // brightest around the rings, a little everywhere in the unit, so the lamp reads as one lit shape. The stencil
+    // keeps it to the model's own lamp.
+    float house = 0.06 * on + 0.4 * max(f1 * exp(-d1 / (0.55 * R1)), f2 * exp(-d2 / (0.55 * R2)));
+    lit += guide * house;
     // the chrome strip, catching the rings' light
     lit += inLens * uTube * band(ds, 2.2) * 0.55 * on * (0.55 + 0.45 * pow(0.5 + 0.5 * cos(6.28318 * sk * 3.0), 2.0));
     col += lit * uLit;
@@ -134,6 +139,8 @@ export const LAMP_STENCIL = {
   stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc,
   stencilZPass: THREE.ReplaceStencilOp, stencilZFail: THREE.KeepStencilOp, stencilFail: THREE.KeepStencilOp,
 };
+/** ... and every other part of the car writes 0 where it is drawn, so only the lamp's visible pixels stay marked. */
+export const BODY_STENCIL = { ...LAMP_STENCIL, stencilRef: 0 };
 const stencilTest = (func) => ({
   stencilWrite: true, stencilRef: 1, stencilFunc: func, stencilWriteMask: 0x00,
   stencilZPass: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilFail: THREE.KeepStencilOp,
