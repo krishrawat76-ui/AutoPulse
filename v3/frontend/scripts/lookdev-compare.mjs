@@ -6,17 +6,36 @@
 //   lamps-N.png                       the left lamp at 3x, ours | target
 //   rollin-N.png, compare-rollin-N.png  the real end of the roll-in (the clock running, lamps lit, final framing)
 //   rollin-N-mid1.png, -mid2.png      two frames mid-roll (the lamps' depth while the car moves)
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
 const ROUND = arg('round', null);
-if (!ROUND) { console.error('usage: node scripts/lookdev-compare.mjs --round N'); process.exit(2); }
+const OPENING = process.argv.includes('--opening');
+if (!ROUND && !OPENING) { console.error('usage: node scripts/lookdev-compare.mjs --round N | --opening'); process.exit(2); }
 const BASE = arg('base', 'http://localhost:5173');
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = join(here, '..', '..', 'docs', '5d');
+
+// ---- add-on 3 §1c: the model's lamp opening front-on (the car's right-hand lamp, outboard on the right), 2048 px
+// wide, for new lamp images drawn inside that exact outline: lamp-opening-front.png, lamp-opening-mask.png
+if (OPENING) {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  await page.goto(`${BASE}/dashboard?intro=ignition&lookdev=opening&ignRung=none`);
+  await page.waitForFunction(() => window.__ignOpening?.length === 2, null, { timeout: 30000 });
+  const all = await page.evaluate(() => window.__ignOpening);
+  mkdirSync(OUT, { recursive: true });
+  const png = (url) => Buffer.from(url.split(',')[1], 'base64');
+  const R = all.find((o) => o.side > 0);
+  writeFileSync(join(OUT, 'lamp-opening-front.png'), png(R.front));
+  writeFileSync(join(OUT, 'lamp-opening-mask.png'), png(R.mask));
+  console.log('opening:', JSON.stringify(all.map(({ side, W, H, view, parts }) => ({ side, W, H, view, parts }))));
+  await browser.close();
+  process.exit(0);
+}
 const TARGET = join(here, '..', '..', 'docs', '5d-reference', 'ref-5d-03-target-page-only.png');
 // the target's left lamp (1440 x 691): its centre and a crop around it
 const TARGET_LAMP = { x: 512, y: 345 };
@@ -66,7 +85,8 @@ for (const state of ['cranking', 'idle']) {
   }
 }
 
-// ---- the lit lamp in every health colour, 3x (5D add-on §5): docs/5d/lamp-tints.png
+// ---- the lit lamp in every health colour, 3x (5D add-on §5): docs/5d/lamp-tints.png; and both lamps at 3x, white
+// and red (add-on 3 §1d): lamps-N-white.png, lamps-N-red.png
 {
   const crops = [];
   for (const rung of ['none', 'advisory', 'warning', 'critical']) {
@@ -78,6 +98,18 @@ for (const state of ['cranking', 'idle']) {
     const file = join(OUT, `.tint-${rung}.png`);
     await page.screenshot({ path: file, clip: { x: p.x - CROP.w / 2, y: p.y - CROP.h / 2, width: CROP.w, height: CROP.h } });
     crops.push(file);
+    if (rung === 'none' || rung === 'critical') {
+      const both = [];
+      for (const [k, q] of s.lamps.entries()) {
+        const f = join(OUT, `.both-${rung}-${k}.png`);
+        await page.screenshot({ path: f, clip: { x: q.x - CROP.w / 2, y: q.y - CROP.h / 2, width: CROP.w, height: CROP.h } });
+        both.push(f);
+      }
+      const pb = await browser.newPage({ viewport: { width: CROP.w * 6 + 8, height: CROP.h * 3 }, deviceScaleFactor: 1 });
+      await pb.setContent(`<body style="margin:0;background:#000;display:flex;gap:8px">${both.map((f) => `<img src="${dataUrl(f)}" style="width:${CROP.w * 3}px">`).join('')}</body>`);
+      await pb.screenshot({ path: join(OUT, `lamps-${ROUND}-${rung === 'none' ? 'white' : 'red'}.png`) });
+      await pb.close();
+    }
   }
   const p = await browser.newPage({ viewport: { width: CROP.w * 3 * 2 + 8, height: CROP.h * 3 * 2 + 8 }, deviceScaleFactor: 1 });
   await p.setContent(`<body style="margin:0;background:#000;display:grid;grid-template-columns:repeat(2,${CROP.w * 3}px);gap:8px">${crops.map((f) => `<img src="${dataUrl(f)}" style="width:${CROP.w * 3}px">`).join('')}</body>`);
