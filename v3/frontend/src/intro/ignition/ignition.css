@@ -21,6 +21,24 @@ html.ign .car-stage { animation: ign-camdrift 16s ease-in-out infinite alternate
   -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .3) 30%, rgba(0, 0, 0, .75) 60%, #000 90%);
   mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .3) 30%, rgba(0, 0, 0, .75) 60%, #000 90%); }
 .ign-fog svg { display: block; width: 200%; height: 100%; will-change: transform; }
+/* Krish, after phase 2: no wisp on a straight line. Each layer sways on its own irregular path and period (up and
+   down, gusting along the wind, breathing), and the back and front layers carry a mirrored second band flowing at
+   another speed, so the pattern evolves. The wind still blows to the left overall. */
+.ign-sway { position: absolute; inset: -6% -4%; animation: ign-sway 19s ease-in-out infinite; will-change: transform; }
+.ign-sway svg { position: absolute; left: 0; top: 0; }
+.ign-fog--mid .ign-sway { animation-duration: 27s; animation-delay: -9s; animation-direction: alternate-reverse; }
+.ign-fog--front .ign-sway { animation-duration: 13s; animation-delay: -4s; }
+.ign-fog .ign-fog-b { opacity: .55; transform: scaleY(-1); }
+.ign-fog--back .ign-fog-b { animation: ign-flow-b 61s linear infinite; }
+.ign-fog--front .ign-fog-b { animation: ign-flow-b 23s linear infinite; }
+@keyframes ign-sway {
+  0% { transform: translate(0, 0) scaleY(1); }
+  23% { transform: translate(-1.4vw, -.9vh) scaleY(1.05); }
+  48% { transform: translate(.5vw, .7vh) scaleY(.96); }
+  71% { transform: translate(-.9vw, 1.2vh) scaleY(1.03); }
+  100% { transform: translate(0, 0) scaleY(1); }
+}
+@keyframes ign-flow-b { from { transform: scaleY(-1) translateX(0); } to { transform: scaleY(-1) translateX(-50%); } }
 .ign-fog--back { top: 44%; bottom: 0; opacity: .108; }
 .ign-fog--back svg { animation: ign-flow 80s linear infinite; }
 .ign-fog--mid { top: 54%; bottom: 0; opacity: .093; }
@@ -36,12 +54,20 @@ html.ign .car-stage { animation: ign-camdrift 16s ease-in-out infinite alternate
 .ign-rolled .ign-fog--front { animation: ign-part 5.4s cubic-bezier(.3, .05, .15, 1) forwards; }
 @keyframes ign-part { 0% { --ign-hw: 0%; --ign-hh: 0%; } 50% { --ign-hw: 36%; --ign-hh: 75%; } 100% { --ign-hw: 26%; --ign-hh: 58%; } }
 @keyframes ign-flow { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.ign-puff { position: absolute; left: -8%; top: 34%; width: 48vw; height: 46vh; opacity: 0;
+.ign-puff { position: absolute; left: 46%; top: 34%; width: 48vw; height: 46vh; opacity: 0;
   -webkit-mask-image: radial-gradient(closest-side, #000 20%, rgba(0, 0, 0, 0) 100%); mask-image: radial-gradient(closest-side, #000 20%, rgba(0, 0, 0, 0) 100%);
   animation: ign-puff 18s ease-in-out infinite; }
 .ign-puff svg, .ign-push svg { display: block; width: 100%; height: 100%; }
-.ign-puff--two { left: 62%; top: 40%; width: 42vw; animation-delay: -9s; animation-duration: 22s; }
-@keyframes ign-puff { 0% { opacity: 0; transform: translate(0, 4vh) scale(.8); } 30% { opacity: .066; } 70% { opacity: .048; } 100% { opacity: 0; transform: translate(10vw, -6vh) scale(1.25); } }
+.ign-puff--two { left: 8%; top: 40%; width: 42vw; animation-delay: -9s; animation-duration: 22s; }
+.ign-puff--three { left: 70%; top: 48%; width: 36vw; height: 38vh; animation-delay: -15s; animation-duration: 26s; }
+/* puffs roll in on the wind, to the left, on a curving path */
+@keyframes ign-puff {
+  0% { opacity: 0; transform: translate(0, 4vh) scale(.8); }
+  30% { opacity: .066; transform: translate(-6vw, 1vh) scale(.95); }
+  55% { transform: translate(-10vw, 2.5vh) scale(1.05); }
+  70% { opacity: .048; transform: translate(-13vw, -1.5vh) scale(1.12); }
+  100% { opacity: 0; transform: translate(-19vw, -5vh) scale(1.25); }
+}
 .ign-push { position: absolute; width: 30vw; height: 30vh; transform: translate(-50%, -50%) scale(.4); opacity: 0;
   -webkit-mask-image: radial-gradient(closest-side, #000 15%, rgba(0, 0, 0, 0) 100%); mask-image: radial-gradient(closest-side, #000 15%, rgba(0, 0, 0, 0) 100%); }
 .ign-push--l { left: 22%; top: 72%; }
@@ -104,6 +130,6 @@ html.ign .car-stage { animation: ign-camdrift 16s ease-in-out infinite alternate
   color: #EEEAE3; font: 500 14px 'Geist', system-ui, sans-serif; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ign-fog svg, .ign-beam svg, .ign-puff, .ign-drift, html.ign .car-stage, .ign-grain, .ign-push, .ign-rolled .ign-fog--front { animation: none; }
+  .ign-fog svg, .ign-sway, .ign-beam svg, .ign-puff, .ign-drift, html.ign .car-stage, .ign-grain, .ign-push, .ign-rolled .ign-fog--front { animation: none; }
 }
 @media (max-width: 720px) { .ign-top, .ign-bottom { left: 20px; right: 20px; } .ign-bottom { bottom: 28px; } }
