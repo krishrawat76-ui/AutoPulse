@@ -3,13 +3,17 @@
 // Only a dim top rim light and a faint cool glow far in front catch it: the roofline, the bonnet's leading edge, the
 // badge and the lamp lens edges. The lamps are unlit, dark glass. The room itself (black, mist, grain) is DOM around
 // the transparent canvas (Mist.jsx).
+// Phase 2, the eyes (§5): the lamp rig (lamps.js) on the lenses; S.eyesAt (a performance.now() time) starts the
+// villain blink, in the health colours S.colors.
 //
 // createIgnition({ gl, scene, camera, type, geo }) -> { ready, update(now, W, H, S) -> pose, render(dt), setSize,
-//   detach(), dispose() }. `geo` is the x-ray car's geometry (geometryOf): the painted model shares its frame.
+//   lampsOnScreen(W, H), detach(), dispose() }. `geo` is the x-ray car's geometry (geometryOf): the painted model
+//   shares its frame.
 import * as THREE from 'three';
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { forgetScene, loadScene } from '../../stage/carModel.js';
 import { distanceForWidth } from './framing.js';
+import { createLamps } from './lamps.js';
 
 const FOV = 30;
 /** The car's width as a share of the viewport in the hold (the mockup's scale(.5) start). */
@@ -79,6 +83,7 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
   const size = max.clone().sub(min);
   const centre = min.clone().add(max).multiplyScalar(0.5);
   const width = Math.abs(side.x) * size.x + Math.abs(side.z) * size.z;
+  const length = Math.abs(fwd.x) * size.x + Math.abs(fwd.z) * size.z;
   const height = size.y;
 
   // ---- environment and light: almost nothing (spec §3, ref 03)
@@ -104,6 +109,7 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
 
   // ---- the painted car
   let paint = null;
+  let lamps = null;
   const mats = [];
   const url = `/models/paint/${type}.glb`;
   const ready = loadScene(url).then((gltf) => {
@@ -134,12 +140,15 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
     group.add(paint);
+    lamps = createLamps({ paint, centre, fwd, width, height, length });
+    group.add(lamps.group);
   });
 
   // the hold pose: head-on along the car's forward axis, the camera a little above the bonnet
   const pose = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: FOV, sx: 0, sy: 0 };
   const half = (Math.abs(fwd.x) * size.x + Math.abs(fwd.z) * size.z) / 2;
-  function update(now, W, H) {
+  function update(now, W, H, S) {
+    lamps?.update(S?.eyesAt != null ? (now - S.eyesAt) / 1000 : null, S?.colors, S?.reduced);
     const d = distanceForWidth(width, HOLD_WIDTH, W, H) + half * 0.45;   // the widest part sits ahead of the centre
     pose.target.set(centre.x, height * 0.42, centre.z);
     pose.pos.copy(pose.target).addScaledVector(fwd, d).setY(height * 0.42 + d * Math.tan(0.06));
@@ -151,6 +160,8 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
 
   function render(dt) { composer.render(dt); }
   function setSize(W, H) { composer.setSize(W, H); }
+  /** The lamps on screen (CSS px) and the car's width there, once the model is in; else null. */
+  function lampsOnScreen(W, H) { return lamps ? lamps.onScreen(camera, W, H) : null; }
 
   let detached = false;
   function detach() {
@@ -169,9 +180,11 @@ export function createIgnition({ gl, scene, camera, type, geo }) {
     mats.forEach((m) => m.dispose());
     disposables.forEach((x) => x.dispose?.());
     composer.dispose();
+    lamps?.dispose();
+    lamps = null;
     if (paint) forgetScene(url);
     paint = null;
   }
 
-  return { ready, update, render, setSize, detach, dispose };
+  return { ready, update, render, setSize, lampsOnScreen, detach, dispose };
 }

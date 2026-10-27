@@ -258,6 +258,42 @@ still plays on `?intro=1`.
     lens work.
   - The dev-only `?ignOff=1` shows the engine-off hold while the vehicle runs.
 
+## Spec 5A, the ignition intro: phase 2, the eyes (27 Oct 2026)
+
+Still behind `/dashboard?intro=ignition`. Dev-only `?ignEyes=1` opens the eyes 1.2 s after the car is in (no engine
+start yet, that's phase 3); dev-only `?ignRung=none|advisory|warning|critical` forces the colour.
+
+- **The lamps** (`intro/ignition/lamps.js`): found from the model's `light_front_*` / `headlight(s)-frame*` meshes in
+  the front of the car, without the low fog lamps (sedan: 0.377 × 0.179 m each). One mesh across both lamps (the
+  pickup) is split in the middle, a missing side mirrors the other, and no lamps at all (the hatchback) falls back to a
+  place from the car's box. On each lamp, one light plane just in front of the glass, drawn by one shader in the
+  mockup lamp's own units: its lens path, two halo rings, the bottom strip.
+  - **Unlit:** grey rings at 0.09, the strip at 0.07, a highlight along the lens top, pin-points on the projectors.
+  - **Lit:** per guide a near-white core (×4.2), a saturated tube (×2.4) and a soft bloom, clipped to the lens; the
+    lens interior washed in the colour (brightest along the bottom); a faint ring reflection in the cover; a soft
+    veil around the lamp. The rings are larger than the mockup's (r 45 / 51 for 38 / 44) so the lens cuts their tops
+    and bottoms: ")(" arcs as in ref 01, not donuts.
+  - **The lid:** an upper eyelid along the lens brow (12.3°, mirrored on the right lamp), feathered ±9 mockup units,
+    applied in the shader to every lit layer, so the threshold-1 bloom only sees the uncovered light.
+- **Timing** (`intro/ignition/lid.js`, tested): the spec's lid table with the mockup's easing per segment (sliver,
+  hold, ease-out opening, narrowed glare); a brightness swell while the lid passes the rings; the right eye 30 ms
+  late; the glare streak at 1.8 s settling to 30 %; reduced motion fades the eyes on in 0.3 s.
+- **Beams** (`Beams` in `Mist.jsx`): the mockup's tinted beam fog and floor spill, placed under the lamps on screen
+  every frame (`store.intro.screen`), on 1.8 s into the blink over 1.4 s.
+- **Checks:**
+  - Frames at t = −0.5, 0.3, 0.7, 1.3, 1.8, 2.2 and 3.5 s in all four colours, compared with refs 01 / 02.
+  - Frame time through the blink: 6.3 ms average, 24 ms worst (1440 × 900, Chrome, RTX 4060 laptop at 165 Hz).
+  - `npm test` 78 / 78 (new lid tests), build OK, `pytest` 72 passed, 3 skipped.
+- **Not yet / short of the spec:**
+  - The rings are drawn on a plane, not torus meshes; head-on they read the same, at an angle they don't. To revisit
+    when the camera moves (phase 4).
+  - The beams light the DOM mist and a floor spill only. 3-D spot lights on a floor, and the lamp colour on the
+    bodywork, come with the floor and gloss (phase 4).
+  - Only the sedan was checked on screen (it was the paired car). The other types' lamp placement is untested.
+  - Two white glints at the badge and the lower grille already bloom hard in the phase 1 hold; worth taming.
+  - `e2e/intro-check.mjs` now fails on `?intro=1`: the spec-02 intro plays its short version in a fresh browser.
+    The ignition intro replaces it in phase 5.
+
 ## Spec 5B Part A: the black boxes (27 Oct 2026)
 
 The full bisect is in `docs/BLACKBOX_BISECT.md`.

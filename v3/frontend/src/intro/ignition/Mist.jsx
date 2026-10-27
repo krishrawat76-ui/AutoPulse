@@ -4,7 +4,11 @@
 //               car's opaque pixels hide whatever is behind it
 //   <MistFront> over the canvas: the front layer (it parts around the bumper later), the push puffs, the vignette
 //               and the film grain
-// Both drift with the camera (the same CSS animation as the canvas).
+//   <Beams>     over the canvas, under the front mist: the lamps' coloured beams through the fog and their floor spill
+//               (spec §5), following the lamps on screen (store.intro.screen, written by the stage every frame)
+// All drift with the camera (the same CSS animation as the canvas).
+import { useEffect, useRef } from 'react';
+import { beamAt } from './lid.js';
 
 /** The filters, defined once in the document. fogBeam is tinted by the health colour (spec §8). */
 export function MistDefs({ beamMatrix }) {
@@ -48,6 +52,49 @@ export function MistBack() {
         <Puff className="ign-puff ign-puff--two" />
         <div className="ign-fog ign-fog--mid"><Band id="ign-tMid" filter="ign-fogMid" /></div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The beams: coloured spot light thrown forward and down from each lamp, lighting the mist (the tinted fogBeam tile,
+ * flowing over 11 s) and the floor. Sizes are the mockup's, relative to its stage (the lamps sit at 15 % and 85 %
+ * of it): a beam is 44 % of the stage wide and 120 % of its height tall, the spill 40 % x 40 %, 38 % of the height
+ * below the lamp. They come on 1.8 s into the blink, over 1.4 s.
+ */
+export function Beams({ intro, colors }) {
+  const els = useRef([]);
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const S = intro;
+      const s = S?.screen;
+      const on = S?.eyesAt != null ? (S.reduced ? 1 : beamAt((performance.now() - S.eyesAt) / 1000)) : 0;
+      if (!s || s.lamps.length < 2) { els.current.forEach((el) => { if (el) el.style.opacity = '0'; }); return; }
+      const stageW = Math.abs(s.lamps[1].x - s.lamps[0].x) / 0.7;
+      const stageH = stageW / 3;
+      s.lamps.forEach((p, i) => {
+        const beam = els.current[i], spill = els.current[i + 2];
+        if (beam) Object.assign(beam.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${0.44 * stageW}px`, height: `${1.2 * stageH}px`, opacity: String(on) });
+        if (spill) Object.assign(spill.style, { left: `${p.x}px`, top: `${p.y + 0.38 * stageH}px`, width: `${0.4 * stageW}px`, height: `${0.4 * stageH}px`, opacity: String(on) });
+      });
+    };
+    tick();
+    return () => cancelAnimationFrame(raf);
+  }, [intro]);
+  return (
+    <div className="ign-beams ign-drift" aria-hidden="true">
+      {[0, 1].map((i) => (
+        <div key={`b${i}`} className="ign-beam" ref={(el) => { els.current[i] = el; }}>
+          <div className="ign-beam-glow" style={{ background: `radial-gradient(ellipse 50% 100% at 50% 0%, ${colors.beam}, rgba(0,0,0,0) 80%)` }} />
+          <svg viewBox="0 0 1200 600" preserveAspectRatio="none"><rect id={`ign-tBeam${i}`} x="0" y="0" width="600" height="600" filter="url(#ign-fogBeam)" /><use href={`#ign-tBeam${i}`} x="600" /></svg>
+        </div>
+      ))}
+      {[0, 1].map((i) => (
+        <div key={`s${i}`} className="ign-spill" ref={(el) => { els.current[i + 2] = el; }}
+          style={{ background: `radial-gradient(closest-side, ${colors.floor}, rgba(0,0,0,0))` }} />
+      ))}
     </div>
   );
 }
