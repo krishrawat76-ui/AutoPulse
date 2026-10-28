@@ -9,6 +9,8 @@ import { Director, poseFor } from './director.js';
 import { abortScene, applyLayers, buildCar, clipCar, disposeCar, geometryOf, loadScene, makeFloor, palette, styleCar, xrayUrl } from './carModel.js';
 import { createIntro } from '../intro/introScene.js';
 import { createIgnition } from '../intro/ignition/scene.js';
+import { applyMatch, matchFootprint } from '../intro/ignition/footprint.js';
+import { fogLevel, lampGlow, scanU } from '../intro/ignition/hud.js';
 import { DEBUG } from '../lib/debugFlags.js';
 import { MAX_DPR } from '../lib/engine.js';
 import { mark } from '../lib/timing.js';
@@ -39,6 +41,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
   const shotSeen = useRef({ shot: 'away' });
   const camWorld = useMemo(() => new THREE.Vector3(), []);
   const tmp = useMemo(() => new THREE.Vector3(), []);
+  const xrayPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(1, 0, 0), -1e4), []);   // the HUD scan's, on the x-ray car
   const loopOn = useRef(true);
   const clock = useRef(0);
 
@@ -285,11 +288,67 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     return true;
   }
 
+  /**
+   * Spec 5F §1: put the paired car's x-ray model in the coupé's footprint (same ground position, width and heading),
+   * clipped away entirely until the scan reaches it. Idempotent per car; undone by unplaceXray.
+   */
+  function placeXray(I, cur) {
+    if (I.xray?.built === cur.built) return;
+    const F = I.ctl.frame();
+    const m = matchFootprint(F, cur.geo);
+    const root = cur.built.root;
+    root.position.set(...m.position);
+    root.quaternion.set(...m.quat);
+    root.scale.setScalar(m.scale);
+    root.updateMatrixWorld(true);
+    xrayPlane.normal.set(F.fwd[0], 0, F.fwd[1]);
+    xrayPlane.constant = -1e4;                          // keeps fwd . p >= 1e4: nothing, until the scan moves it
+    clipCar(cur.built, [xrayPlane]);
+    // half its length along the car's axis, in the world (the scan has to start ahead of the longer of the two cars)
+    const { min, max } = cur.geo.box;
+    const len = Math.abs(cur.geo.fwd[0]) * (max[0] - min[0]) + Math.abs(cur.geo.fwd[1]) * (max[2] - min[2]);
+    I.xray = { built: cur.built, geo: cur.geo, match: m, half: (len * m.scale) / 2 };
+  }
+  function unplaceXray(cur) {
+    if (!cur) return;
+    const root = cur.built.root;
+    root.position.set(0, 0, 0);
+    root.quaternion.identity();
+    root.scale.setScalar(1);
+    root.updateMatrixWorld(true);
+  }
+  /** Seconds since the roll-in stopped (the HUD's clock), or null before. S.hudT pins it (dev, e2e). */
+  const hudClock = (S, now) => (S.noHud ? null : S.hudT ?? (S.hud ? (now - S.hud.t0) / 1000 : null));
+
+  /** One HUD frame (spec 5F): the scan line, the swap behind it, the lamp glows, the fog. */
+  function hudFrame(I, S, cur, ht) {
+    const built = cur.built;
+    if (!I.ready || !I.xray || ht == null) {
+      applyLayers(built, 0, 0, 0);                      // the x-ray car waits, hidden
+      I.ctl.scan(null);
+      I.ctl.setGlows(null);
+      return;
+    }
+    const u = scanU(ht);
+    const pos = I.ctl.scan(u, I.xray.half);
+    xrayPlane.constant = -pos;                          // the x-ray car is shown where the line has been: fwd . p >= pos
+    camera.getWorldPosition(camWorld);
+    built.silhouettes.forEach((sil) => sil.update(camWorld));
+    applyLayers(built, 0, 1, 0.5 + 0.5 * Math.sin(clock.current * 4));
+    // the lamps hand off to two glows at the x-ray model's lamps once the line has passed them
+    const F = I.ctl.frame();
+    const glows = (cur.geo.lamps ?? []).map((l) => {
+      const p = applyMatch(I.xray.match, l);
+      const along = p[0] * F.fwd[0] + p[2] * F.fwd[1];
+      return { pos: p, k: lampGlow(ht, along >= pos), size: 0.3 * I.xray.match.scale };
+    });
+    I.ctl.setGlows(glows, S.colors?.tube);
+  }
+
   /** One frame of spec 5A's ignition intro. Returns true while it owns the frame. */
   function ignitionFrame(now, W, H, cur, ctx) {
     const S = store.intro;
     if (S.skip && !S.skipped) { S.skipped = true; finishIntro(now, ctx, cur, true); return false; }
-    if (cur) applyLayers(cur.built, 0, 0, 0);          // the x-ray car waits, hidden, for the HUD (phase 5)
     floor.current?.set(0);
     if (!cur) return true;                             // no car known yet (or none paired): the room alone
     let I = intro.current;
@@ -298,11 +357,19 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
       const ctlr = createIgnition({ gl, scene, camera, geo: cur.geo });
       I = intro.current = { ctl: ctlr, mode: 'ignition', start: now, ready: false };
       I.compiled = ctlr.ready
+        .then(() => {
+          // spec 5F: the x-ray car is placed in the coupé's footprint (clipped away) and compiled now, with its clipping
+          // planes, so the scan starts without a stall
+          const c = cars.current[cars.current.length - 1];
+          if (c) { placeXray(I, c); c.built.root.visible = true; }
+        })
         .then(() => (gl.compileAsync ? gl.compileAsync(scene, camera) : gl.compile(scene, camera)))
         .then(() => { I.ready = true; S.emit?.('ready'); }, (e) => { console.warn('ignition model failed to load', e); I.failed = true; });
       ctlr.setSize(W, H);
       setIntroOn(true);
     }
+    const ht0 = hudClock(S, now);
+    S.fog = ht0 == null ? 1 : fogLevel(ht0);            // the fog platform fades away as the scan goes (0 by 1.4 s)
     const r = I.ctl.update(now, W, H, S);
     camera.position.copy(r.pos);
     camera.fov = r.fov;
@@ -310,7 +377,10 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     camera.lookAt(r.target);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    S.screen = I.ctl.lampsOnScreen(W, H);               // the lamps on screen (e2e frames; the HUD, phase 5)
+    // the HUD starts the moment the roll-in stops
+    if (!S.noHud && S.hud == null && S.hudT == null && I.ctl.rolled()) { S.hud = { t0: now }; S.emit?.('hud'); }
+    hudFrame(I, S, cur, hudClock(S, now));
+    S.screen = I.ctl.lampsOnScreen(W, H);               // the lamps on screen (e2e frames and the HUD's anchors)
     return true;
   }
 
@@ -326,7 +396,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     const S = store.intro;
     const I = intro.current;
     if (I) releaseIntro(I);
-    if (cur) clipCar(cur.built, null);
+    if (cur) { clipCar(cur.built, null); unplaceXray(cur); }
     intro.current = null;
     setIntroOn(false);
     if ((!I || !I.handed) && ctx.geo) {               // skipped (or never started): cut straight to the Cockpit

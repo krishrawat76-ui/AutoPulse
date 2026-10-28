@@ -35,14 +35,19 @@ export function lidEdge(k, lid) {
   return shut + (open - shut) * lid;
 }
 
+// (spec 5F: both shaders take a clipping plane, the HUD's scan line removes the coupé behind it)
 const vertexShader = /* glsl */ `
+#include <clipping_planes_pars_vertex>
 varying vec2 vUv;
 void main() {
   vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <clipping_planes_vertex>
 }`;
 
 const common = /* glsl */ `
+#include <clipping_planes_pars_fragment>
 uniform sampler2D uOff, uOn;
 uniform vec4 uBox;         // the outline's box in the image's UVs: u0, v0 (top), u1, v1 (bottom)
 uniform float uLit, uK, uEdge;
@@ -58,6 +63,7 @@ const baseShader = /* glsl */ `
 ${common}
 uniform float uAmb;
 void main() {
+  #include <clipping_planes_fragment>
   vec4 off = texture2D(uOff, kitUv());
   gl_FragColor = vec4(mix(vec3(0.012), off.rgb, off.a) * uAmb, 1.0);
 }`;
@@ -67,6 +73,7 @@ ${common}
 uniform vec3 uTint;
 uniform float uGain;
 void main() {
+  #include <clipping_planes_fragment>
   if (uLit <= 0.0) discard;
   vec2 uv = kitUv();
   vec4 on = texture2D(uOn, uv), off = texture2D(uOff, uv);
@@ -124,9 +131,9 @@ export function createImageLamps({ paint, outline }) {
     const boxUv = new THREE.Vector4(x0 / iw, 1 - y0 / ih, x1 / iw, 1 - y1 / ih);
     const { k } = topEdge(O.points);
     const shared = () => ({ uOff: { value: off }, uOn: { value: on }, uBox: { value: boxUv }, uLit: { value: 0 }, uK: { value: k }, uEdge: { value: lidEdge(k, 0) } });
-    const base = new THREE.ShaderMaterial({ vertexShader, fragmentShader: baseShader, uniforms: { ...shared(), uAmb: { value: 0.3 } } });
+    const base = new THREE.ShaderMaterial({ vertexShader, fragmentShader: baseShader, clipping: true, uniforms: { ...shared(), uAmb: { value: 0.3 } } });
     const emission = new THREE.ShaderMaterial({
-      vertexShader, fragmentShader: emissionShader, ...ADDITIVE,
+      vertexShader, fragmentShader: emissionShader, clipping: true, ...ADDITIVE,
       uniforms: { ...shared(), uTint: { value: new THREE.Color('#ffffff') }, uGain: { value: 3.6 } },
     });
     o.material = base;

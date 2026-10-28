@@ -621,8 +621,9 @@ Spec `docs/intro-ref/TORQUETWIN_V5E_LANDING_LOADER.md`; notes and frames in `doc
   letters' own skeleton) → `inline.mjs` (into `index.html`). The font is not loaded at run time; Geist 500 is the only
   font added (the caption).
 - **Checks (`e2e/loader.mjs --frames --checks`):** all pass.
-  - **End state (1440 × 900, DPR 2):** the masked letters equal the unmasked letters. 0 px differ by more than 12 %;
-    3 px by up to 30 / 255 (antialiasing). The flourish: 0.
+  - **End state (1440 × 900, DPR 2):** first pass: the masked letters equal the unmasked letters (0 px differ by more
+    than 12 %). Since the ink was slimmed (an even line, an orange marker added, 27 Oct), the check is "the slim ink
+    lies inside the letters and keeps a real share of them" (67 %, 0 px outside). The flourish: 0 px differ.
   - **Real load:** the loader left 3.4 s after the pen started, the counter reached 100, `is-loading` was lifted, no
     console errors.
   - **Phone (390 × 844):** the signature is 80 % wide and the caption fits.
@@ -632,3 +633,29 @@ Spec `docs/intro-ref/TORQUETWIN_V5E_LANDING_LOADER.md`; notes and frames in `doc
 - **Dev server:** `vite.config.js` now ignores `docs/`, `scripts/` and `e2e/` in its file watcher. Writing images
   there while the server ran crashed it twice (EBUSY on OneDrive).
 - **`e2e/intro-check.mjs`:** unchanged, still stops at its second step on this laptop (as before).
+
+## Spec 5F: finish the ignition sequence (28 Oct 2026)
+
+Spec `TORQUETWIN_V5F_IGNITION_FINISH.md`. Frames in `v3/docs/5f/`. Decisions: the existing alarm banner announces an
+alarm at hand-off (the 5C card doesn't exist); the cockpit's on-car Fuel chip will show fuel level; Launch switches to
+ignition as the last step.
+
+### Step 1: the swap under the scan line (§1)
+- **What changed:** after the roll-in stops, a thin line sweeps the coupé from the bonnet to the rear (0.8 s). Ahead of
+  it the coupé is unchanged; behind it the coupé is gone and the paired car's x-ray linework shows, placed in the
+  coupé's footprint (same ground position, width and heading: `footprint.js`). The line is drawn where a plane across
+  the car meets what is left of the coupé (the pre-pass's depth buffer, about 1 px wide whatever the slope, plus a soft
+  glow). The fog platform fades to 0 by 1.4 s. The lamps stay lit until the line passes them, then two glows at the
+  x-ray model's lamps (out over 0.4 s from 1.4 s).
+- **How:** every coupé material (and the lamp shaders, contact shadow) takes one clipping plane from the start; the
+  x-ray car takes the opposite plane and is compiled with it before the clock starts, so the scan doesn't stall.
+  `hud.js` has the beat timeline (pure). The x-ray root is moved back to identity when the intro finishes.
+- **Dev:** `window.__ignSeek(t)` (seconds after the eyes open; the HUD starts at 4.7 s) and
+  `?lookdev=1&state=scan|lock|assemble|verdict` (frozen in the middle of each beat; only `scan` draws anything yet).
+- **Evidence:** `scan-strip-sedan.png` (the paired car is the sedan) and `scan-strip-coupe.png` (the live feed's car
+  type rewritten in the browser to `coupe`; the vehicle node itself was not touched), 0.05 to 0.4 s in 0.05 s steps.
+- **Checks:** `npm test` 106 / 106 (7 new: `tests/ignitionHud.test.js`), typecheck and build OK. A real run (no
+  seeking; `?ignEyes=1`) starts the scan 4.7 s after the eyes open, the fog reaches 0, no console errors.
+- **Known:** the fog and contact shadow aside, the x-ray colours follow the dashboard theme (the dark theme here);
+  checking the light theme is for step 2. The scan line is a soft glow rather than a hairline on surfaces that
+  face the camera squarely (nothing to draw there).

@@ -19,6 +19,8 @@ import { HANDOFF } from '../../content/handoff.ts';
 import { lastCar } from '../Intro.jsx';
 import { ignitionColors } from './colors.js';
 import { catchDetector } from './crank.js';
+import { beatMiddle } from './hud.js';
+import { ROLL, ROLL_AT } from './wake.js';
 import { MistDefs, MistFront } from './Mist.jsx';
 import './ignition.css';
 
@@ -35,8 +37,14 @@ const DEV_RUNG = import.meta.env.DEV ? new URLSearchParams(location.search).get(
 // dev only (spec 5D §1): ?lookdev=1&state=idle|cranking freezes the screen for the look-dev compares. cranking: the
 // cranking copy with the lamps lit and the car where its roll-in stops (the target); idle: engine off, far back.
 // The smoke is paused at t = 8 s, the cursor hidden, no catch watch.
+// Spec 5F adds scan | lock | assemble | verdict: the HUD's beats frozen in the middle of each (hud.js beatMiddle).
+const HUD_STATES = ['scan', 'lock', 'assemble', 'verdict'];
 const LOOKDEV = import.meta.env.DEV && new URLSearchParams(location.search).get('lookdev') === '1'
-  ? (new URLSearchParams(location.search).get('state') === 'idle' ? 'idle' : 'cranking') : null;
+  ? (() => {
+    const st = new URLSearchParams(location.search).get('state');
+    return st === 'idle' || HUD_STATES.includes(st) ? st : 'cranking';
+  })() : null;
+const LOOKDEV_HUD = HUD_STATES.includes(LOOKDEV);
 // dev only: &smokeT=180 freezes the look-dev smoke at that time instead of 8 s (the smoke after the page has been open)
 const LOOKDEV_SMOKE_T = Number(import.meta.env.DEV && new URLSearchParams(location.search).get('smokeT')) || 8;
 
@@ -45,9 +53,9 @@ export default function Ignition({ onPair }) {
   const { latest, link } = useLive();
   const [arming, setArming] = useState(false);
   const [over, setOver] = useState(false);
-  const [hero, setHero] = useState(false);            // the overlay steps aside while the car rolls in
+  const [hero, setHero] = useState(LOOKDEV_HUD);        // the overlay steps aside while the car rolls in (and for the HUD)
   // hold | cranking (start sent) | refused (this screen may not start it) | failed (no catch in 8 s) | caught
-  const [phase, setPhase] = useState(LOOKDEV === 'cranking' ? 'cranking' : 'hold');
+  const [phase, setPhase] = useState(LOOKDEV && LOOKDEV !== 'idle' ? 'cranking' : 'hold');
   const armT = useRef(null);
   const handlers = useRef(() => {});
   const watch = useRef({ d: catchDetector({ timeout: Infinity }), t0: performance.now() });
@@ -59,7 +67,27 @@ export default function Ignition({ onPair }) {
   useState(() => {
     if (stage) {
       stage.intro = { kind: 'ignition', phase: 'hold', finished: false, reduced: reducedMotion(), emit: (n) => handlers.current(n) };
-      if (LOOKDEV) Object.assign(stage.intro, { smokeT: LOOKDEV_SMOKE_T, debugT: LOOKDEV === 'cranking' ? 8 : undefined });
+      if (LOOKDEV) {
+        Object.assign(stage.intro, { smokeT: LOOKDEV_SMOKE_T, debugT: LOOKDEV === 'idle' ? undefined : 8 });
+        // the earlier look-dev frames (idle, cranking) are the car as it stands after the roll-in: no HUD on them
+        if (LOOKDEV === 'idle' || LOOKDEV === 'cranking') stage.intro.noHud = true;
+        else stage.intro.hudT = beatMiddle(LOOKDEV);
+      }
+      // dev only (spec 5F §5): __ignSeek(t) pins the intro at t seconds after the eyes open: the roll-in ends at
+      // ROLL_AT + ROLL (4.7 s), the HUD's beats follow it (scan 4.7-5.5 ... verdict 7.3-7.7). null: back to real time.
+      if (import.meta.env.DEV) {
+        window.__ignSeek = (t) => {
+          const S = stage.intro;
+          if (!S) return;
+          if (t == null) { S.debugT = undefined; S.hudT = undefined; return; }
+          const past = t > ROLL_AT + ROLL;
+          S.debugT = t;
+          S.hud = null;
+          S.hudT = past ? t - (ROLL_AT + ROLL) : undefined;
+          S.noHud = !past;                              // before the roll-in ends the HUD must not start on its own
+          stage.wake();
+        };
+      }
     }
   });
   // take over the screen while mounted (an effect, so React's development double mount keeps it)
@@ -98,6 +126,7 @@ export default function Ignition({ onPair }) {
     if (LOOKDEV) return;                               // the frozen look-dev frame keeps its overlay
     if (name === 'roll') { root().classList.add('ign-rolled'); setHero(true); }
     if (name === 'rolled') setHero(false);
+    if (name === 'hud') setHero(true);                 // the scan starts: the overlay steps aside again
   };
   const skip = (e) => {
     e?.preventDefault?.();
