@@ -62,10 +62,16 @@
       .tt-ink { fill: #F4F1EC; }
       .tt-hot { fill: #fff; }
       .tt-hot--b { opacity: 0.4; }
+      /* the marker: a teal-blue streak that rides the pen, wider than the ink, cooling to the white ink behind it */
+      .tt-pre { --tt-marker: #14C9B5; --tt-marker-core: #B6FFF4; }
+      .tt-mk { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .tt-mk--glow { stroke: var(--tt-marker); stroke-width: 56px; opacity: 0.16; }
+      .tt-mk--body { stroke: var(--tt-marker); stroke-width: 24px; opacity: 0.92; }
+      .tt-mk--core { stroke: var(--tt-marker-core); stroke-width: 8px; opacity: 0.95; }
       .tt-pen {
         position: absolute; left: 0; top: 0; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%;
         background: #fff; opacity: 0; will-change: transform, opacity;
-        box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.55), 0 0 22px 6px rgba(255, 255, 255, 0.18);
+        box-shadow: 0 0 8px 2px rgba(20, 201, 181, 0.6), 0 0 22px 6px rgba(20, 201, 181, 0.22);
       }
       .tt-pre__cap {
         display: flex; justify-content: flex-end; margin-top: 12px; padding-right: 3%; white-space: nowrap;
@@ -147,6 +153,24 @@
           var fl = document.getElementById('tt-sf');
           var flL = fl.getTotalLength();
           var flStart = fl.getPointAtLength(0), flEnd = fl.getPointAtLength(flL);
+
+          /* the marker: three unmasked strokes along each pen path (glow, body, core), windows in view-box units */
+          var MK = ['glow', 'body', 'core'], MK_WIN = [760, 560, 280];
+          var mkG = document.createElementNS(NS, 'g');
+          var mk = [], mkF = [];
+          var mkClone = function (src, cls) {
+            var c = src.cloneNode(false);
+            c.removeAttribute('id');
+            ['stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'fill'].forEach(function (a) { c.removeAttribute(a); });
+            c.setAttribute('class', 'tt-mk tt-mk--' + cls);
+            c.setAttribute('stroke-dasharray', '0 3');
+            c.setAttribute('visibility', 'hidden');
+            mkG.appendChild(c);
+            return c;
+          };
+          for (var m = 0; m < n; m++) mk.push(MK.map(function (cls) { return mkClone(main[m], cls); }));
+          mkF = MK.map(function (cls) { return mkClone(fl, cls); });
+          svg.appendChild(mkG);
 
           /* caption letters */
           var text = 'CALIBRATING SIGNATURES', spans = [];
@@ -243,10 +267,27 @@
                 setA(el[e], 'ho' + e + id, 'stroke-dashoffset', (w - hf).toFixed(4));
                 setA(el[e], 'hd' + e + id, 'stroke-dasharray', w.toFixed(4) + ' 3');
               }
+              // the marker rides the same head, slides off the end of the stroke with it
+              var mvis = started && hf - MK_WIN[0] / L[id] < 1;
+              for (var g = 0; g < 3; g++) {
+                w = Math.min(MK_WIN[g] / L[id], 1.5);
+                setA(mk[id][g], 'mv' + g + id, 'visibility', mvis && hf - w < 1 ? 'visible' : 'hidden');
+                setA(mk[id][g], 'mo' + g + id, 'stroke-dashoffset', (w - hf).toFixed(4));
+                setA(mk[id][g], 'md' + g + id, 'stroke-dasharray', w.toFixed(4) + ' 3');
+              }
             }
             var fp = Math.max(0, Math.min(1, (time - flT.t0) / (flT.t1 - flT.t0)));
             setA(fl, 'fv', 'visibility', time > flT.t0 ? 'visible' : 'hidden');
             setA(fl, 'fo', 'stroke-dashoffset', (1 - fp).toFixed(4));
+            // and along the underline, which the pen is done with at flT.t1 (the marker runs off its end over 0.1 s)
+            var fhf = time <= flT.t1 ? fp : 1 + (time - flT.t1) / 0.1;
+            var fvis = time > flT.t0 && fhf - MK_WIN[0] / flL < 1;
+            for (var g2 = 0; g2 < 3; g2++) {
+              var fw = Math.min(MK_WIN[g2] / flL, 1.5);
+              setA(mkF[g2], 'fmv' + g2, 'visibility', fvis && fhf - fw < 1 ? 'visible' : 'hidden');
+              setA(mkF[g2], 'fmo' + g2, 'stroke-dashoffset', (fw - fhf).toFixed(4));
+              setA(mkF[g2], 'fmd' + g2, 'stroke-dasharray', fw.toFixed(4) + ' 3');
+            }
 
             // the pen tip: on the stroke, or crossing a lift (dimmed), then it goes out
             var x = 0, y = 0, o = 0;

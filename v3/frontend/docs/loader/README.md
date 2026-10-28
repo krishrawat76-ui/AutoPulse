@@ -35,6 +35,12 @@ Spec `docs/intro-ref/TORQUETWIN_V5E_LANDING_LOADER.md`; reference `docs/intro-re
 | 1.45–1.91 | `CALIBRATING SIGNATURES`, letter by letter (18 ms stagger, 80 ms each, 2 px rise) |
 | 1.95 | `window.__ttSig.done`: the Preloader may leave once the counter is at 100 |
 
+**The marker** (added after the first pass, from Krish's screen recording of the reference): a teal-blue streak that rides
+the pen: three unmasked strokes along each pen path (glow 56, body 24, pale core 8 view-box units; windows 760 / 560 / 280
+units behind the tip), on top of the white hot ink. It slides off the end of each stroke and runs along the underline too.
+It is only visible while the pen is writing, so the end-state pixel diff is untouched. Colour: `--tt-marker` and
+`--tt-marker-core` on `.tt-pre` in `index.html`; widths in the `.tt-mk--*` rules; lengths in `MK_WIN` in the inline script.
+
 **Where it differs from the spec text**
 - **No runtime font for the signature.** The letters are filled outlines inside `index.html`, so there is nothing to
   preload or to fail. The "font failed to load" fallback is therefore "the signature can't run" (checked: the typeset
