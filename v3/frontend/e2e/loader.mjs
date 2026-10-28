@@ -101,15 +101,25 @@ if (wantChecks) {
       await page.evaluate((s) => document.querySelectorAll(s).forEach((e) => e.setAttribute('mask', e.dataset.mask)), sel);
       const A = await raw(a), B = await raw(b);
       // antialiasing of one pixel can differ by a few levels where the mask edge meets a glyph edge: count real differences (> 12 %)
-      let diff = 0, noise = 0, max = 0;
+      let diff = 0, noise = 0, max = 0, outside = 0, inkA = 0, inkB = 0;
       for (let k = 0; k < A.data.length; k += 4) {
         const d = Math.abs(A.data[k] - B.data[k]);
         if (d > 32) diff++; else if (d > 0) noise++;
         max = Math.max(max, d);
+        if (A.data[k] > B.data[k] + 32) outside++; // ink where the letter has none
+        if (A.data[k] > 128) inkA++;
+        if (B.data[k] > 128) inkB++;
       }
       fs.writeFileSync(path.join(OUT, `end-state-${what}-masked.png`), a);
       fs.writeFileSync(path.join(OUT, `end-state-${what}-full.png`), b);
-      check(diff === 0, `end state, ${what}: the masked shape equals the unmasked shape`, `${diff} px differ by more than 12 % of ${A.info.width * A.info.height} (${noise} px differ by less; max ${max} / 255) at ${A.info.width} x ${A.info.height}`);
+      if (what === 'letters') {
+        // The ink is a slim band round each letter's centreline (INK_W in index.html), so it is smaller than the letter
+        // but must lie wholly inside it and keep a real share of it (no stroke missing, none left unrevealed).
+        const share = inkA / inkB;
+        check(outside === 0 && share > 0.2 && share < 0.95, `end state, letters: the slim ink lies inside the letters and keeps ${(share * 100).toFixed(0)} % of them`, `${outside} px outside the letters; ${inkA} of ${inkB} ink px`);
+      } else {
+        check(diff === 0, `end state, ${what}: the masked shape equals the unmasked shape`, `${diff} px differ by more than 12 % of ${A.info.width * A.info.height} (${noise} px differ by less; max ${max} / 255) at ${A.info.width} x ${A.info.height}`);
+      }
       await show(keep);
     };
     await compare('letters', 'g.tt-ink', 'path.tt-ink');
