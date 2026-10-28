@@ -62,8 +62,9 @@
       .tt-ink { fill: #F4F1EC; }
       .tt-hot { fill: #fff; }
       .tt-hot--b { opacity: 0.4; }
-      /* the marker: a teal-blue streak that rides the pen, wider than the ink, cooling to the white ink behind it */
-      .tt-pre { --tt-marker: #14C9B5; --tt-marker-core: #B6FFF4; }
+      /* the marker: a streak in the landing accent (the same #FF5A1F as the progress bar) that rides the pen, wider than
+         the ink, cooling to the white ink behind it */
+      .tt-pre { --tt-marker: #FF5A1F; --tt-marker-core: #FFD9C2; --tt-marker-rgb: 255, 90, 31; }
       .tt-mk { fill: none; stroke-linecap: round; stroke-linejoin: round; }
       .tt-mk--glow { stroke: var(--tt-marker); stroke-width: 76px; opacity: 0.16; }
       .tt-mk--body { stroke: var(--tt-marker); stroke-width: 34px; opacity: 0.92; }
@@ -71,7 +72,7 @@
       .tt-pen {
         position: absolute; left: 0; top: 0; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%;
         background: #fff; opacity: 0; will-change: transform, opacity;
-        box-shadow: 0 0 8px 2px rgba(20, 201, 181, 0.6), 0 0 22px 6px rgba(20, 201, 181, 0.22);
+        box-shadow: 0 0 8px 2px rgba(var(--tt-marker-rgb), 0.6), 0 0 22px 6px rgba(var(--tt-marker-rgb), 0.22);
       }
       .tt-pre__cap {
         display: flex; justify-content: flex-end; margin-top: 12px; padding-right: 3%; white-space: nowrap;
