@@ -105,7 +105,7 @@ const common = /* glsl */ `
 #include <packing>
 uniform sampler2D uDepth;
 uniform vec2 uRes, uFoot;
-uniform float uNear, uFar, uSoft, uGround, uLit;
+uniform float uNear, uFar, uSoft, uGround, uLit, uFade;
 uniform vec3 uCar, uFwd, uRight, uTint, uLow, uHigh;
 float soft(float viewZ, float range) {
   float d = texture2D(uDepth, gl_FragCoord.xy / uRes).x;
@@ -191,7 +191,7 @@ void main() {
   // the contact shadow: darker under the car, but still fog (seen under the front lip, it must not read as a gap)
   col *= 1.0 - 0.3 * under(vWorld);
   col += uLit * mix(vec3(1.0), uTint, 0.7) * (streak(q, uL0) + streak(q, uL1)) * 0.12 * (0.4 + 0.6 * uLayer);
-  gl_FragColor = vec4(col, a);
+  gl_FragColor = vec4(col, a * uFade);
 }`;
 
 const spriteVertex = /* glsl */ `
@@ -241,7 +241,7 @@ void main() {
   if (a < 0.002) discard;
   vec3 col = mix(uLow, uHigh, smoothstep(0.15, 0.95, 1.0 - vUv.y));
   col *= 1.0 - 0.7 * under(vWorld) * (1.0 - smoothstep(0.1, 0.55, vWorld.y - uGround));
-  gl_FragColor = vec4(col, a);
+  gl_FragColor = vec4(col, a * uFade);
 }`;
 
 export function createSmoke({ ground, fwd, right, front, bumperY, footprint }) {
@@ -250,7 +250,7 @@ export function createSmoke({ ground, fwd, right, front, bumperY, footprint }) {
   group.name = 'ignition-smoke';
   const shared = {
     uTime: { value: 0 }, uDepth: { value: null }, uRes: { value: new THREE.Vector2(1, 1) },
-    uNear: { value: 0.05 }, uFar: { value: 100 }, uSoft: { value: 0.15 }, uLit: { value: 0 },
+    uNear: { value: 0.05 }, uFar: { value: 100 }, uSoft: { value: 0.15 }, uLit: { value: 0 }, uFade: { value: 1 },
     uGround: { value: ground }, uCar: { value: new THREE.Vector3() }, uFoot: { value: new THREE.Vector2(footprint[0], footprint[1]) },
     uFwd: { value: fwd.clone() }, uRight: { value: right.clone() }, uTint: { value: new THREE.Color('#ffffff') },
     uLow: { value: new THREE.Color('#2a2a2a') }, uHigh: { value: new THREE.Color('#4a4a4a') },
@@ -333,10 +333,12 @@ export function createSmoke({ ground, fwd, right, front, bumperY, footprint }) {
   /**
    * time (s): the smoke's clock; lamps: [{ pos }] (world); lit 0..1: the lamps on; tint: the health colour; car: its
    * centre on the ground; wheels: the front wheels' centres (world); wake 0..1: how much the rolling car stirs the fog;
-   * frameH: the frame's height (m) at the car's front where its roll-in stops (the bed's top is a share of it).
+   * frameH: the frame's height (m) at the car's front where its roll-in stops (the bed's top is a share of it);
+   * fade 0..1: the whole platform's opacity (1: as always; the HUD's scan takes it to 0, spec 5F).
    */
-  function update({ time, lamps, lit = 0, tint, car, wheels, wake = 0, frameH }) {
+  function update({ time, lamps, lit = 0, tint, car, wheels, wake = 0, frameH, fade = 1 }) {
     shared.uTime.value = time;
+    shared.uFade.value = fade;
     const top = bedTop(frameH);
     if (top !== shared.uBedTop.value) {
       shared.uBedTop.value = top;

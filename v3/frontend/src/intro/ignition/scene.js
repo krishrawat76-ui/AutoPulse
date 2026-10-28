@@ -93,14 +93,24 @@ function studio(fwd, side) {
 function contactShadow(F) {
   const g = new THREE.PlaneGeometry(F.length * 1.15, F.width * 1.1);
   const m = new THREE.ShaderMaterial({
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec2 vUv;
+    // (spec 5F: it takes the scan's clipping plane like the rest of the coupé)
+    vertexShader: `#include <clipping_planes_pars_vertex>
+      varying vec2 vUv;
       void main() {
+        vUv = uv;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <clipping_planes_vertex>
+      }`,
+    fragmentShader: `#include <clipping_planes_pars_fragment>
+      varying vec2 vUv;
+      void main() {
+        #include <clipping_planes_fragment>
         vec2 e = (vUv - 0.5) * 2.0;
         float a = 1.0 - smoothstep(0.45, 1.0, length(e));
         gl_FragColor = vec4(vec3(0.0), 0.85 * a);
       }`,
-    transparent: true, depthWrite: false,
+    transparent: true, depthWrite: false, clipping: true,
   });
   const mesh = new THREE.Mesh(g, m);
   mesh.name = 'ignition-contact-shadow';
@@ -109,6 +119,75 @@ function contactShadow(F) {
   mesh.position.copy(F.centre).setY(F.min.y + 0.004);
   mesh.renderOrder = 15;
   return mesh;
+}
+
+/**
+ * The HUD's scan line (spec 5F §2): where the plane across the car meets a surface the line is bright. The sheet is a
+ * quad across the car at the plane; each fragment compares its own depth with the coupé's depth buffer (the half-res
+ * pre-pass the smoke uses), so only the places where the sheet touches the coupé light up, about a pixel wide whatever
+ * the surface's slope (the depth difference divided by the depth's slope per pixel), plus a soft glow.
+ */
+function scanSheet(F) {
+  const g = new THREE.PlaneGeometry(F.width * 1.5, F.height * 1.6);
+  const m = new THREE.ShaderMaterial({
+    uniforms: {
+      uDepth: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uNear: { value: 0.05 }, uFar: { value: 100 },
+      uColor: { value: new THREE.Color('#EEEAE3') }, uAlpha: { value: 1 },
+    },
+    vertexShader: `varying float vViewZ;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vViewZ = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `#include <packing>
+      uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar, uAlpha; uniform vec3 uColor;
+      varying float vViewZ;
+      float zAt(vec2 uv) {
+        float d = texture2D(uDepth, uv).x;
+        return d >= 1.0 ? 1e4 : -perspectiveDepthToViewZ(d, uNear, uFar);
+      }
+      void main() {
+        vec2 uv = gl_FragCoord.xy / uRes;
+        vec2 e = 2.0 / uRes;                         // one depth texel (the pre-pass is half resolution)
+        float z = zAt(uv);
+        if (z > 1e3) discard;
+        float zl = zAt(uv - vec2(e.x, 0.0)), zr = zAt(uv + vec2(e.x, 0.0)), zu = zAt(uv + vec2(0.0, e.y)), zd = zAt(uv - vec2(0.0, e.y));
+        // a silhouette edge is not a surface meeting the sheet
+        if (max(max(abs(zl - z), abs(zr - z)), max(abs(zu - z), abs(zd - z))) > 0.25) discard;
+        float raw = length(vec2(zr - zl, zu - zd)) * 0.25;             // depth change per screen pixel
+        float px = abs(z - vViewZ) / (raw + 0.002);
+        float core = 1.0 - smoothstep(0.6, 1.4, px);
+        float glow = exp(-px / 7.0) * 0.8;
+        // a surface facing the sheet squarely (a flat panel parallel to it) has no line to draw, only a flash: no glow there
+        float crossing = smoothstep(0.0015, 0.005, raw);
+        gl_FragColor = vec4(uColor * 2.2, (core + glow) * uAlpha * crossing);
+      }`,
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.name = 'ignition-scan-sheet';
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 30;
+  mesh.visible = false;
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), F.fwd);   // its normal runs along the car
+  return mesh;
+}
+
+/** A soft round glow (a canvas gradient) for the two lamp glows the scan hands the headlights to. */
+function glowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr;
+  x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 /** The car's frame from a box and its forward / side axes (as geometryOf in carModel.js). */
@@ -144,7 +223,8 @@ export function createIgnition({ gl, scene, camera, geo }) {
   const disposables = [];
   const keep = (x) => { disposables.push(x); return x; };
   const prev = { background: scene.background, environment: scene.environment, envI: scene.environmentIntensity, fog: scene.fog,
-    toneMapping: gl.toneMapping, exposure: gl.toneMappingExposure };
+    toneMapping: gl.toneMapping, exposure: gl.toneMappingExposure, clipping: gl.localClippingEnabled };
+  gl.localClippingEnabled = true;                     // spec 5F: the scan's planes (the coupé's and the x-ray car's)
   scene.background = null;                            // transparent: the DOM room shows through
   scene.fog = null;
   gl.toneMapping = THREE.NoToneMapping;               // the composer tone-maps (ACES), once
@@ -183,6 +263,21 @@ export function createIgnition({ gl, scene, camera, geo }) {
   let lampY = null;
   const mats = [];
   let cut = null;
+  // the scan (spec 5F): the coupé is kept ahead of this plane (fwd . p <= constant); at first it keeps everything
+  const KEEP_ALL = 1e4;
+  const scanPlane = new THREE.Plane(new THREE.Vector3(), KEEP_ALL);
+  let sheet = null;
+  const glowTex = keep(glowTexture());
+  const glows = [0, 1].map(() => {
+    const m = keep(new THREE.SpriteMaterial({ map: glowTex, color: '#ffffff', transparent: true, depthWrite: false, depthTest: false,
+      blending: THREE.AdditiveBlending, opacity: 0 }));
+    const s = new THREE.Sprite(m);
+    s.name = 'ignition-lamp-glow';
+    s.visible = false;
+    s.renderOrder = 31;
+    group.add(s);
+    return s;
+  });
   const url = `/models/paint/${PROCEDURAL ? 'coupe' : HERO}.glb`;
   const zoneData = PROCEDURAL ? Promise.resolve(null) : Promise.all([loadZone(), fetch(OUTLINE_URL).then((r) => r.json())]);
   const ready = Promise.all([loadScene(url), zoneData]).then(([gltf, z]) => {
@@ -228,7 +323,18 @@ export function createIgnition({ gl, scene, camera, geo }) {
     car.add(paint);
     car.add(lamps.group);
     lampY = lamps.lamps.reduce((s, L) => s + L.pos.y, 0) / lamps.lamps.length;
-    car.add(contactShadow(F));
+    const shadow = contactShadow(F);
+    keep(shadow.geometry); keep(shadow.material);
+    car.add(shadow);
+    // every coupé material takes the scan's plane from the start (so no shader is rebuilt when the scan begins)
+    scanPlane.normal.copy(F.fwd).negate();
+    car.traverse((o) => {
+      if (!o.isMesh) return;
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m) m.clippingPlanes = [scanPlane]; });
+    });
+    sheet = scanSheet(F);
+    group.add(sheet);
+    keep(sheet.geometry); keep(sheet.material);
     // the smoke: a platform of low fog the car sits and drives on (5D add-on 3 §2)
     const front = F.centre.clone().addScaledVector(F.fwd, F.half).setY(F.min.y);
     smoke = createSmoke({ ground: F.min.y, fwd: F.fwd, right: F.right, front,
@@ -273,7 +379,7 @@ export function createIgnition({ gl, scene, camera, geo }) {
       const lit = t == null ? 0 : S?.reduced ? Math.min(1, t / 0.3) : ringFill(t, 0);
       carGround.copy(F.centre).add(car.position).setY(F.min.y);
       smoke.update({ time: S?.smokeT ?? (now - t0) / 1000, lamps: lampsWorld, lit, tint: S?.colors?.tube,
-        car: carGround, wheels: wheels?.front.length === 2 ? wheelsWorld : null, wake: S?.reduced ? 0 : wake,
+        car: carGround, wheels: wheels?.front.length === 2 ? wheelsWorld : null, wake: S?.reduced ? 0 : wake, fade: S?.fog ?? 1,
         // the frame's height at the car's front where the roll-in stops (the camera stands dNear from its widest part)
         frameH: 2 * Math.tan((FOV / 2) * (Math.PI / 180)) * (dNear - 0.55 * F.half) });
     }
@@ -305,6 +411,13 @@ export function createIgnition({ gl, scene, camera, geo }) {
       gl.setRenderTarget(prevRT);
       gl.getDrawingBufferSize(bufSize);
       smoke.setDepth(depthRT.depthTexture, bufSize.x, bufSize.y, camera);
+      if (sheet?.visible) {
+        const u = sheet.material.uniforms;
+        u.uDepth.value = depthRT.depthTexture;
+        u.uRes.value.copy(bufSize);
+        u.uNear.value = camera.near;
+        u.uFar.value = camera.far;
+      }
     }
     composer.render(dt);
   }
@@ -315,6 +428,43 @@ export function createIgnition({ gl, scene, camera, geo }) {
   }
   /** The lamps on screen (CSS px) and the car's width there, once the model is in; else null. */
   function lampsOnScreen(W, H) { return lamps ? lamps.onScreen(camera, W, H) : null; }
+
+  /** The coupé's frame as plain numbers (spec 5F §1: the footprint the paired car's x-ray model is placed in). */
+  function frame() {
+    return { fwd: [F.fwd.x, F.fwd.z], side: [F.side.x, F.side.z], centre: F.centre.toArray(), minY: F.min.y, width: F.width, length: F.length,
+      half: F.half, height: F.height };
+  }
+  /** Where along the car's forward axis the scan line is for u 0..1 (bonnet to just past the rear), and the two ends. */
+  function scanSpan(half = 0) {
+    const c = F.centre.dot(F.fwd), h = Math.max(F.half, half);
+    return { front: c + h + 0.05, rear: c - h - 0.05, centre: c };
+  }
+  /**
+   * The HUD's scan (spec 5F §2) at u 0..1 (null: none; the coupé whole). Behind the plane (toward the rear) the coupé is
+   * gone; the line is where the plane meets what is left. Returns the plane's position along the forward axis.
+   */
+  function scan(u, half = 0) {
+    if (u == null || !sheet) { scanPlane.constant = KEEP_ALL; if (sheet) sheet.visible = false; return null; }
+    const { front, rear, centre } = scanSpan(half);
+    const pos = front + (rear - front) * u;
+    scanPlane.constant = pos;
+    sheet.visible = u > 0 && u < 1;
+    sheet.position.copy(F.centre).addScaledVector(F.fwd, pos - centre).setY(F.min.y + F.height * 0.55);
+    sheet.material.uniforms.uAlpha.value = Math.min(1, u * 40) * Math.min(1, (1 - u) * 40);
+    return pos;
+  }
+  /** The two lamp glows at the x-ray model's lamps: [{ pos: [x, y, z], k: 0..1 }], tinted in the health colour. */
+  function setGlows(list, tint) {
+    glows.forEach((s, i) => {
+      const g = list?.[i];
+      s.visible = !!g && g.k > 0.002;
+      if (!s.visible) return;
+      s.position.set(...g.pos);
+      s.scale.setScalar(g.size ?? 0.3);
+      s.material.opacity = g.k;
+      if (tint) s.material.color.set(tint);
+    });
+  }
 
   let detached = false;
   function detach() {
@@ -327,6 +477,7 @@ export function createIgnition({ gl, scene, camera, geo }) {
     scene.fog = prev.fog;
     gl.toneMapping = prev.toneMapping;
     gl.toneMappingExposure = prev.exposure;
+    gl.localClippingEnabled = prev.clipping;
   }
   function dispose() {
     detach();
@@ -343,5 +494,5 @@ export function createIgnition({ gl, scene, camera, geo }) {
     paint = null;
   }
 
-  return { ready, update, render, setSize, lampsOnScreen, detach, dispose };
+  return { ready, update, render, setSize, lampsOnScreen, frame, scan, scanSpan, setGlows, rolled: () => rolling === 2, detach, dispose };
 }
