@@ -35,11 +35,12 @@ Spec `docs/intro-ref/TORQUETWIN_V5E_LANDING_LOADER.md`; reference `docs/intro-re
 | 1.45–1.91 | `CALIBRATING SIGNATURES`, letter by letter (18 ms stagger, 80 ms each, 2 px rise) |
 | 1.95 | `window.__ttSig.done`: the Preloader may leave once the counter is at 100 |
 
-**The marker** (added after the first pass, from Krish's screen recording of the reference): a teal-blue streak that rides
+**The marker** (added after the first pass, from Krish's screen recording of the reference): a streak in the landing accent
+`#FF5A1F` (the progress bar's colour; first teal, as in the video, then switched to match the site) that rides
 the pen: three unmasked strokes along each pen path (glow 76, body 34, pale core 11 view-box units; windows 1400 / 1000 / 480
 units behind the tip), on top of the white hot ink. It slides off the end of each stroke and runs along the underline too.
-It is only visible while the pen is writing, so the end-state pixel diff is untouched. Colour: `--tt-marker` and
-`--tt-marker-core` on `.tt-pre` in `index.html`; widths in the `.tt-mk--*` rules; lengths in `MK_WIN` in the inline script.
+It is only visible while the pen is writing, so the end-state pixel diff is untouched. Colour: `--tt-marker`,
+`--tt-marker-core` and `--tt-marker-rgb` (the pen's glow) on `.tt-pre` in `index.html`; widths in the `.tt-mk--*` rules; lengths in `MK_WIN` in the inline script.
 
 **Slim ink** (also from the reference video): the letters are no longer drawn at the font's full weight. The reveal mask is
 20 units wide (`INK_W` in the inline script) instead of the 90 that covers the whole letter, so each letter is clipped to a
