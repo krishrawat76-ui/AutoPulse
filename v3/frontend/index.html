@@ -65,9 +65,9 @@
       /* the marker: a teal-blue streak that rides the pen, wider than the ink, cooling to the white ink behind it */
       .tt-pre { --tt-marker: #14C9B5; --tt-marker-core: #B6FFF4; }
       .tt-mk { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-      .tt-mk--glow { stroke: var(--tt-marker); stroke-width: 56px; opacity: 0.16; }
-      .tt-mk--body { stroke: var(--tt-marker); stroke-width: 24px; opacity: 0.92; }
-      .tt-mk--core { stroke: var(--tt-marker-core); stroke-width: 8px; opacity: 0.95; }
+      .tt-mk--glow { stroke: var(--tt-marker); stroke-width: 76px; opacity: 0.16; }
+      .tt-mk--body { stroke: var(--tt-marker); stroke-width: 34px; opacity: 0.92; }
+      .tt-mk--core { stroke: var(--tt-marker-core); stroke-width: 11px; opacity: 0.95; }
       .tt-pen {
         position: absolute; left: 0; top: 0; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%;
         background: #fff; opacity: 0; will-change: transform, opacity;
@@ -141,8 +141,12 @@
           var S = D.strokes, n = S.length;
           var main = [], hotA = [], hotB = [], L = [];
           var ma = document.getElementById('tt-ma'), mb = document.getElementById('tt-mb');
+          // The ink is the letter clipped to a band round its own centreline: a narrower mask than the one that covers the
+          // whole letter (the generated 90) keeps the hairlines and slims the heavy downstrokes into an even line.
+          var INK_W = 20;
           for (var i = 0; i < n; i++) {
             var p = document.getElementById('tt-s' + i);
+            p.setAttribute('stroke-width', INK_W);
             main.push(p);
             L.push(p.getTotalLength());
             var a = p.cloneNode(false), b = p.cloneNode(false);
@@ -155,7 +159,7 @@
           var flStart = fl.getPointAtLength(0), flEnd = fl.getPointAtLength(flL);
 
           /* the marker: three unmasked strokes along each pen path (glow, body, core), windows in view-box units */
-          var MK = ['glow', 'body', 'core'], MK_WIN = [760, 560, 280];
+          var MK = ['glow', 'body', 'core'], MK_WIN = [1400, 1000, 480];
           var mkG = document.createElementNS(NS, 'g');
           var mk = [], mkF = [];
           var mkClone = function (src, cls) {
