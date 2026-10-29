@@ -18,6 +18,8 @@ import { NANO, gridTexture, resetNano } from '../../../stage/reveal.js';
 
 /** The turn clock's table R(W): entries (clock.js; the same count there). */
 export const RMAP = 512;
+/** A move or fold cube's fade as it lands (s, on the turn clock), until step 3 gives them their travel. */
+const LAND_FADE = '0.15';
 
 /** The unit cube: 6 faces x 4 corners; `face` 0 top (+z, the outward normal at rest), 1 bottom, 2-5 sides; `fuv` 0..1. */
 function unitCube() {
@@ -61,7 +63,7 @@ uniform sampler2D uRmap;
 uniform mat4 uVPa, uVPb;
 uniform vec3 uCamA, uCamB;
 varying vec2 vUv;
-varying float vFace, vZone, vSeed, vPulse, vK;
+varying float vFace, vZone, vSeed, vPulse, vK, vFade;
 varying vec4 vSnap;
 varying float vWhich;
 const float PI = 3.14159265;
@@ -82,6 +84,11 @@ void main() {
   vec3 N = normalize(iN.xyz), T = normalize(iT.xyz), B = cross(N, T);
   // grow cubes wait (step 3); every other cube shows from a frame before its turn, its top the paint it replaces
   bool show = role < 0.5 || role > 1.5 ? started > -0.03 : false;
+  // a move or fold cube lands where it started, off the paired car's skin (their travel and fold: step 3): it fades out
+  // over ${LAND_FADE} s as it lands, so nothing dark is left standing where the paired car isn't
+  float dur = turn < 0.5 ? ${TURN.single.toFixed(3)} : ${(2 * TURN.step + TURN.pause).toFixed(3)};
+  vFade = role > 1.5 ? 1.0 - clamp((tau - dur) / ${LAND_FADE}, 0.0, 1.0) : 1.0;
+  if (vFade <= 0.0) show = false;
   // 1.15x at rest, 0.85x mid-turn (no two turning cubes cut through each other), back to 1.15x as it lands
   float sc = mix(${REST_SCALE.toFixed(3)}, ${MOVE_SCALE.toFixed(3)}, sin(PI * k));
   float sRest = size * ${REST_SCALE.toFixed(3)};
@@ -119,7 +126,7 @@ uniform vec3 uTint, uInk;
 uniform float uFault[${ZONES.length}];
 uniform sampler2D uAtlas;
 varying vec2 vUv;
-varying float vFace, vZone, vSeed, vPulse, vK;
+varying float vFace, vZone, vSeed, vPulse, vK, vFade;
 float faulty() {
   int z = int(vZone + 0.5);
   float f = 0.0;
@@ -147,6 +154,8 @@ varying float vWhich;
 void main() {
   if (vFace > 0.5 && vFace < 1.5) discard;           // the bottom: the glass pass
   if (vFace < 0.5) {
+    // landed, the top (the coupé's paint) is inside the body: never drawn, whatever the landing's normal did
+    if (vK > 0.998) discard;
     vec2 uv = vSnap.xy / vSnap.w * 0.5 + 0.5;
     vec3 col = vWhich < 0.5 ? texture2D(uSnapA, uv).rgb : texture2D(uSnapB, uv).rgb;
     gl_FragColor = vec4(col, 1.0);
@@ -187,7 +196,7 @@ void main() {
     col += uTint * glow;
     a = max(a, glow);
   }
-  gl_FragColor = vec4(col, a);
+  gl_FragColor = vec4(col, a * vFade);
 }`;
 
 /** The plan for this paired car (?nanoPlan=75: the 7.5 cm look-dev variant). */

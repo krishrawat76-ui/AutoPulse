@@ -19,8 +19,8 @@ import { loadGlb } from './loadGlb.mjs';
 import { ORBIT_DEG, FOV, LAMP_LINE, cameraPose, heroFrame, orbitPose, orbitSignOf } from '../../src/intro/ignition/frame.js';
 import { matchFootprint } from '../../src/intro/ignition/footprint.js';
 import {
-  CUBE, F, FIELDS, GROW_STAGGER, Heap, MAX_STEPS, REST_SCALE, spacingFor, PATH_STRIDE, ROLE, ROLE_NAME, STRIDE, ZONES, ZONE_REACH,
-  SpatialHash, axisAcrossWave, encodePlan, fillGrid, growFront, growLanding, pairGreedy, poisson, rng, roleOf, rollPath, turnTime,
+  AGREE, CUBE, F, FIELDS, GROW_STAGGER, Heap, MAX_STEPS, REST_SCALE, spacingFor, PATH_STRIDE, ROLE, ROLE_NAME, STRIDE, ZONES, ZONE_REACH,
+  SpatialHash, axisAcrossWave, encodePlan, fillGrid, growFront, facing, growLanding, pairGreedy, poisson, rng, roleOf, rollPath, turnTime,
   waveFromDistance,
 } from '../../src/intro/ignition/nano/planCore.js';
 
@@ -280,7 +280,15 @@ async function planPair(paired, coupe) {
     const turn = rand() < 0.5 ? 0 : 1;
     const B = new THREE.Vector3().crossVectors(v3(c.n), v3(c.t)).toArray();
     const axis = axisAcrossWave(c.t, B, c.waveDir, rand() < 0.5 ? 1 : -1);
-    const landed = role === ROLE.stay && q && d < 3 * SIZE ? { p: q.p, n: q.n } : { p: c.p, n: c.n };
+    // a stay cube lands on the nearest paired skin facing its own way (within 3 widths), else the nearest; the normal
+    // turned to its side either way (facing: a backwards normal put the coupé's dark paint face out, a black block)
+    let landed = { p: c.p, n: c.n };
+    if (role === ROLE.stay && q && d < 3 * SIZE) {
+      const n = c.n;
+      const j = xHash.nearest(...c.p, 3 * SIZE, (i) => Math.abs(n[0] * xs[i].n[0] + n[1] * xs[i].n[1] + n[2] * xs[i].n[2]) >= AGREE);
+      const r = j >= 0 ? xs[j] : q;
+      landed = { p: r.p, n: facing(c.n, r.n) };
+    }
     cubes.push({ p: c.p, n: c.n, t: c.t, k: c.k, role, start, turn, axis, landing: start + turnTime(turn),
       seed: rand(), fdir: [0, 0, 0], d, l: landed, q, src: -1, travel: 0, path: null });
   }

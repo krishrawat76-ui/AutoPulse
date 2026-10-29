@@ -396,8 +396,10 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
       camera.getWorldPosition(camWorld);
       built.silhouettes.forEach((sil) => sil.update(camWorld));
       applyLayers(built, 0, 1, 0.5 + 0.5 * Math.sin(clock.current * 4));
-      // the lamps turn away with their cubes; glows at the x-ray model's lamps take over from that moment
+      // the lamps turn away with their cubes; glows at the x-ray model's lamps take over from that moment (a model
+      // without lamp meshes on a side: no glow there, never a guess)
       const glows = (cur.geo.lamps ?? []).map((l) => {
+        if (!l) return null;
         const p = applyMatch(I.xray.match, l);
         const at = I.ctl.nanoHideAt(p) ?? 0.3;
         return { pos: p, k: lampGlow(ht, ht >= at), size: 0.3 * I.xray.match.scale };
@@ -414,6 +416,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     // the lamps hand off to two glows at the x-ray model's lamps once the line has passed them
     const F = I.ctl.frame();
     const glows = (cur.geo.lamps ?? []).map((l) => {
+      if (!l) return null;
       const p = applyMatch(I.xray.match, l);
       const along = p[0] * F.fwd[0] + p[2] * F.fwd[1];
       return { pos: p, k: lampGlow(ht, along >= pos), size: 0.3 * I.xray.match.scale };

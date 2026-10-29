@@ -482,6 +482,15 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
   let maskMode = false, maskXray = null;
   const maskMat = keep(new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide }));
   if (NANO_HOLES && typeof window !== 'undefined') window.__nanoMask = (on) => { maskMode = !!on; };
+  // dev: the parts of the flip's last frame one at a time (which of them draws a dark patch over the x-ray)
+  if (import.meta.env?.DEV && typeof window !== 'undefined') {
+    window.__nanoDiag = {
+      cubes: (on) => { if (nano) nano.root.visible = !!on; },
+      paint: (on) => { if (paint) paint.visible = !!on; },
+      force: (on) => { NANO.uNanoForce.value = on ? 1 : 0; },
+      nano: () => nano,
+    };
+  }
   function renderMask() {
     const hidden = [];
     const hide = (o) => { if (o && o.visible) { hidden.push(o); o.visible = false; } };

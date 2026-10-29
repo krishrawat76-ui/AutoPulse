@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { dequantize } from '../lib/dequantize.js';
+import { lampPair } from './carGeometry.js';
 import { sideOfBox } from './straighten.js';
 import { patchXray } from './reveal.js';
 import { straightenFront } from './straightenScene.js';
@@ -345,7 +346,7 @@ export function buildCar(scene, zones, C = palette()) {
       built.owned.push(o.material);
       built.fills.push({ mesh: o, m: o.material, zone });
     } else if (mat === 'LightFront' || mat === 'LightRear') {
-      if (mat === 'LightFront') built.frontLamps.push(box.setFromObject(o).getCenter(new THREE.Vector3()).toArray());   // (spec 5F: the scan's lamp glows)
+      if (mat === 'LightFront') lampVertices(o, built.frontLamps);   // (spec 5F: the intro's lamp glows)
       const role = mat === 'LightFront' ? 'lightFront' : 'lightRear';
       o.material = patchXray(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.18, depthWrite: false }));
       built.owned.push(o.material);
@@ -434,23 +435,20 @@ export function geometryOf(built) {
     fwd, side, engine: [e.x, e.y, e.z], zones, centerY: 0.7,
     radius: Math.max(1.5, 0.5 * Math.hypot(size.x, size.y, size.z)),
     box: { min: bb.min.toArray(), max: bb.max.toArray() },
-    lamps: lampPair(built.frontLamps, centre, size, fwd, side, bb.min.y),
+    lamps: lampPair(built.frontLamps, centre.toArray(), size.toArray(), fwd, side),
   };
 }
 
-/**
- * The two front lamps' centres (the car's own coordinates), nearest side first: the lamp meshes' centres in front of the
- * car's middle, grouped by which side of it they are on; a missing side falls back to the front corner, lamp height.
- */
-function lampPair(centres, centre, size, fwd, side, minY) {
-  const sOf = (p) => (p[0] - centre.x) * side[0] + (p[2] - centre.z) * side[1];
-  const fOf = (p) => (p[0] - centre.x) * fwd[0] + (p[2] - centre.z) * fwd[1];
-  const front = centres.filter((p) => fOf(p) > 0);
-  const mean = (list) => (list.length ? [0, 1, 2].map((k) => list.reduce((s, p) => s + p[k], 0) / list.length) : null);
-  const half = 0.5 * (Math.abs(fwd[0]) * size.x + Math.abs(fwd[1]) * size.z);
-  const wide = 0.5 * (Math.abs(side[0]) * size.x + Math.abs(side[1]) * size.z);
-  const corner = (sign) => [centre.x + fwd[0] * half * 0.97 + side[0] * wide * 0.62 * sign, minY + size.y * 0.52, centre.z + fwd[1] * half * 0.97 + side[1] * wide * 0.62 * sign];
-  return [mean(front.filter((p) => sOf(p) < 0)) ?? corner(-1), mean(front.filter((p) => sOf(p) >= 0)) ?? corner(1)];
+/** A LightFront mesh's vertices in the car's coordinates (at most ~400 of them), onto `out` (flat xyz). */
+function lampVertices(o, out) {
+  const pos = o.geometry?.attributes?.position;
+  if (!pos) return;
+  const v = new THREE.Vector3();
+  const step = Math.max(1, Math.floor(pos.count / 400));
+  for (let i = 0; i < pos.count; i += step) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+    out.push(v.x, v.y, v.z);
+  }
 }
 
 /** Clip every material of the built car to these planes (null: none). Used by the launch intro's scan. */
