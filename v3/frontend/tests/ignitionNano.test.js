@@ -183,7 +183,8 @@ for (const paired of ['sedan', 'coupe']) {
         // a stay cube slides onto the paired skin: never further than 3 cube widths
         if (role === ROLE.stay && paired !== 'coupe') {
           const d = Math.hypot(c('lx') - c('px'), c('ly') - c('py'), c('lz') - c('pz'));
-          assert.ok(d < STAY_WIDTHS * c('size') + 1e-6, `stay ${i} slides ${d}`);
+          // (three widths of the plan's cube size: a cube at the outline is drawn smaller, its rule is the same)
+          assert.ok(d < STAY_WIDTHS * header.cubeSize + 1e-6, `stay ${i} slides ${d}`);
         }
       }
     }

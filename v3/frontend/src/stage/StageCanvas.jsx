@@ -11,7 +11,7 @@ import { createIntro } from '../intro/introScene.js';
 import { createIgnition } from '../intro/ignition/scene.js';
 import { applyMatch, matchFootprint } from '../intro/ignition/footprint.js';
 import { fogLevel, lampGlow, orbitAt, scanU } from '../intro/ignition/hud.js';
-import { createClock, targetRate } from '../intro/ignition/nano/clock.js';
+import { BASE_RATE, createClock, targetRate } from '../intro/ignition/nano/clock.js';
 import { DEBUG } from '../lib/debugFlags.js';
 import { MAX_DPR } from '../lib/engine.js';
 import { mark } from '../lib/timing.js';
@@ -351,14 +351,15 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
       const rest = (S.hud.t0 + S.nanoSlow - now) / 1000;
       if (rest > 0) { ready = false; left = Math.max(left, rest); }
     }
+    // (the designed time left is on the wave clock; at the base pace it takes 1 / BASE_RATE as long in real seconds)
     if (!I.clock) {
-      I.clock = createClock({ r: S.nanoRate ?? targetRate(holdAt, ready ? 0 : left) });
+      I.clock = createClock({ r: S.nanoRate ?? targetRate(holdAt / BASE_RATE, ready ? 0 : left) });
       I.clockLast = now;
     }
     const c = I.clock;
     const dt = Math.min(0.1, Math.max(0, (now - I.clockLast) / 1000));
     I.clockLast = now;
-    c.step(dt, S.nanoRate ?? targetRate(holdAt - c.W, ready ? 0 : left), ready ? null : holdAt);
+    c.step(dt, S.nanoRate ?? targetRate((holdAt - c.W) / BASE_RATE, ready ? 0 : left), ready ? null : holdAt);
     // the hold: its time, and how far it has eased in (out again once loading is done)
     if (c.holding) S.holdSince ??= now; else S.holdSince = null;
     S.drift = S.holdSince != null ? (now - S.holdSince) / 1000 : S.drift ?? 0;

@@ -10,10 +10,19 @@
 
 export const RATE_MIN = 0.4;
 export const RATE_SMOOTH = 0.4;
+/**
+ * The designed pace (Krish, after the step 2 strips: the calmer 4 s version is the default): the clocks run at this
+ * times the adaptive rate, so the wave and the orbit take twice the designed ~2 s and a turn 0.24 / √0.5 = 0.34 s; a
+ * slow load still stretches it further (a turn at most 0.24 / √(0.5 · 0.4) = 0.54 s).
+ */
+export const BASE_RATE = 0.5;
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
-/** The rate to head for: designed time left / loading time left (0: loaded), clamped to RATE_MIN..1. */
+/**
+ * The rate to head for: designed time left / loading time left (0: loaded), clamped to RATE_MIN..1. Both in real
+ * seconds: the designed time left on the wave clock is divided by the base pace by the caller.
+ */
 export function targetRate(designedLeft, loadLeft) {
   if (!(loadLeft > 0)) return 1;
   return clamp(designedLeft / loadLeft, RATE_MIN, 1);
@@ -23,9 +32,9 @@ export function targetRate(designedLeft, loadLeft) {
  * -> { W, R, r, holding, table, wmax, step(dt, target, holdAt), seek(t, rate), rAt(w) }. `cells` entries of R(W) over
  * W in 0..wmax (the shader's lookup).
  */
-export function createClock({ wmax = 6, cells = 512, r = 1 } = {}) {
+export function createClock({ wmax = 6, cells = 512, r = 1, base = BASE_RATE } = {}) {
   const table = new Float32Array(cells);
-  const c = { W: 0, R: 0, r, holding: false, table, wmax, cells };
+  const c = { W: 0, R: 0, r, base, holding: false, table, wmax, cells };
   let filled = 0;                                    // table entries written so far (W has passed them)
   const cellW = (i) => (i / (cells - 1)) * wmax;
   /** Write R(W) for the entries W has just passed, interpolating between the last step and this one. */
@@ -41,21 +50,22 @@ export function createClock({ wmax = 6, cells = 512, r = 1 } = {}) {
     if (!(dt > 0)) return c;
     c.r += (target - c.r) * (1 - Math.exp(-dt / RATE_SMOOTH));
     const w0 = c.W, r0 = c.R;
-    let w1 = c.W + c.r * dt;
+    let w1 = c.W + base * c.r * dt;
     c.holding = holdAt != null && w1 >= holdAt;
     if (c.holding) w1 = Math.max(c.W, holdAt);
     c.W = w1;
-    c.R += Math.sqrt(c.r) * dt;
+    c.R += Math.sqrt(base * c.r) * dt;
     fill(w0, r0, c.W, c.R);
     return c;
   };
-  /** A frozen moment for look-dev and e2e: t real seconds at a steady rate. */
+  /** A frozen moment for look-dev and e2e: t real seconds at a steady rate (times the base pace). */
   c.seek = (t, rate = 1) => {
+    const k = base * rate;
     c.r = rate;
-    c.W = rate * t;
-    c.R = Math.sqrt(rate) * t;
+    c.W = k * t;
+    c.R = Math.sqrt(k) * t;
     c.holding = false;
-    for (let i = 0; i < cells; i++) table[i] = cellW(i) / Math.sqrt(rate);
+    for (let i = 0; i < cells; i++) table[i] = cellW(i) / Math.sqrt(k);
     filled = cells;
     return c;
   };

@@ -182,8 +182,8 @@ void main() {
     float tr = circuit(u).a;
     float ph = fract(uHoldT * 0.35 + vSeed * 0.737);
     float band = exp(-pow((u.x - (ph * 1.6 - 0.3)) * 5.0, 2.0));
-    // (look-dev: at 0.05 + 0.55 the circuits didn't read next to the x-ray's coloured zones)
-    float glow = tr * (0.12 + 1.3 * band) * mix(1.0, 1.6, f) * uHold;
+    // (look-dev: at 0.05 + 0.55 the circuits didn't read next to the x-ray's coloured zones; Krish: a little stronger)
+    float glow = tr * (0.18 + 1.8 * band) * mix(1.0, 1.6, f) * uHold;
     col += uTint * glow;
     a = max(a, glow);
   }

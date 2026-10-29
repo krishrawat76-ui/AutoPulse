@@ -811,3 +811,24 @@ Krish: preload during the intro; one clock at an adaptive rate; stretch the wave
   stretch bound, no turn running back as r changes, the hold, the seek, the readiness estimate), typecheck, build, loader
   checks OK.
 - **Note:** the circuits under the glass while holding are subtle at 15-20 px a cube; easy to strengthen if wanted.
+
+### Add-on 2: Krish's decisions and the coupé polish (30 Oct 2026)
+- **Decisions:** 7.5 cm cubes (the plans rebuilt at 7.5 cm; the -75 look-dev variants removed); the default length is the
+  calmer 4 s version (`clock.js BASE_RATE` 0.5 under the adaptive rate: the wave and the orbit x2, a turn 0.34 s; a slow
+  load still stretches it, a turn at most 0.54 s); the hold's circuit pulses a little stronger.
+- **The wave from the headlights over the surface:** `plan.mjs` builds a graph of the coupé's visible skin (49,158 points
+  1.5 cm apart, joined within 4 cm) and runs Dijkstra from the two lamp faces; a cube starts at `waveFromDistance` (0.05 +
+  distance / farthest + 0.03 noise, on the designed clock). The farthest cube is 5.35 m over the surface. The front now shows
+  a band spreading out from the lamps, then back along the sides and the roof to the tail.
+- **Ordered cubes:** every cube's tangent from one smooth field (the car's length direction projected onto the surface,
+  turning to vertical across the front and rear faces), and the turn axis is the tangent across the wave there
+  (`axisAcrossWave`), so the cubes roll with the wave; the random 180° / 2 x 90° choice and the direction stay. (The cubes
+  had no random spin about the normal; the confetti look came from the random choice of turn axis.)
+- **The silhouette:** a cube shrinks (x0.85 ... x0.42) until all four corners of its face at rest size lie on the paint
+  (831 of 2,823 near the outline: the bumper's lower edge, the lamps, the mirrors, the arches). The sawtooth under the
+  bumper is gone.
+- **Holes** (coupé -> coupé, 0-4 s every 0.2 s): worst 2.45 % at 0.2 s and 2.28 % at 0.4 s, which are the coupé's own see-through
+  grille (the wave reaches it later now that it starts at the lamps); from 0.6 s on at most 0.19 %.
+- **Frames:** `strip-coupe-polish-4s.png`, `polish-front-wave.png`, `polish-three-quarter.png`, the hole run
+  (`strip-coupe-polish-holes*`); a real run recorded: `run-polish-coupe.webm`.
+- **Checks:** `npm test` 131 / 131, typecheck, build, loader checks OK.

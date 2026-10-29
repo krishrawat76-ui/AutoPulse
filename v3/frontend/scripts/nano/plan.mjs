@@ -19,8 +19,9 @@ import { loadGlb } from './loadGlb.mjs';
 import { ORBIT_DEG, FOV, LAMP_LINE, cameraPose, heroFrame, orbitPose, orbitSignOf } from '../../src/intro/ignition/frame.js';
 import { matchFootprint } from '../../src/intro/ignition/footprint.js';
 import {
-  CUBE, F, FIELDS, GROW_STAGGER, MAX_STEPS, spacingFor, PATH_STRIDE, ROLE, ROLE_NAME, STRIDE, ZONES, ZONE_REACH, SpatialHash,
-  encodePlan, fillGrid, growFront, growLanding, pairGreedy, poisson, rng, roleOf, rollPath, turnTime, waveTime,
+  CUBE, F, FIELDS, GROW_STAGGER, Heap, MAX_STEPS, REST_SCALE, spacingFor, PATH_STRIDE, ROLE, ROLE_NAME, STRIDE, ZONES, ZONE_REACH,
+  SpatialHash, axisAcrossWave, encodePlan, fillGrid, growFront, growLanding, pairGreedy, poisson, rng, roleOf, rollPath, turnTime,
+  waveFromDistance,
 } from '../../src/intro/ignition/nano/planCore.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -41,6 +42,7 @@ const REUSE_REACH = 1.2;                       // how far a spare cube may trave
 const GROW_REACH = 1.2;                        // how far the growth front looks for a parent (m)
 
 const v3 = (a) => new THREE.Vector3(...a);
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Every triangle of the meshes under `root` that pass `keep`, in the world: Float32Array, 9 floats each. */
 function triangles(root, keep = () => true) {
@@ -272,10 +274,14 @@ async function planPair(paired, coupe) {
     // the distance to the paired car's skin (the nearest point on it: by its normal near a corner it can look closer)
     const d = q ? Math.hypot(c.p[0] - q.p[0], c.p[1] - q.p[1], c.p[2] - q.p[2]) : Infinity;
     const role = paired === 'coupe' ? ROLE.stay : roleOf(d, SIZE);
-    const start = waveTime(alongOf(c.p), nose, length, hOf(c.p), rand());
+    // the wave from the headlights over the surface; a random 180° or 2 x 90° turn, a random direction, about the axis
+    // across the wave (Krish's polish)
+    const start = waveFromDistance(c.wave, coupe.dMax, rand());
     const turn = rand() < 0.5 ? 0 : 1;
+    const B = new THREE.Vector3().crossVectors(v3(c.n), v3(c.t)).toArray();
+    const axis = axisAcrossWave(c.t, B, c.waveDir, rand() < 0.5 ? 1 : -1);
     const landed = role === ROLE.stay && q && d < 3 * SIZE ? { p: q.p, n: q.n } : { p: c.p, n: c.n };
-    cubes.push({ p: c.p, n: c.n, t: tangentOf(c.n, fwd), role, start, turn, axis: Math.floor(rand() * 4), landing: start + turnTime(turn),
+    cubes.push({ p: c.p, n: c.n, t: c.t, k: c.k, role, start, turn, axis, landing: start + turnTime(turn),
       seed: rand(), fdir: [0, 0, 0], d, l: landed, q, src: -1, travel: 0, path: null });
   }
 
@@ -417,13 +423,13 @@ async function planPair(paired, coupe) {
     return { path: row++, steps: path.fly ? -1 : path.steps.length };
   };
   cubes.forEach((c, i) => put(i, {
-    px: c.p[0], py: c.p[1], pz: c.p[2], nx: c.n[0], ny: c.n[1], nz: c.n[2], tx: c.t[0], ty: c.t[1], tz: c.t[2], size: SIZE,
+    px: c.p[0], py: c.p[1], pz: c.p[2], nx: c.n[0], ny: c.n[1], nz: c.n[2], tx: c.t[0], ty: c.t[1], tz: c.t[2], size: SIZE * (c.k ?? 1),
     role: c.role, start: c.start, turn: c.turn, axis: c.axis, zone: zoneOf(c.l.p), landing: c.landing, seed: c.seed,
     ...putPath(c.path), fx: c.fdir[0], fy: c.fdir[1], fz: c.fdir[2],
     lx: c.l.p[0], ly: c.l.p[1], lz: c.l.p[2], lnx: c.l.n[0], lny: c.l.n[1], lnz: c.l.n[2], src: c.src, travel: c.travel,
   }));
   grow.forEach((g, k) => {
-    const t = tangentOf(g.n, fwd);
+    const t = coupe.fieldTangent(g.n);
     put(cubes.length + k, {
       px: g.p[0], py: g.p[1], pz: g.p[2], nx: g.n[0], ny: g.n[1], nz: g.n[2], tx: t[0], ty: t[1], tz: t[2], size: SIZE,
       role: ROLE.grow, start: g.travel, turn: 0, axis: Math.floor(rand() * 4), zone: zoneOf(g.p), landing: g.landing, seed: rand(),
@@ -530,9 +536,105 @@ for (const q of coupeSamples) {
   if (n && n[1] >= UNDER) allSeen.push(q.p);
 }
 const wholeCar = poisson(allSeen, allSeen.map((_, i) => i).sort(() => rand() - 0.5), spacingFor(SIZE)).length;
+
+// ---- the wave over the surface (Krish's polish): from the two headlights, the distance over the coupé's visible skin
+// (a graph of points 1.5 cm apart, joined within 4 cm; Dijkstra from the lamps), so the front shows a band travelling
+// out from the lamps, then back along the sides and the roof to the tail
+const lampCentres = [];
+paint.traverse((o) => { if (/^lamp_face_[LR]$/.test(o.name)) lampCentres.push(new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).toArray()); });
+const nodes = poisson(allSeen, allSeen.map((_, i) => i).sort(() => rand() - 0.5), 0.015).map((i) => allSeen[i]);
+const LINK = 0.04;
+const nodeHash = new SpatialHash(LINK);
+nodes.forEach((p, i) => nodeHash.add(i, ...p));
+const dist = new Float64Array(nodes.length).fill(Infinity);
+const pred = new Int32Array(nodes.length).fill(-1);
+{
+  const heap = new Heap();
+  for (const L of lampCentres) {
+    const j = nodeHash.nearest(...L, 0.5);
+    if (j < 0) continue;
+    const d = Math.hypot(nodes[j][0] - L[0], nodes[j][1] - L[1], nodes[j][2] - L[2]);
+    if (d < dist[j]) { dist[j] = d; heap.push({ d, i: j }); }
+  }
+  const c = LINK;
+  while (heap.size) {
+    const { d, i } = heap.pop();
+    if (d > dist[i]) continue;
+    const [x, y, z] = nodes[i];
+    const cx = Math.floor(x / c), cy = Math.floor(y / c), cz = Math.floor(z / c);
+    for (let a = -1; a <= 1; a++) for (let b2 = -1; b2 <= 1; b2++) for (let e = -1; e <= 1; e++) {
+      const cell = nodeHash.map.get(`${cx + a},${cy + b2},${cz + e}`);
+      if (!cell) continue;
+      for (const j of cell) {
+        const q = nodes[j];
+        const w = Math.hypot(q[0] - x, q[1] - y, q[2] - z);
+        if (w > LINK || d + w >= dist[j]) continue;
+        dist[j] = d + w; pred[j] = i;
+        heap.push({ d: dist[j], i: j });
+      }
+    }
+  }
+}
+const nearestLamp = (p) => Math.min(...lampCentres.map((L) => Math.hypot(p[0] - L[0], p[1] - L[1], p[2] - L[2])));
+/** The distance over the surface from the nearer headlight (a part the graph doesn't reach: 1.3x the straight line). */
+function waveDistance(p) {
+  const j = nodeHash.nearest(...p, 0.12);
+  if (j < 0 || !Number.isFinite(dist[j])) return 1.3 * nearestLamp(p);
+  return dist[j] + Math.hypot(p[0] - nodes[j][0], p[1] - nodes[j][1], p[2] - nodes[j][2]);
+}
+/** Which way the wave runs at p (the graph's step into its node; near a lamp, away from it). */
+function waveDirection(p) {
+  const j = nodeHash.nearest(...p, 0.12);
+  if (j >= 0 && pred[j] >= 0) return v3(nodes[j]).sub(v3(nodes[pred[j]])).normalize().toArray();
+  const L = lampCentres.reduce((a, b) => (Math.hypot(...p.map((v, k) => v - a[k])) < Math.hypot(...p.map((v, k) => v - b[k])) ? a : b), lampCentres[0] ?? Fr.centre.toArray());
+  return v3(p).sub(v3(L)).normalize().toArray();
+}
+const reached = nodes.filter((_, i) => Number.isFinite(dist[i])).length;
+
+// ---- ordered cubes (Krish's polish): every cube's tangent from one smooth direction field over the surface: the car's
+// length direction projected onto it, turning to vertical across the front and the rear faces (where the length
+// direction is the normal), so neighbours line up and the turning band reads as a grid
+const UP = new THREE.Vector3(0, 1, 0);
+function fieldTangent(n) {
+  const N = v3(n);
+  const along = N.dot(Fr.fwd);
+  const w = smooth(0.55, 0.85, Math.abs(along));
+  const V = Fr.fwd.clone().multiplyScalar(1 - w).addScaledVector(UP, -Math.sign(along) * w);
+  let t = V.addScaledVector(N, -V.dot(N));
+  if (t.lengthSq() < 1e-6) t = UP.clone().addScaledVector(N, -N.y);
+  return t.normalize().toArray();
+}
+
+// ---- the silhouette (Krish's polish): a cube near the car's outline (the bottom of the bumper, the mirror's edge) shrinks
+// until all four corners of its face (at its rest size) still lie on the paint, so none sticks out past the outline
+function fitScale(c, t) {
+  const N = v3(c.n), T = v3(t), B = new THREE.Vector3().crossVectors(N, T);
+  const tol = 0.25 * SIZE;
+  for (const k of [1, 0.85, 0.7, 0.55, 0.42]) {
+    const h = 0.5 * REST_SCALE * SIZE * k;
+    let ok = true;
+    for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const q = v3(c.p).addScaledVector(T, a * h).addScaledVector(B, b * h);
+      if (!hash.near(q.x, q.y, q.z, tol)) { ok = false; break; }
+    }
+    if (ok) return k;
+  }
+  return 0.42;
+}
+const dMax = Math.max(...cubeSamples.map((c) => waveDistance(c.p)));
+for (const c of cubeSamples) {
+  c.t = fieldTangent(c.n);
+  c.k = fitScale(c, c.t);
+  c.wave = waveDistance(c.p);
+  c.waveDir = waveDirection(c.p);
+}
+const shrunk = cubeSamples.filter((c) => c.k < 1).length;
+console.log(`wave: ${nodes.length} surface points (${reached} reached from the lamps), farthest cube ${dMax.toFixed(2)} m over the surface; ` +
+  `${shrunk} cubes shrunk at the outline`);
 console.log(`coupe-hero: ${(coupeTris.length / 9) | 0} triangles, ${coupeSamples.length} samples (${dense.area.toFixed(1)} m²); ` +
   `near side ${cubeSamples.length} cubes vs ${wholeCar} for the whole car at ${(SIZE * 100).toFixed(1)} cm; orbit ${ORBIT_DEG}° (sign ${sign}); ` +
   `${((performance.now() - t0) / 1000).toFixed(1)} s`);
-const coupe = { root: paint, Fr, lampY, sign, cams, coupeTris, coupeSamples, cubeSamples, hash, mid, nearSide: cubeSamples.length, wholeCar };
+const coupe = { root: paint, Fr, lampY, sign, cams, coupeTris, coupeSamples, cubeSamples, hash, mid, nearSide: cubeSamples.length, wholeCar,
+  dMax, fieldTangent };
 for (const p of PAIRED) await planPair(p, coupe);
 void FIELDS;
