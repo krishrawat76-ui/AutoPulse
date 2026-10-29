@@ -710,3 +710,33 @@ now live in `v3/docs/5f-reference/` (the nano clip, the circuit cube, add-on 2, 
 - **Checks:** `npm test` 118 / 118 (9 new in `tests/ignitionNano.test.js`: roles, roll paths, the wave, the turns,
   blue-noise spacing, the reveal grid with its fallback and forced reveal, the file format, the built sedan and coupé
   plans), typecheck, build OK.
+
+### Add-on 2, step 1 reworked: turning, not moving (29 Oct 2026)
+Krish, on the first plan: coupé -> sedan had become mostly moving cubes (2,470 stay vs 3,606 fold + 3,814 grow; starbursts
+of roll paths, flights across the roof). Reworked as he set out:
+1. **Stay** within 3 cube widths of the paired car's skin (the straight-line distance to its nearest point; along its
+   normal a corner could look closer), and slide onto it during the turn. Only bigger differences are spare.
+2. **Reuse:** spare cubes pair with the places the paired car still needs a cube, nearest pair first, and travel there
+   after their turn (roll up to 8 steps, else fly): role `move`. Only the leftovers fold away.
+3. **A front, not a starburst:** the places left are filled from landed cubes (stay, move, grow), at most 3 children each,
+   new cubes passing it on (`growFront` in `planCore.js`). In rounds: spares within 1.2 m, the front; spares within 3 m, then
+   5 m (a few flown to the far tail of a much bigger body), the front again from them.
+4. **Scale:** 1.15x at rest (no gaps), 0.85x while turning or travelling (`REST_SCALE`, `MOVE_SCALE`; the shader in step 2).
+   The blue-noise spacing follows the drawn size, so the near side is 4,770 cubes (15,527 whole car) at 5.5 cm.
+
+| coupé -> | cubes | stay | move (fly) | grow (fly) | fold | unreached | longest | file |
+|---|---|---|---|---|---|---|---|---|
+| sedan | 6,504 | 4,164 | 481 (38) | 1,734 (6) | 125 | 0 | 179 cm | 1.47 MB |
+| coupé | 4,770 | 4,770 | 0 | 0 | 0 | 0 | — | 0.85 MB |
+| hatchback | 8,740 | 3,834 | 846 (128) | 3,970 (8) | 90 | 0 | 157 cm | 2.2 MB |
+| SUV | 9,315 | 3,092 | 1,568 (670) | 4,545 (54) | 110 | 147 | 379 cm | 2.5 MB |
+| pickup | 8,434 | 2,654 | 1,588 (481) | 3,664 (17) | 528 | 173 | 216 cm | 2.3 MB |
+
+At most 3 children per cube in every plan; every cube lands by 2.1 s. 7.5 cm look-dev variants (`--tag 75`, loaded with
+`?nanoPlan=75`): sedan 3,888 cubes (stay 2,684), coupé 2,823.
+- **The SUV and the pickup** are much taller and boxier than the coupé: only a third of their cubes simply turn, and 147 /
+  173 places at the very back of the body (the last 1–2 % of the length, seen almost edge-on from the three-quarter camera)
+  can't be filled by 2.1 s. Measured on frames by the no-holes check in step 5.
+- **Checks:** `npm test` 121 / 121 (12 in `tests/ignitionNano.test.js`: the 3-width rule, the scales, the greedy pairing, the
+  front's 3 children and order, the built plans: most coupé cubes stay for the sedan, every stay slides at most 3 widths),
+  typecheck, build OK. Frames `v3/docs/5f/nano-flip/nanodebug-*.png` (stay grey, move blue, grow green, fold magenta).
