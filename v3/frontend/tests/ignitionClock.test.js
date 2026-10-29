@@ -2,7 +2,7 @@
 // the hold at the designed end while loading isn't done, and the readiness estimate.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RATE_MIN, createClock, targetRate } from '../src/intro/ignition/nano/clock.js';
+import { BASE_RATE, RATE_MIN, createClock, targetRate } from '../src/intro/ignition/nano/clock.js';
 import { createReadiness, ITEMS } from '../src/intro/ignition/nano/readiness.js';
 import { TURN } from '../src/intro/ignition/nano/planCore.js';
 
@@ -15,7 +15,7 @@ test('the target rate: designed time left / loading time left, clamped to 0.4..1
 });
 
 test('the rate eases toward its target and never jumps', () => {
-  const c = createClock({ r: 1 });
+  const c = createClock({ r: 1, base: 1 });
   let last = c.r;
   for (let i = 0; i < 120; i++) {
     c.step(1 / 60, 0.4);
@@ -26,14 +26,14 @@ test('the rate eases toward its target and never jumps', () => {
 });
 
 test('ready early: the designed version plays at full speed', () => {
-  const c = createClock({ r: targetRate(2, 0) });
+  const c = createClock({ r: targetRate(2, 0), base: 1 });
   for (let i = 0; i < 120; i++) c.step(1 / 60, targetRate(2 - c.W, 0));
   assert.equal(c.r, 1);
   assert.ok(Math.abs(c.W - 2) < 1e-9 && Math.abs(c.R - 2) < 1e-9);
 });
 
 test('stretching: the wave runs at r, a turn at √r, so a 0.24 s turn takes at most 0.38 s', () => {
-  const c = createClock({ r: 0.4 });
+  const c = createClock({ r: 0.4, base: 1 });
   for (let i = 0; i < 600; i++) c.step(1 / 600, 0.4);       // one real second at r = 0.4
   assert.ok(Math.abs(c.W - 0.4) < 1e-6);
   assert.ok(Math.abs(c.R - Math.sqrt(0.4)) < 1e-6);
@@ -44,7 +44,7 @@ test('stretching: the wave runs at r, a turn at √r, so a 0.24 s turn takes at 
 });
 
 test('a turn in flight never runs backwards when the rate changes', () => {
-  const c = createClock({ r: 1 });
+  const c = createClock({ r: 1, base: 1 });
   const start = 0.3;
   let last = -Infinity;
   for (let i = 0; i < 300; i++) {
@@ -57,7 +57,7 @@ test('a turn in flight never runs backwards when the rate changes', () => {
 });
 
 test('the hold: the wave clock stops at the designed end while loading isn\'t done; the turn clock runs on; then it resumes', () => {
-  const c = createClock({ r: 1 });
+  const c = createClock({ r: 1, base: 1 });
   for (let i = 0; i < 300; i++) c.step(1 / 60, 0.4, 1.6);
   assert.equal(c.W, 1.6);
   assert.equal(c.holding, true);
@@ -70,9 +70,18 @@ test('the hold: the wave clock stops at the designed end while loading isn\'t do
 });
 
 test('a seek is a steady clock: W = r t, R = √r t, the table consistent with them', () => {
-  const c = createClock().seek(3, 0.5);
+  const c = createClock({ base: 1 }).seek(3, 0.5);
   assert.ok(Math.abs(c.W - 1.5) < 1e-12 && Math.abs(c.R - 3 * Math.sqrt(0.5)) < 1e-12);
   assert.ok(Math.abs(c.rAt(1.0) - 1.0 / Math.sqrt(0.5)) < 0.02);
+});
+
+test('the default pace is the calmer 4 s version: the wave at 0.5, a turn 0.34 s; a slow load stretches it further', () => {
+  assert.equal(BASE_RATE, 0.5);
+  const c = createClock({ r: 1 });                         // the base pace: 0.5
+  for (let i = 0; i < 600; i++) c.step(1 / 600, 1);        // one real second, everything loaded
+  assert.ok(Math.abs(c.W - 0.5) < 1e-9);                   // the designed ~2 s transform takes ~4 s
+  assert.ok(Math.abs(TURN.single / Math.sqrt(BASE_RATE) - 0.339) < 0.001);
+  assert.ok(TURN.single / Math.sqrt(BASE_RATE * RATE_MIN) < 0.54);
 });
 
 test('readiness: ready once every item is in; the loading left never claims an overdue item is about to arrive', () => {

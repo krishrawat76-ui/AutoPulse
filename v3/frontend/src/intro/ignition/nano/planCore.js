@@ -9,8 +9,8 @@
 //   - cubes are 1.15x their size at rest (no gaps), 0.85x while turning or travelling (no two cut through each other);
 //   - the reveal grid: per voxel, the landing time of the nearest landed cube (the x-ray shows there from then on).
 
-/** Default cube size (m), and the range look-dev may tune it in. */
-export const CUBE = 0.055;
+/** Default cube size (m; Krish chose 7.5 cm on the step 2 strips: chunkier, closer to the film), and the look-dev range. */
+export const CUBE = 0.075;
 export const CUBE_RANGE = [0.04, 0.075];
 /** A cube's scale at rest (no gaps between neighbours) and while it turns or travels (no two cut through each other). */
 export const REST_SCALE = 1.15, MOVE_SCALE = 0.85;
@@ -70,6 +70,26 @@ const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
  */
 export function waveTime(along, nose, length, h, noise = 0) {
   return 0.05 + clamp01((nose - along) / length) + 0.08 * clamp01(h) + 0.05 * noise;
+}
+
+/**
+ * The wave's time at a cube from its distance over the surface from the headlights (Krish's polish: the wave starts at
+ * the two lamps and spreads across the front, then back along the sides and the roof): 0.05 + 1.0 · d / dMax + 0.03 ·
+ * noise, so about 1.1 s on the designed clock from the lamps to the farthest cube.
+ */
+export function waveFromDistance(d, dMax, noise = 0) {
+  return 0.05 + clamp01(d / dMax) + 0.03 * noise;
+}
+
+/**
+ * The turn axis (Krish's polish: the turning band reads as a grid, not confetti): of the cube's two surface tangents
+ * (t, and b = n × t) the one more nearly perpendicular to the wave's direction there, so every cube rolls over with the
+ * wave; `sign` keeps the random direction. -> the axis code: bit 0 = b (else t), bit 1 = the other way round.
+ */
+export function axisAcrossWave(t, b, wave, sign) {
+  const dt = Math.abs(t[0] * wave[0] + t[1] * wave[1] + t[2] * wave[2]);
+  const db = Math.abs(b[0] * wave[0] + b[1] * wave[1] + b[2] * wave[2]);
+  return (dt > db ? 1 : 0) + (sign < 0 ? 2 : 0);
 }
 
 /** How long a turn takes (0: one 180° move, 1: two 90° steps with a pause). */
@@ -161,7 +181,7 @@ export function pairGreedy(edges) {
 }
 
 /** A binary min-heap on `.d`. */
-class Heap {
+export class Heap {
   constructor() { this.a = []; }
   get size() { return this.a.length; }
   push(x) {
