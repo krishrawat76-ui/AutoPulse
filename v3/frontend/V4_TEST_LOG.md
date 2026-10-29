@@ -659,3 +659,24 @@ ignition as the last step.
 - **Known:** the fog and contact shadow aside, the x-ray colours follow the dashboard theme (the dark theme here);
   checking the light theme is for step 2. The scan line is a soft glow rather than a hairline on surfaces that
   face the camera squarely (nothing to draw there).
+
+### Add-on 1, Part 1: the x-ray car's twisted front wheels (29 Oct 2026)
+Krish's add-on 2 (the nano flip) replaces 5F's scan line next; add-on 1's Part 1 (the wheel fix) comes first. References
+now live in `v3/docs/5f-reference/` (the nano clip, the circuit cube, add-on 2, add-on 1 Part 1's text).
+- **Cause: the steer baked into the sedan's x-ray model** (cause 2 of the four). Measured on the GLBs: the sedan's front
+  wheels are modelled steered **26.5°**; every other x-ray model's are straight (within 0.3°). It showed on the dashboard
+  too, not only in the intro. The punctured side looked worse because a faulty part draws its hidden lines at 0.9
+  opacity, so the rim and spokes show through the tyre.
+  - Not causes: the roll-in's wheel spinner only touches the coupé's own model; the footprint match moves only the x-ray
+    root; no deflated-tyre visual exists (Krish: the punctured tyre stays round and red).
+- **Fix:** one straightening for every place: `src/stage/straighten.js` (pure: the angle fit, moved from `wheels.js`) and
+  `straightenScene.js` (applies it to a three.js scene). `buildCar` straightens the clone before any line is built, so the
+  dashboard and the intro get the same straight wheels; the intro's coupé uses the same function; the nano plan script will
+  load models through `scripts/nano/loadGlb.mjs`, which applies it too. The x-ray models' hub groups sit at the car's origin
+  (not at the axle), so the turn is about the tyre's own centre, and the rim and spoke **lines** turn with the tyre.
+- **Checks:** `e2e/wheels-compare.mjs` (front, three-quarter and side; the intro's x-ray car at the end of the swap next to
+  the dashboard's own at the same camera; sedan and coupé): wheel centres 0 px apart, wheel outline boxes within 1 px
+  (`v3/docs/5f/wheels/`, `report.json`). The intro draws the x-ray without the dashboard's depth fog and through bloom +
+  ACES, so its lines are brighter (a hand-off concern for step 4, not a geometry one). The before/after front crop is
+  `sedan-front-before-after.png`. `npm test` 109 / 109 (3 new in `tests/straighten.test.js`: straight, in place, rims
+  turned; the plan loader's wheels within 3 mm of the page's), typecheck, build, loader checks OK.

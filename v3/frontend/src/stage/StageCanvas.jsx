@@ -105,6 +105,12 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
   }, [zonesKey, theme, store]);
 
   useEffect(() => () => cars.current.forEach((c) => disposeCar(c.built)), []);
+  // dev / e2e: the camera and the current x-ray car, to compare the intro's x-ray car with the dashboard's at one camera
+  useEffect(() => {
+    if (!import.meta.env.DEV) return undefined;
+    store.debug = { camera, car: () => cars.current[cars.current.length - 1] ?? null };
+    return () => { store.debug = null; };
+  }, [store, camera]);
 
   useFrame((state, dtRaw) => {
     const now = performance.now();

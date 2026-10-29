@@ -14,6 +14,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { dequantize } from '../lib/dequantize.js';
+import { sideOfBox } from './straighten.js';
+import { straightenFront } from './straightenScene.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
@@ -282,6 +284,10 @@ export function styleCar(built, zones, C = palette()) {
  */
 export function buildCar(scene, zones, C = palette()) {
   const root = scene.clone(true);
+  // the front wheels straight (spec 5F add-on 1: the sedan's are modelled steered 26.5 deg), before any line copies a
+  // part's transform; the clone owns its node transforms, the cached glTF is untouched
+  const bb0 = new THREE.Box3().setFromObject(root);
+  straightenFront(root, sideOfBox(bb0.min.toArray(), bb0.max.toArray()));
   const built = { root, lines: [], fills: [], lightFills: [], skins: [], centers: {}, silhouettes: [], owned: [], clip: null, phase2At: 0,
     frontLamps: [] };
   const box = new THREE.Box3();
