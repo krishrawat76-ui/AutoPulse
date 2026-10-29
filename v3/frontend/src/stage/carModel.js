@@ -15,6 +15,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { dequantize } from '../lib/dequantize.js';
 import { sideOfBox } from './straighten.js';
+import { patchXray } from './reveal.js';
 import { straightenFront } from './straightenScene.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
@@ -136,7 +137,8 @@ function fadeWithDepth(material) {
 function lineMat(color, width, opacity, hidden) {
   const m = new LineMaterial({ color, linewidth: width, transparent: true, opacity, depthWrite: false, worldUnits: false, fog: true });
   if (hidden) m.depthFunc = THREE.GreaterDepth;
-  return fadeWithDepth(m);
+  // (spec 5F add-on 2: the launch intro's nano flip reveals the x-ray where its cubes have landed; off on the dashboard)
+  return patchXray(fadeWithDepth(m), true);
 }
 
 // the skin takes clipping planes too (the launch intro's scan reveals the x-ray behind a moving plane)
@@ -158,10 +160,10 @@ const SKIN_FS = `
     float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.6);
     gl_FragColor = vec4(color, (base + rim * f) * k);
   }`;
-const skin = (color, base, rim) => new THREE.ShaderMaterial({
+const skin = (color, base, rim) => patchXray(new THREE.ShaderMaterial({
   uniforms: { color: { value: new THREE.Color(color) }, base: { value: base }, rim: { value: rim }, k: { value: 1 } },
   vertexShader: SKIN_VS, fragmentShader: SKIN_FS, transparent: true, depthWrite: false, clipping: true,
-});
+}));
 /** xyz as a fresh Float32Array (copies; works for indexed, interleaved and quantized attributes). */
 function floatPositions(attr) {
   const f = new Float32Array(attr.count * 3);
@@ -333,19 +335,19 @@ export function buildCar(scene, zones, C = palette()) {
       return;
     }
     if (mat === 'Zone') {
-      o.material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.08, depthWrite: false, depthTest: false });
+      o.material = patchXray(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.08, depthWrite: false, depthTest: false }));
       built.owned.push(o.material);
       built.fills.push({ mesh: o, m: o.material, zone });
       edgeJobs.push({ o, angle: 25, role: 'zone', zone });
     } else if (mat === 'Tyre') {
       tyres.push([o, zone]);
-      o.material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.16, depthWrite: false, depthTest: false });
+      o.material = patchXray(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.16, depthWrite: false, depthTest: false }));
       built.owned.push(o.material);
       built.fills.push({ mesh: o, m: o.material, zone });
     } else if (mat === 'LightFront' || mat === 'LightRear') {
       if (mat === 'LightFront') built.frontLamps.push(box.setFromObject(o).getCenter(new THREE.Vector3()).toArray());   // (spec 5F: the scan's lamp glows)
       const role = mat === 'LightFront' ? 'lightFront' : 'lightRear';
-      o.material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.18, depthWrite: false });
+      o.material = patchXray(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.18, depthWrite: false }));
       built.owned.push(o.material);
       built.lightFills.push({ m: o.material, role, base: 0.18 });
       edgeJobs.push({ o, angle: 30, role, zone: null });
