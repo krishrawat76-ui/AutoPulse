@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Circle, Square } from 'lucide-react';
 import { recorder } from '../../live.jsx';
+import { GButton } from './Glass.jsx';
 
 export default function Recorder({ history, vehicle }) {
   const [on, setOn] = useState(recorder.on);
@@ -18,6 +19,6 @@ export default function Recorder({ history, vehicle }) {
     URL.revokeObjectURL(a.href);
   };
   return on
-    ? <button className="btn" onClick={stop} title="Save the recording as JSON"><Square size={13} />Stop and save · {recorder.count} s</button>
-    : <button className="btn ghost" onClick={start} title="Dev only: record frames for a replay"><Circle size={13} />Record demo</button>;
+    ? <GButton variant="glass" icon={<Square size={13} />} onClick={stop} title="Save the recording as JSON">Stop and save · {recorder.count} s</GButton>
+    : <GButton variant="clear" icon={<Circle size={13} />} onClick={start} title="Dev only: record frames for a replay">Record demo</GButton>;
 }

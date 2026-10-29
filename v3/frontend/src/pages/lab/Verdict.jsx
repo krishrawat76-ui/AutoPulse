@@ -7,6 +7,7 @@ import { engineWords, ladder, modelsOf, plainAlert } from '../../copy/ladder.js'
 import { goTo } from '../../assistant/nav.js';
 import { acknowledge, useAcked } from '../../lib/acks.js';
 import { engineAlert } from './labStore.js';
+import { GButton } from './Glass.jsx';
 import { duration, onset, persistence } from './derive.js';
 
 const TONE = { critical: 'var(--p1)', warning: 'var(--p2)', info: 'var(--p4)' };   // colour only for a finding
@@ -50,8 +51,8 @@ export default function Verdict({ latest, frames }) {
       </div>
       {alert && !inBanner && (
         <div className="row">
-          {!acked.has(alert.raw) && <Hint id="acknowledge"><button className="btn primary" onClick={() => acknowledge(alert.raw)}>Acknowledge</button></Hint>}
-          <Hint id="guidance"><button className="btn ghost" onClick={() => goTo({ page: 'drive' })}>Guidance</button></Hint>
+          {!acked.has(alert.raw) && <Hint id="acknowledge"><GButton variant="filled" onClick={() => acknowledge(alert.raw)}>Acknowledge</GButton></Hint>}
+          <Hint id="guidance"><GButton variant="clear" onClick={() => goTo({ page: 'drive' })}>Guidance</GButton></Hint>
         </div>
       )}
     </section>
