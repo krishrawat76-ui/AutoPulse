@@ -80,3 +80,32 @@ test('the match keeps a model that already faces the same way unturned, and turn
   near(Math.abs(back.yaw), Math.PI);
   assert.equal(same.quat[1], 0);
 });
+
+test('the hand-off camera: a world pose read in the x-ray model\'s frame and back is the same pose', async () => {
+  const { poseInCar, poseInWorld, unapplyMatch } = await import('../src/intro/ignition/footprint.js');
+  const m = matchFootprint(coupe, sedan);
+  const p = [1.3, 0.4, -2.2];
+  unapplyMatch(m, applyMatch(m, p)).forEach((v, i) => near(v, p[i], 1e-9));
+  const pos = [5.1, 1.6, 3.3], target = [0.2, 0.7, -0.4];
+  const s = poseInCar(m, pos, target);
+  const w = poseInWorld(m, s);
+  w.pos.forEach((v, i) => near(v, pos[i], 1e-9));
+  w.target.forEach((v, i) => near(v, target[i], 1e-9));
+});
+
+test('after the transform: lock 0-1.0, assemble 0.8-2.0, verdict 2.0-2.4 (nominal s); the swing eases on the spec curve', async () => {
+  const H = await import('../src/intro/ignition/hud.js');
+  assert.deepEqual(H.HUD.assemble, [0.8, 2.0]);
+  assert.equal(H.HUD.end, 2.4);
+  near(H.hudH(H.hudW(1.3, 1.6), 1.6), 1.3);
+  near(H.assembleAt(1.6), 1.6 + 0.8 * 0.5);
+  assert.equal(H.swingAt(0.5), 0);
+  assert.equal(H.swingAt(2.0), 1);
+  let last = 0;
+  for (let h = 0.8; h <= 2.0; h += 0.01) { const u = H.swingAt(h); assert.ok(u >= last - 1e-12 && u <= 1); last = u; }
+  near(H.cubicBezier(0.25, 0.1, 0.25, 1)(0.5), 0.8024, 1e-3);           // CSS 'ease' at 0.5
+  // the lock-on drift starts and ends at rest: the swing starts from a still camera
+  assert.equal(H.lockDrift(0), 0);
+  near(H.lockDrift(0.8), H.LOCK_DRIFT);
+  assert.ok(Math.abs(H.lockDrift(0.8) - H.lockDrift(0.79)) < 1e-4);
+});

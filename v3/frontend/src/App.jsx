@@ -103,6 +103,9 @@ function Shell() {
   const stage = useStage();
   useEffect(() => { document.documentElement.dataset.page = page; }, [page]);   // the backdrop follows the tab
   const [drawer, setDrawer] = useState(false);
+  // spec 5F: while the ignition intro plays, the alarm banner keeps its place (no layout shift at the hand-off) but is
+  // neither shown nor announced; it alerts once the HUD has handed over (or the intro is skipped)
+  const [ignOn, setIgnOn] = useState(INTRO_MODE === 'ignition');
   const [report, setReport] = useState(() => new URLSearchParams(window.location.search).has('report'));
   const acked = useAcked();
   const [tipsOff, setTipsOff] = useState(false);   // rail tooltips hide on click and after navigation
@@ -250,7 +253,8 @@ function Shell() {
       <TopBlur />
 
       {top && (
-        <div className="banner" style={{ '--c': PRIORITY[topP].color }} role="alert">
+        <div className={`banner${ignOn ? ' is-held' : ''}`} style={{ '--c': PRIORITY[topP].color }} role={ignOn ? undefined : 'alert'}
+          aria-hidden={ignOn || undefined} key={ignOn ? 'held' : 'alert'}>
           <AlarmShape priority={topP} size={18} flash={!acked.has(top.raw)} />
           <b>{top.title}</b>
           <span className="act">{top.sub}</span>
@@ -288,7 +292,7 @@ function Shell() {
         })}
         <Doorway page={page} go={setPage} mainRef={mainRef} />
       </main>
-      {INTRO_MODE === 'ignition' ? <Ignition onPair={() => setDrawer(true)} /> : INTRO_MODE && <Intro mode={INTRO_MODE} />}
+      {INTRO_MODE === 'ignition' ? <Ignition onPair={() => setDrawer(true)} onEnd={() => setIgnOn(false)} /> : INTRO_MODE && <Intro mode={INTRO_MODE} />}
       {drawer && <PairDrawer onClose={() => setDrawer(false)} />}
       {credits && <Credits onClose={() => setCredits(false)} />}
       {report && <Report onClose={() => setReport(false)} />}

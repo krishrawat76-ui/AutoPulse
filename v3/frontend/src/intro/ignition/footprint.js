@@ -40,3 +40,30 @@ export function applyMatch(m, p) {
   const x = p[0] * m.scale, y = p[1] * m.scale, z = p[2] * m.scale;
   return [x * c + z * s + m.position[0], y + m.position[1], -x * s + z * c + m.position[2]];
 }
+
+/** The inverse: a world point back in the x-ray model's own coordinates (the camera in the car's frame at the hand-off). */
+export function unapplyMatch(m, p) {
+  const c = Math.cos(m.yaw), s = Math.sin(m.yaw);
+  const x = p[0] - m.position[0], y = p[1] - m.position[1], z = p[2] - m.position[2];
+  return [(x * c - z * s) / m.scale, y / m.scale, (x * s + z * c) / m.scale];
+}
+
+/**
+ * A camera (world position and aim point) as the dashboard director's state in the x-ray model's own frame: its aim
+ * point, distance, elevation and azimuth (the camera at aim + dist · (cos el sin az, sin el, cos el cos az)). The match is
+ * a similarity, so this camera on the model at the origin draws the same picture.
+ */
+export function poseInCar(m, pos, target) {
+  const P = unapplyMatch(m, pos), T = unapplyMatch(m, target);
+  const d = [P[0] - T[0], P[1] - T[1], P[2] - T[2]];
+  const dist = Math.hypot(d[0], d[1], d[2]);
+  return { tx: T[0], ty: T[1], tz: T[2], dist, el: Math.asin(d[1] / dist), az: Math.atan2(d[0], d[2]) };
+}
+
+/** The director's camera state (the model's frame) back in the world with this match: { pos, target }. */
+export function poseInWorld(m, s) {
+  const ce = Math.cos(s.el);
+  const T = [s.tx, s.ty, s.tz];
+  const P = [T[0] + s.dist * ce * Math.sin(s.az), T[1] + s.dist * Math.sin(s.el), T[2] + s.dist * ce * Math.cos(s.az)];
+  return { pos: applyMatch(m, P), target: applyMatch(m, T) };
+}

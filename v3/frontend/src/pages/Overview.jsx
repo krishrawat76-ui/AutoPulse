@@ -205,16 +205,17 @@ export default function Overview() {
         </div>
         {/* Ask AutoPulse opens here, over the top of the stage */}
         <div className="ask-slot" id="ask-slot" style={{ position: 'absolute', left: '44%', right: 0, top: 0, height: 0, zIndex: 5 }} />
-        <span className="car-chip tl" ref={chips.engine} style={{ '--i': 2, left: '50%', top: '9%' }}>
+        <span className="car-chip tl" data-chip="engine" ref={chips.engine} style={{ '--i': 2, left: '50%', top: '9%' }}>
           <span className={`sdot s-${zones.engine ?? 'ok'}`} />Engine<span className="v">{running ? recognitionName(engine) : 'off'}</span>
         </span>
-        <span className="car-chip tl" ref={chips.cooling} style={{ '--i': 3, right: '3%', top: '16%' }}>
+        <span className="car-chip tl" data-chip="cooling" ref={chips.cooling} style={{ '--i': 3, right: '3%', top: '16%' }}>
           <span className={`sdot s-${zones.cooling ?? 'ok'}`} />Cooling<span className="v num">{fmt(row.coolant_c)} °C</span>
         </span>
-        <span className="car-chip tl" ref={chips.fuel} style={{ '--i': 4, left: '47%', bottom: '7%' }}>
-          <span className={`sdot s-${zones.fuel ?? 'ok'}`} />Fuel<span className="v">trim <span className="num">{row.ltft_pct > 0 ? '+' : ''}{fmt(row.ltft_pct)}</span>%</span>
+        {/* spec 5F (Krish): the fuel level here, as the intro's HUD label that lands on it (the trim stays in the sidebar) */}
+        <span className="car-chip tl" data-chip="fuel" ref={chips.fuel} style={{ '--i': 4, left: '47%', bottom: '7%' }}>
+          <span className={`sdot s-${zones.fuel ?? 'ok'}`} />Fuel<span className="v num">{fmt(row.fuel_level_pct)} %</span>
         </span>
-        <span className="car-chip tl" ref={chips.tyres} style={{ '--i': 5, right: '6%', bottom: '7%' }}>
+        <span className="car-chip tl" data-chip="tyres" ref={chips.tyres} style={{ '--i': 5, right: '6%', bottom: '7%' }}>
           <span className={`sdot s-${frontTyres}`} />Front tyres<span className="v num">{fmt(row.tyre_fl_psi)}/{fmt(row.tyre_fr_psi)} psi</span>
         </span>
         <CarPins items={pins} />

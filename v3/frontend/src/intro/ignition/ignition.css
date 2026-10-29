@@ -67,3 +67,46 @@ html.ign-lookdev, html.ign-lookdev * { cursor: none !important; }
   html.ign .car-stage, .ign-grain { animation: none; }
 }
 @media (max-width: 720px) { .ign-top, .ign-bottom { left: 20px; right: 20px; } .ign-bottom { bottom: 28px; } }
+
+/* Spec 5F §2, the HUD after the transform (Hud.jsx): brackets and live labels over the car, in warm ink (the faulty
+   part's in the health colour), under the overlay's own controls and over the room's grain */
+.ign-hud { position: fixed; inset: 0; z-index: 8995; pointer-events: none; }
+.ign-br { position: absolute; left: 0; top: 0; opacity: 0; transform-origin: 50% 50%; will-change: transform, opacity; }
+.ign-br i { position: absolute; width: 14px; height: 14px; border: 0 solid currentColor; filter: drop-shadow(0 0 3px rgb(0 0 0 / .8)); }
+.ign-br i:nth-child(1) { left: 0; top: 0; border-left-width: 2px; border-top-width: 2px; }
+.ign-br i:nth-child(2) { right: 0; top: 0; border-right-width: 2px; border-top-width: 2px; }
+.ign-br i:nth-child(3) { left: 0; bottom: 0; border-left-width: 2px; border-bottom-width: 2px; }
+.ign-br i:nth-child(4) { right: 0; bottom: 0; border-right-width: 2px; border-bottom-width: 2px; }
+.ign-lb { position: absolute; left: 0; top: 0; opacity: 0; transform-origin: 0 0; white-space: nowrap; will-change: transform, opacity;
+  font: 500 13px/1 'Geist', system-ui, sans-serif; letter-spacing: -.005em; padding: 7px 11px; border-radius: 999px;
+  /* a dark pill over the busy linework; as it flies it takes on the chip's glass (FLIP into the chip's box) */
+  background: rgb(12 14 18 / calc(.55 + var(--pill, 0) * .1)); border: 1px solid rgb(255 255 255 / calc(.06 + var(--pill, 0) * .06));
+  text-shadow: 0 0 10px rgb(0 0 0 / .6); }
+.ign-lb-v { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12.5px; }
+.ign-verdict { position: fixed; margin: 0; opacity: 0; white-space: pre-wrap; transition: color .25s ease; }
+
+/* the assemble: the cockpit mounted under the intro materialises, panel by panel 60 ms apart (opacity 0 -> 1, scale
+   .98 -> 1, blur 8 px -> 0 on what's inside the glass: a filter on a glass panel would leave its backdrop unblurred),
+   timed by the HUD's clock (--ign-h, nominal seconds; hud.js HUD). k = 1 is the cockpit as it is after the intro.
+   (!important: it also wins over a running entrance animation, .content.entering .tl) */
+html.ign.ign-assemble .shell { opacity: 1; }
+html.ign.ign-assemble :is(.rail, .statusbar, .top-blur, .backdrop, .ck-side, .ck-status, .ck-rec, .ck-sig, .doorway, .car-pins) {
+  --k: clamp(0, calc((var(--ign-h, 0) - var(--ign-at, .8)) / .4), 1);
+  opacity: var(--k) !important; transform: scale(calc(.98 + .02 * var(--k))) !important; }
+html.ign.ign-assemble .backdrop, html.ign.ign-assemble .car-pins, html.ign.ign-assemble .top-blur { transform: none !important; }
+html.ign.ign-assemble :is(.ck-side, .ck-rec, .ck-sig) > *, html.ign.ign-assemble .ck-status { filter: blur(calc((1 - var(--k)) * 8px)); }
+html.ign .backdrop { --ign-at: .8; } html.ign .rail { --ign-at: .8; } html.ign .statusbar, html.ign .top-blur { --ign-at: .86; }
+html.ign .ck-side { --ign-at: .92; } html.ign .ck-status { --ign-at: .98; } html.ign .ck-rec { --ign-at: 1.04; }
+html.ign .ck-sig { --ign-at: 1.1; } html.ign .doorway { --ign-at: 1.16; } html.ign .car-pins { --ign-at: 1.6; }
+/* each chip appears as its label lands on it; the headline types in (Hud.jsx) and is there for real at the hand-off */
+html.ign .car-chip { opacity: 0 !important; transition: opacity .15s ease; }
+html[data-ign-landed~="engine"] .car-chip[data-chip="engine"], html[data-ign-landed~="cooling"] .car-chip[data-chip="cooling"],
+html[data-ign-landed~="tyres"] .car-chip[data-chip="tyres"], html[data-ign-landed~="fuel"] .car-chip[data-chip="fuel"] { opacity: 1 !important; }
+html.ign .ck-status .headline { opacity: 0 !important; }
+/* the room gives way to the dashboard's over the swing */
+html.ign.ign-assemble body { background: var(--bg-0); transition: background-color 1.2s ease; }
+html.ign.ign-assemble .ign-front { opacity: clamp(0, calc(1 - (var(--ign-h, 0) - .8) / 1.2), 1); }
+/* the alarm banner keeps its place during the HUD, unseen and unannounced (App.jsx); it alerts at the hand-off */
+.banner.is-held { visibility: hidden; }
+/* the hand-off moves focus to the cockpit's heading (a landmark for screen readers, not a control): no focus ring */
+h1.ck-title[tabindex="-1"]:focus { outline: none; }

@@ -832,3 +832,89 @@ Krish: preload during the intro; one clock at an adaptive rate; stretch the wave
 - **Frames:** `strip-coupe-polish-4s.png`, `polish-front-wave.png`, `polish-three-quarter.png`, the hole run
   (`strip-coupe-polish-holes*`); a real run recorded: `run-polish-coupe.webm`.
 - **Checks:** `npm test` 131 / 131, typecheck, build, loader checks OK.
+
+### Add-on 2: no dark blocks on the x-ray, lamp glows on the real lamps (30 Oct 2026, `9c0fad2`)
+Krish's recordings: black rectangular patches in the final x-ray of the sedan (windscreen, front pillar), SUV (grille,
+bonnet, front door), pickup (windscreen base), hatchback (bonnet, front door); a red glow ball beside the hatchback and
+above the pickup's roof.
+- **Diagnosis** (`?nanodebug=1` and `e2e/nano-diag.mjs`: the last frame with the cubes off, the cubes off + force reveal,
+  the paint off; `diag/sedan-crop.png`, `diag/sedan-faces.png`): the patches go with the cubes and stay without the paint,
+  so not paint, not (b) an unrevealed x-ray, not (c) the model. Switching the glass and solid meshes off one at a time and
+  hiding cubes by role: they are **`stay` cubes**, so a variant of (a). A stay cube slides onto the nearest paired-skin
+  sample, whose normal was only "away from the car's middle", backwards on pillars, glass and inner panels; landed on it,
+  the cube's dark top (the coupé's paint snapshot) faced the camera and its glass faced in. Flipped landings per plan:
+  coupé 124, sedan 191, SUV 441, pickup 342, hatchback 423.
+- **Fix:** `plan.mjs` lands a stay cube on the nearest paired skin within 3 widths whose normal agrees with its own (within
+  60°), the normal turned to the cube's side (`planCore facing`); plans regenerated: 0 flipped stay landings. In the
+  shader a landed cube never draws its top (whatever its landing), and `move` / `fold` cubes (off the paired skin until
+  step 3 gives them their travel) fade out over 0.15 s as they land.
+- **Result:** no dark 8 px blocks on any car's last frame (`diag/*-sheet.png`); the coupé's holes unchanged (worst 2.45 %
+  at 0.2 s = its own grille, at most 0.20 % from 0.6 s: `strip-coupe-fix-holes*`). The per-car match against the
+  dashboard is the hand-off check below (step 4: the look).
+- **Lamp glows:** `lampPair` (now in `carGeometry.js`, pure) takes the `LightFront` meshes' vertices in the front 30 % of
+  the car, split by side: the pickup's lamps (one mesh across both, plus a blinker strip the length of the car) now split
+  into two at its headlamps; a side without lamp vertices gets no glow (the hatchback has no lamp meshes: none, never a
+  guess). `glows/glows-sheet.png`: coupé, sedan, SUV, pickup on their lamps; hatchback none. (The SUV's lamp material
+  covers both its bumper DRL and its headlamp, so its glow sits between them, on the lamp cluster.)
+- **Checks:** `npm test` 135 / 135, typecheck, build.
+
+### Add-on 2 step 4 for the coupé: hold, dissolve, lock-on, assemble, verdict, hand-off (30 Oct 2026)
+- **Timeline** (`hud.js HUD`, nominal seconds h from the lock-on's start on the wave clock; at the base pace the real ones):
+  lock-on 0-1.0, assemble 0.8-2.0, verdict 2.0-2.4, done at 2.4. The lock-on starts at the plan's last landing + 0.1 s
+  (1.6-2.2 designed: the coupé 1.6, the others 2.2), i.e. 3.2 s (coupé) / 4.4 s (others) after the roll-in stops; the
+  hand-off 2.0 s later, done 0.4 s after that. Without a plan (the scan fallback) the lock-on starts as the scan ends.
+- **Hold:** through the lock-on the landed glass skin holds, circuits pulsing under the glass (the hold shader, in over
+  0.2 s), and the camera drifts 2.5° further round the orbit's way, eased in and out so the swing starts from rest.
+- **Dissolve:** at the assemble the cubes fade nose -> tail over 0.3 s on the wave clock (0.6 s real at the base pace),
+  each cube over 40 % of it; from that moment the x-ray is forced fully revealed and the last paint is gone.
+- **Swing:** from where the lock-on left the camera to the cockpit's turntable framing in its slot, on
+  `cubic-bezier(.3,.05,.15,1)` (1.2 s), worked out in the x-ray model's own frame (`footprint.js poseInCar / poseInWorld`)
+  and drawn through the footprint match. It keeps the side the orbit showed (the car's left: the punctured front-left
+  tyre) and turns 0.25 rad further, the turntable's way: the dashboard's usual opening (homeAz) is on the other side,
+  and swinging there panned ~100° back across the nose. The turntable turns on from wherever it starts.
+- **Hand-off look:** over the swing the composer's bloom goes to 0, its exposure to the dashboard's, the dashboard's depth
+  fog comes in (it stays on the scene during the intro, pushed out of reach, so no shader is rebuilt), and the
+  dashboard's floor comes in. A ramp can't close the last gap: the intro draws into a linear buffer and tone-maps
+  once, the dashboard tone-maps per material and blends in sRGB, so faint transparent fills (the punctured tyre's
+  0.16) came out ~3x brighter in the intro (the "solid red block"). So the composer now draws offscreen, and during the
+  swing the dashboard's own frame is drawn first (its tone mapping, nothing of the intro) with the intro's over it at
+  1 - u; at u = 1 the canvas is the dashboard's drawing. The x-ray's dashboard shaders are compiled before the clock
+  starts (no stall at the swing or the hand-off).
+- **Pixel diff of the last intro frame against the dashboard's own render** (`e2e/nano-handoff.mjs`: h = 1.999, canvas
+  only, the fault pulse pinned, the live feed frozen and replayed into the dashboard page; mean absolute difference
+  0-255 over the drawn pixels / share differing by more than 16 / by more than 32 in luma):
+
+  | car | mean | > 16 | > 32 | blurred 1.5 px |
+  |---|---|---|---|---|
+  | coupé | 0.10 | 0.16 % | 0.05 % | 0.09 |
+  | sedan | 0.10 | 0.16 % | 0.05 % | 0.08 |
+  | SUV | 0.14 | 0.19 % | 0.04 % | 0.10 |
+  | pickup | 0.04 | 0.09 % | 0.01 % | 0.03 |
+  | hatchback | 0.06 | 0.12 % | 0.08 % | 0.05 |
+
+  The same against the frame just after the switch in the same page. With the ramps alone (no crossfade): mean 45, 82 %
+  over 16. The punctured tyre is the dashboard's faint fill (`handoff/handoff-sheet.png`).
+- **The HUD** (`Hud.jsx`, `hudParts.js`): brackets snap onto engine, cooling, tyres, fuel 120 ms apart (1.4x -> 1x in
+  180 ms, ease-out); labels type in their live values on a dark pill (`Engine · knock 97 %` / `Engine · normal` /
+  `off`, `Coolant 64 °C`, `Tyres · front-left 3 psi`, `Fuel 5 %`; `—` when missing; a battery fault takes fuel's place);
+  the faulty part's in the health colour. In the assemble each label flies into its chip (FLIP onto the chip's box, 60 ms
+  apart, 0.6 s) and the chip appears as it lands; the panels materialise 60 ms apart (opacity, scale .98 -> 1, blur on
+  what's inside the glass) from the HUD's clock (`--ign-h`), the room fades; in the verdict the cockpit's own headline
+  types in over its place in the rung colour. Every frame is a function of the stage's clock, drawn in the stage's frame
+  (`S.hudTick`), so `__ignSeek` and look-dev freeze it (`?lookdev=1&state=lock|dissolve|assemble|verdict`). The values
+  updated live during the captures (the engine was started on the vehicle node mid-session).
+- **Cockpit:** the Fuel chip shows the fuel level (Krish); the chips carry `data-chip`.
+- **Hand-off** (real runs, `e2e/nano-timing.mjs`, white / amber / red): `handed` then `done`; at done focus is on
+  `h1.ck-title` (no focus ring on the heading), the live region says "Dashboard ready", and only then does the alarm
+  banner alert (it keeps its place, unseen and unannounced, during the HUD: no layout shift); no chip shows before its
+  label lands. Skip (Esc) at the lock-on, mid-swing and in the verdict: a clean cockpit, the x-ray back at the origin, the
+  dashboard's fog, no errors (`e2e/nano-skip.mjs`).
+- **Found on the way:** the cockpit's entrance animation (`.content.entering .tl`) overrode the assemble's opacity (chips
+  showing early in a real run, not in seeks): the assemble rules are `!important`.
+- **Frames:** `step4/strip-step4-coupe-critical.png` (3.6-5.8 s after the roll-in), `step4/swing-coupe-critical.png`,
+  `step4/dissolve-crops.png`; recordings `step4/run-step4-coupe-{none,warning,critical}.webm` with contact sheets.
+- **To note:** the dashboard's garage light boots (its flicker) at the hand-off, during the verdict beat, as it does
+  whenever the car appears on the dashboard (5F: no overhead light during the reveal; easy to hold until done); the
+  "white" run still shows the node's live faults (the vehicle node reports faults; not touched); fps and memory are step 5.
+- **Checks:** `npm test` 142 / 142 (new: the inverse match and the hand-off pose round trip, the HUD timeline and curve,
+  the lock drift at rest, `hudParts`), typecheck, build, loader checks OK.

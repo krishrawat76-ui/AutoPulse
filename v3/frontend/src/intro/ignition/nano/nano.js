@@ -20,6 +20,8 @@ import { NANO, gridTexture, resetNano } from '../../../stage/reveal.js';
 export const RMAP = 512;
 /** A move or fold cube's fade as it lands (s, on the turn clock), until step 3 gives them their travel. */
 const LAND_FADE = '0.15';
+/** The share of the dissolve each cube takes to fade (the rest is the stagger from the nose to the tail). */
+const DIS_FADE_K = 0.4;
 
 /** The unit cube: 6 faces x 4 corners; `face` 0 top (+z, the outward normal at rest), 1 bottom, 2-5 sides; `fuv` 0..1. */
 function unitCube() {
@@ -60,10 +62,14 @@ attribute vec4 iMisc;   // zone, seed, landing time, travel time
 // R(W) as a table (R's value when W was w): a turn runs on R from the moment W reached its start
 uniform float uW, uR, uWmax;
 uniform sampler2D uRmap;
+// the dissolve (§7d): starts at uDisAt on the wave clock, runs nose -> tail over uDisLen; uWave: nose (along fwd),
+// length; uFwd: the car's forward axis (x, z)
+uniform float uDisAt, uDisLen;
+uniform vec2 uWave, uFwd;
 uniform mat4 uVPa, uVPb;
 uniform vec3 uCamA, uCamB;
 varying vec2 vUv;
-varying float vFace, vZone, vSeed, vPulse, vK, vFade;
+varying float vFace, vZone, vSeed, vPulse, vK, vFade, vDis;
 varying vec4 vSnap;
 varying float vWhich;
 const float PI = 3.14159265;
@@ -89,6 +95,10 @@ void main() {
   float dur = turn < 0.5 ? ${TURN.single.toFixed(3)} : ${(2 * TURN.step + TURN.pause).toFixed(3)};
   vFade = role > 1.5 ? 1.0 - clamp((tau - dur) / ${LAND_FADE}, 0.0, 1.0) : 1.0;
   if (vFade <= 0.0) show = false;
+  // the dissolve: each cube fades over 40 % of it, starting by its place from the nose to the tail
+  float along = clamp((uWave.x - dot(iRest.xz, uFwd)) / uWave.y, 0.0, 1.0);
+  vDis = clamp((uW - uDisAt - along * uDisLen * ${(1 - DIS_FADE_K).toFixed(2)}) / (uDisLen * ${DIS_FADE_K.toFixed(2)}), 0.0, 1.0);
+  if (vDis >= 1.0) show = false;
   // 1.15x at rest, 0.85x mid-turn (no two turning cubes cut through each other), back to 1.15x as it lands
   float sc = mix(${REST_SCALE.toFixed(3)}, ${MOVE_SCALE.toFixed(3)}, sin(PI * k));
   float sRest = size * ${REST_SCALE.toFixed(3)};
@@ -126,7 +136,7 @@ uniform vec3 uTint, uInk;
 uniform float uFault[${ZONES.length}];
 uniform sampler2D uAtlas;
 varying vec2 vUv;
-varying float vFace, vZone, vSeed, vPulse, vK, vFade;
+varying float vFace, vZone, vSeed, vPulse, vK, vFade, vDis;
 float faulty() {
   int z = int(vZone + 0.5);
   float f = 0.0;
@@ -196,7 +206,7 @@ void main() {
     col += uTint * glow;
     a = max(a, glow);
   }
-  gl_FragColor = vec4(col, a * vFade);
+  gl_FragColor = vec4(col, a * vFade * (1.0 - vDis));
 }`;
 
 /** The plan for this paired car (?nanoPlan=75: the 7.5 cm look-dev variant). */
@@ -235,6 +245,8 @@ export function createNano(plan, atlas = circuitAtlas()) {
   rmap.needsUpdate = true;
   const shared = {
     uW: { value: -1 }, uR: { value: 0 }, uWmax: { value: 6 }, uRmap: { value: rmap },
+    uDisAt: { value: 1e4 }, uDisLen: { value: 0.3 },
+    uWave: { value: new THREE.Vector2(header.wave.nose, header.wave.length) }, uFwd: { value: new THREE.Vector2(...header.wave.fwd) },
     uHold: { value: 0 }, uHoldT: { value: 0 }, uAtlas: { value: atlas },
     uVPa: { value: new THREE.Matrix4() }, uVPb: { value: new THREE.Matrix4() },
     uCamA: { value: new THREE.Vector3() }, uCamB: { value: new THREE.Vector3() },
@@ -300,6 +312,11 @@ export function createNano(plan, atlas = circuitAtlas()) {
    * The nano clock (clock.js) this frame: the wave clock for the starts, the paint and the reveal; the turn clock and
    * its table for the turns; `hold` 0..1 and `holdT` (s) for the circuits under the glass while the car holds.
    */
+  /** The dissolve from wave-clock time `at` (null: none) over `len` designed seconds, nose -> tail. */
+  function setDissolve(at, len) {
+    shared.uDisAt.value = at ?? 1e4;
+    shared.uDisLen.value = len;
+  }
   function setClock(clock, hold = 0, holdT = 0) {
     shared.uW.value = clock.W;
     shared.uR.value = clock.R;
@@ -334,7 +351,7 @@ export function createNano(plan, atlas = circuitAtlas()) {
     const g = hideGrid[v[0] + dims[0] * (v[1] + dims[1] * v[2])];
     return g === 0xffff ? null : g / 1000;
   };
-  return { scene, root, plan, attach, sync, setClock, setColors, setSnapshots, detach, dispose, hideAt, count: n };
+  return { scene, root, plan, attach, sync, setClock, setDissolve, setColors, setSnapshots, detach, dispose, hideAt, count: n };
 }
 
 export { decodePlan };

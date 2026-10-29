@@ -7,6 +7,8 @@
 //     no catch in 8 s: "Didn't start"; a dashboard that may not start the engine (another laptop: the vehicle node
 //     refuses, or there is no /vapi) says so and keeps waiting for the vehicle laptop to start it;
 //   - an engine already running on arrival wakes the lamps straight away;
+//   - after the roll-in: the HUD (Hud.jsx, spec 5F §2) and the hand-off: focus on the cockpit's heading, "Dashboard
+//     ready" read out, then the shell's alarm banner (onEnd);
 //   - ends on Skip / Esc: the cockpit, the car as it really is (lights off with the engine off).
 // Every state comes from live data: running = the vehicle reports rpm; the colour = the cockpit's severity rung.
 import { useEffect, useRef, useState } from 'react';
@@ -14,12 +16,13 @@ import { createPortal } from 'react-dom';
 import { useLive } from '../../live.jsx';
 import { useStage } from '../../stage/stage.jsx';
 import { carName } from '../../cars.js';
-import { ladder } from '../../copy/ladder.js';
+import { displayZones, ladder } from '../../copy/ladder.js';
 import { HANDOFF } from '../../content/handoff.ts';
 import { lastCar } from '../Intro.jsx';
 import { ignitionColors } from './colors.js';
 import { catchDetector } from './crank.js';
-import { beatMiddle } from './hud.js';
+import { HUD_MIDDLE, beatMiddle } from './hud.js';
+import Hud from './Hud.jsx';
 import { createReadiness } from './nano/readiness.js';
 import { preloadNano } from './nano/preload.js';
 import { ROLL, ROLL_AT } from './wake.js';
@@ -40,7 +43,9 @@ const DEV_RUNG = import.meta.env.DEV ? new URLSearchParams(location.search).get(
 // cranking copy with the lamps lit and the car where its roll-in stops (the target); idle: engine off, far back.
 // The smoke is paused at t = 8 s, the cursor hidden, no catch watch.
 // Spec 5F adds scan | lock | assemble | verdict: the HUD's beats frozen in the middle of each (hud.js beatMiddle).
-const HUD_STATES = ['scan', 'lock', 'assemble', 'verdict', 'flip', 'grow', 'hold'];
+// (add-on 2: lock | dissolve | assemble | verdict sit after the transform, wherever the plan puts the lock-on: the stage
+// resolves them, hud.js HUD_MIDDLE)
+const HUD_STATES = ['scan', 'lock', 'dissolve', 'assemble', 'verdict', 'flip', 'grow', 'hold'];
 const LOOKDEV = import.meta.env.DEV && new URLSearchParams(location.search).get('lookdev') === '1'
   ? (() => {
     const st = new URLSearchParams(location.search).get('state');
@@ -50,7 +55,7 @@ const LOOKDEV_HUD = HUD_STATES.includes(LOOKDEV);
 // dev only: &smokeT=180 freezes the look-dev smoke at that time instead of 8 s (the smoke after the page has been open)
 const LOOKDEV_SMOKE_T = Number(import.meta.env.DEV && new URLSearchParams(location.search).get('smokeT')) || 8;
 
-export default function Ignition({ onPair }) {
+export default function Ignition({ onPair, onEnd }) {
   const stage = useStage();
   const { latest, link } = useLive();
   const [arming, setArming] = useState(false);
@@ -86,6 +91,7 @@ export default function Ignition({ onPair }) {
         Object.assign(stage.intro, { smokeT: LOOKDEV_SMOKE_T, debugT: LOOKDEV === 'idle' ? undefined : 8 });
         // the earlier look-dev frames (idle, cranking) are the car as it stands after the roll-in: no HUD on them
         if (LOOKDEV === 'idle' || LOOKDEV === 'cranking') stage.intro.noHud = true;
+        else if (HUD_MIDDLE[LOOKDEV] != null) stage.intro.hudBeat = LOOKDEV;
         else stage.intro.hudT = beatMiddle(LOOKDEV);
       }
       // dev only (spec 5F §5): __ignSeek(t) pins the intro at t seconds after the eyes open: the roll-in ends at
@@ -133,8 +139,27 @@ export default function Ignition({ onPair }) {
     return () => clearInterval(id);
   }, [stage]);
 
+  // the hand-off's announcement ("Dashboard ready"): a polite live region that exists before it speaks
+  const said = useRef(null);
+  useEffect(() => {
+    const el = document.createElement('div');
+    el.className = 'sr-only';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    document.body.appendChild(el);
+    said.current = el;
+    return () => el.remove();
+  }, []);
   const finish = () => {
     root().classList.remove('ign', 'ign-rolled');      // the component stays mounted (it renders nothing): hand back now
+    // spec 5F §6: focus lands on the cockpit's heading and the page says it's ready; the shell shows its alarm banner now
+    const h1 = document.querySelector('h1.ck-title');
+    if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
+    if (said.current) {
+      said.current.textContent = 'Dashboard ready';
+      setTimeout(() => { if (said.current) said.current.textContent = ''; }, 6000);
+    }
+    onEnd?.();
     storage(() => sessionStorage.setItem(HANDOFF.played, '1'));
     const u = new URL(location.href);
     u.searchParams.delete(HANDOFF.param);
@@ -248,6 +273,7 @@ export default function Ignition({ onPair }) {
       <MistDefs />
       <MistFront />
       <p className={`ign-waiting${waiting ? ' is-on' : ''}`} role="status">{waiting ? 'Connecting to the car…' : ''}</p>
+      {hero && <Hud stage={stage} latest={latest} zones={displayZones(latest)} colors={c} />}
       <div className={`ign-ui${hero ? ' is-hero' : ''}`} aria-live="polite">
         <header className="ign-top">
           <div className="ign-brand">Auto<span>Pulse</span></div>
