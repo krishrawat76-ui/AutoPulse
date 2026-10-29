@@ -16,6 +16,9 @@ import { F, MOVE_SCALE, REST_SCALE, ROLE, STRIDE, TURN, ZONES, decodePlan, fillG
 import { ATLAS, circuitAtlas } from './circuitAtlas.js';
 import { NANO, gridTexture, resetNano } from '../../../stage/reveal.js';
 
+/** The turn clock's table R(W): entries (clock.js; the same count there). */
+export const RMAP = 512;
+
 /** The unit cube: 6 faces x 4 corners; `face` 0 top (+z, the outward normal at rest), 1 bottom, 2-5 sides; `fuv` 0..1. */
 function unitCube() {
   const pos = [], fuv = [], face = [], idx = [];
@@ -51,7 +54,10 @@ attribute vec4 iT;      // rest tangent, start
 attribute vec4 iL;      // landing point, turn type
 attribute vec4 iLN;     // landing normal, axis code
 attribute vec4 iMisc;   // zone, seed, landing time, travel time
-uniform float uTime;
+// the two clocks (clock.js): the wave clock W (when a cube starts), the turn clock R (how far a started turn is), and
+// R(W) as a table (R's value when W was w): a turn runs on R from the moment W reached its start
+uniform float uW, uR, uWmax;
+uniform sampler2D uRmap;
 uniform mat4 uVPa, uVPb;
 uniform vec3 uCamA, uCamB;
 varying vec2 vUv;
@@ -61,9 +67,13 @@ varying float vWhich;
 const float PI = 3.14159265;
 float ease(float x) { x = clamp(x, 0.0, 1.0); return x < 0.5 ? 4.0 * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 3.0) / 2.0; }
 vec3 rot(vec3 v, vec3 a, float ang) { float c = cos(ang), s = sin(ang); return v * c + cross(a, v) * s + a * dot(a, v) * (1.0 - c); }
+// the entry at or below w: one the wave clock has already passed when the cube starts (never an empty one)
+float rAt(float w) { return texture2D(uRmap, vec2((floor(clamp(w / uWmax, 0.0, 1.0) * ${RMAP - 1}.0) + 0.5) / ${RMAP}.0, 0.5)).r; }
 void main() {
   float size = iRest.w, role = iN.w, start = iT.w, turn = iL.w, axis = iLN.w;
-  float tau = uTime - start;
+  // the wave clock decides when it starts; once started, the turn runs on the turn clock (wave stretched, turns not)
+  float started = uW - start;
+  float tau = started >= 0.0 ? max(0.0, uR - rAt(start)) : started;
   // how far through its turn, 0..1 (two 90° steps: holding at 0.5 through the pause)
   float k;
   if (turn < 0.5) k = ease(tau / ${TURN.single.toFixed(3)});
@@ -71,7 +81,7 @@ void main() {
     : (tau < ${(TURN.step + TURN.pause).toFixed(3)} ? 0.5 : 0.5 + 0.5 * ease((tau - ${(TURN.step + TURN.pause).toFixed(3)}) / ${TURN.step.toFixed(3)}));
   vec3 N = normalize(iN.xyz), T = normalize(iT.xyz), B = cross(N, T);
   // grow cubes wait (step 3); every other cube shows from a frame before its turn, its top the paint it replaces
-  bool show = role < 0.5 || role > 1.5 ? tau > -0.03 : false;
+  bool show = role < 0.5 || role > 1.5 ? started > -0.03 : false;
   // 1.15x at rest, 0.85x mid-turn (no two turning cubes cut through each other), back to 1.15x as it lands
   float sc = mix(${REST_SCALE.toFixed(3)}, ${MOVE_SCALE.toFixed(3)}, sin(PI * k));
   float sRest = size * ${REST_SCALE.toFixed(3)};
@@ -107,6 +117,7 @@ void main() {
 const COMMON_FRAG = /* glsl */ `
 uniform vec3 uTint, uInk;
 uniform float uFault[${ZONES.length}];
+uniform sampler2D uAtlas;
 varying vec2 vUv;
 varying float vFace, vZone, vSeed, vPulse, vK;
 float faulty() {
@@ -115,11 +126,22 @@ float faulty() {
   for (int i = 0; i < ${ZONES.length}; i++) if (i == z) f = uFault[i];
   return vZone < -0.5 ? 0.0 : f;
 }
-float hash(float x) { return fract(sin(x * 91.3458) * 47453.5453); }`;
+float hash(float x) { return fract(sin(x * 91.3458) * 47453.5453); }
+// this face's circuit: one of the atlas's variants, turned by a multiple of 90°; xy: the face's turned UVs
+vec4 circuit(out vec2 u) {
+  float h = hash(vSeed * 13.0 + vFace * 7.0);
+  float variant = floor(h * ${(ATLAS.cols * ATLAS.rows).toFixed(1)});
+  float turns = floor(hash(h * 31.0 + 1.7) * 4.0);
+  u = vUv - 0.5;
+  for (int i = 0; i < 4; i++) if (float(i) < turns) u = vec2(-u.y, u.x);
+  u += 0.5;
+  vec2 cell = vec2(mod(variant, ${ATLAS.cols.toFixed(1)}), floor(variant / ${ATLAS.cols.toFixed(1)}));
+  return texture2D(uAtlas, (cell + clamp(u, 0.004, 0.996)) / vec2(${ATLAS.cols.toFixed(1)}, ${ATLAS.rows.toFixed(1)}));
+}`;
 
 const SOLID_FRAG = /* glsl */ `
 ${COMMON_FRAG}
-uniform sampler2D uSnapA, uSnapB, uAtlas;
+uniform sampler2D uSnapA, uSnapB;
 varying vec4 vSnap;
 varying float vWhich;
 void main() {
@@ -133,15 +155,8 @@ void main() {
   // a side shows only while its cube turns: before, it is under the skin; after, the skin is glass (look-dev, step 2: on
   // a curved panel the overlapping neighbours' sides poked out of the landed skin as grey metal along every crease)
   if (vK < 0.002 || vK > 0.998) discard;
-  // one of the atlas's variants, turned by a multiple of 90°
-  float h = hash(vSeed * 13.0 + vFace * 7.0);
-  float variant = floor(h * ${(ATLAS.cols * ATLAS.rows).toFixed(1)});
-  float turns = floor(hash(h * 31.0 + 1.7) * 4.0);
-  vec2 u = vUv - 0.5;
-  for (int i = 0; i < 4; i++) if (float(i) < turns) u = vec2(-u.y, u.x);
-  u += 0.5;
-  vec2 cell = vec2(mod(variant, ${ATLAS.cols.toFixed(1)}), floor(variant / ${ATLAS.cols.toFixed(1)}));
-  vec4 tex = texture2D(uAtlas, (cell + clamp(u, 0.004, 0.996)) / vec2(${ATLAS.cols.toFixed(1)}, ${ATLAS.rows.toFixed(1)}));
+  vec2 u;
+  vec4 tex = circuit(u);
   float band = vPulse > 0.0 && vPulse < 1.0 ? exp(-pow((u.x - vPulse) * 7.0, 2.0)) * 3.2 : 0.0;
   float glow = (0.35 + band) * mix(1.0, 1.6, faulty());
   gl_FragColor = vec4(tex.rgb + uTint * tex.a * glow, 1.0);
@@ -149,6 +164,7 @@ void main() {
 
 const GLASS_FRAG = /* glsl */ `
 ${COMMON_FRAG}
+uniform float uHold, uHoldT;
 void main() {
   if (vFace < 0.5 || vFace > 1.5) discard;           // only the bottom: the window
   float e = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
@@ -159,7 +175,19 @@ void main() {
   vec3 ink = mix(uInk, uTint, f);
   // dark glass, ~85 % clear, a faint sheen toward the middle; the edges softly lit
   vec3 col = vec3(0.012, 0.014, 0.018) + 0.02 * (1.0 - e * 2.0) + ink * edge * mix(0.22, 0.6, f);
-  gl_FragColor = vec4(col, mix(0.15, 0.55, edge));
+  float a = mix(0.15, 0.55, edge);
+  // holding (the car loaded slower than the flip): circuits under the glass, a pulse running through them now and then
+  if (uHold > 0.0) {
+    vec2 u;
+    float tr = circuit(u).a;
+    float ph = fract(uHoldT * 0.35 + vSeed * 0.737);
+    float band = exp(-pow((u.x - (ph * 1.6 - 0.3)) * 5.0, 2.0));
+    // (look-dev: at 0.05 + 0.55 the circuits didn't read next to the x-ray's coloured zones)
+    float glow = tr * (0.12 + 1.3 * band) * mix(1.0, 1.6, f) * uHold;
+    col += uTint * glow;
+    a = max(a, glow);
+  }
+  gl_FragColor = vec4(col, a);
 }`;
 
 /** The plan for this paired car (?nanoPlan=75: the 7.5 cm look-dev variant). */
@@ -173,9 +201,10 @@ export async function loadPlan(paired) {
 
 /**
  * The cubes for a decoded plan, in their own scene (drawn after the car, over it: reveal.js hides the paint at each spot
- * once its cube has turned). -> { scene, setTime(t), setColors(tint, faults), setSnapshots(a, b), dispose, plan, hideAt }
+ * once its cube has turned). `atlas`: the circuit atlas (preloaded; else drawn now).
+ * -> { scene, setClock(clock, holdT), setColors(tint, faults), setSnapshots(a, b), dispose, plan, hideAt }
  */
-export function createNano(plan) {
+export function createNano(plan, atlas = circuitAtlas()) {
   const { header, cubes } = plan;
   const n = header.count;
   const geo = unitCube();
@@ -192,9 +221,12 @@ export function createNano(plan) {
   attr('iMisc', ['zone', 'seed', 'landing', 'travel']);
   geo.instanceCount = n;
 
-  const atlas = circuitAtlas();
+  const rmap = new THREE.DataTexture(new Float32Array(RMAP), RMAP, 1, THREE.RedFormat, THREE.FloatType);
+  rmap.minFilter = rmap.magFilter = THREE.NearestFilter;
+  rmap.needsUpdate = true;
   const shared = {
-    uTime: { value: -1 },
+    uW: { value: -1 }, uR: { value: 0 }, uWmax: { value: 6 }, uRmap: { value: rmap },
+    uHold: { value: 0 }, uHoldT: { value: 0 }, uAtlas: { value: atlas },
     uVPa: { value: new THREE.Matrix4() }, uVPb: { value: new THREE.Matrix4() },
     uCamA: { value: new THREE.Vector3() }, uCamB: { value: new THREE.Vector3() },
     uTint: { value: new THREE.Color('#ffffff') }, uInk: { value: new THREE.Color('#EEEAE3') },
@@ -202,7 +234,7 @@ export function createNano(plan) {
   };
   const solid = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: SOLID_FRAG,
-    uniforms: { ...shared, uSnapA: { value: null }, uSnapB: { value: null }, uAtlas: { value: atlas } },
+    uniforms: { ...shared, uSnapA: { value: null }, uSnapB: { value: null } },
   });
   // the glass first, writing the cubes' own depth: the circuit sides of the neighbours just under a landed window (the
   // cubes overlap) stay hidden instead of showing through it as grey metal. It blends over what the car pass drew (the
@@ -255,9 +287,19 @@ export function createNano(plan) {
     root.matrixAutoUpdate = false;
     root.matrixWorldNeedsUpdate = true;
   }
-  function setTime(t) {
-    shared.uTime.value = t;
-    NANO.uNanoT.value = t;
+  /**
+   * The nano clock (clock.js) this frame: the wave clock for the starts, the paint and the reveal; the turn clock and
+   * its table for the turns; `hold` 0..1 and `holdT` (s) for the circuits under the glass while the car holds.
+   */
+  function setClock(clock, hold = 0, holdT = 0) {
+    shared.uW.value = clock.W;
+    shared.uR.value = clock.R;
+    shared.uWmax.value = clock.wmax;
+    rmap.image.data.set(clock.table);
+    rmap.needsUpdate = true;
+    shared.uHold.value = hold;
+    shared.uHoldT.value = holdT;
+    NANO.uNanoT.value = clock.W;
   }
   function setColors(tint, faults) {
     shared.uTint.value.set(tint);
@@ -274,7 +316,7 @@ export function createNano(plan) {
   function detach() { resetNano(); }
   function dispose() {
     resetNano();
-    geo.dispose(); solid.dispose(); glass.dispose(); atlas.dispose(); hideTex.dispose(); revealTex.dispose();
+    geo.dispose(); solid.dispose(); glass.dispose(); atlas.dispose(); hideTex.dispose(); revealTex.dispose(); rmap.dispose();
   }
   /** When the paint at p (the plan's frame) goes: the covering cube's turn end (the JS mirror of the shader). */
   const hideAt = (p) => {
@@ -283,7 +325,7 @@ export function createNano(plan) {
     const g = hideGrid[v[0] + dims[0] * (v[1] + dims[1] * v[2])];
     return g === 0xffff ? null : g / 1000;
   };
-  return { scene, root, plan, attach, sync, setTime, setColors, setSnapshots, detach, dispose, hideAt, count: n };
+  return { scene, root, plan, attach, sync, setClock, setColors, setSnapshots, detach, dispose, hideAt, count: n };
 }
 
 export { decodePlan };

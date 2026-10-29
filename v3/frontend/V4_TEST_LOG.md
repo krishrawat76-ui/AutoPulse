@@ -781,3 +781,33 @@ the secondary check; the SUV and pickup are left as they are.
 - **Not yet:** move / fold travel and grow cubes (step 3), the dissolve and the hand-off (step 4), fps (step 5; the cube
   counts are 4,770 / 2,823 for the coupé).
 - **Checks:** `npm test` 122 / 122, typecheck, build, `e2e/loader.mjs --checks` OK.
+
+### Add-on 2: adaptive timing (30 Oct 2026)
+Krish: preload during the intro; one clock at an adaptive rate; stretch the wave, not the turns; never stall.
+- **Preload** (`nano/preload.js`, `nano/readiness.js`): from the moment the intro registers (during the hold, the crank,
+  the eyes and the roll-in) the plan and the circuit atlas load for the paired car; the stage marks the x-ray car built,
+  the page the first live data and the cockpit mounted and measured (its title and the four car chips laid out). Measured on
+  this laptop (dev server, ms after the intro started; `e2e/nano-timing.mjs`, three runs): the atlas 85-95, the plan
+  106-129, the first live data 215-238, the cockpit 223-296, the x-ray car 554 / 2,177 / 2,276 (the slowest, and the most
+  variable). All of it is in long before the flip starts (~6 s in, with `?ignEyes=1`), so the flip plays at full speed.
+- **One clock** (`nano/clock.js`): a rate r eased toward a target (time constant 0.4 s, never a jump) = designed time left
+  until the lock-on (the plan's last landing + 0.1 s, 1.6-2.2 s) / the loading time still expected (each pending item's
+  usual time left, an overdue one another 0.75 s each time), clamped 0.4-1; loaded: 1. Two clocks from it: the wave clock
+  W at r (cube starts, the orbit, the reveal and paint grids, the fog, the lamp glows; the dissolve in step 4), the turn
+  clock R at √r (a 0.24 s turn becomes at most 0.38 s). A cube's turn runs on R from R's value when W reached its start (a
+  table R(W) the shader reads, only from entries W has passed: a turn in flight never jumps or runs back).
+- **Never stall:** past the designed end with loading not done, W stops: the landed glass car holds, circuit pulses run
+  under the glass, the camera drifts ±3° (both easing in and out); after 8 s a quiet "Connecting to the car…" shows; Skip
+  and Esc work throughout. When loading is done the rate eases back to 1.
+- **Measured** (`?nanoSlow=` dev: the loading finishes that long after the roll-in stops):
+  - ready early: r = 1.0 throughout, the designed version (`timing-coupe.json`);
+  - 4 s late: r settles at 0.40 at once, the wave reaches the designed end at 4.0 s as the loading ends, no hold, r eases
+    back to 1.0 over ~1 s, the biggest change in any 100 ms 0.13 (`timing-coupe-slow4000.*`);
+  - 14 s late: held 4.05-13.91 s, "Connecting to the car…" from 12 s, resumed smoothly (`timing-coupe-slow14000.*`).
+- **The calmer base version** for comparison (`?nanoRate=0.5`: the same transform at a steady half rate, ~4 s; turns
+  x1.41, 0.34 s): `compare-length-coupe.png` (2 s above, 4 s below, frame for frame), and recordings of real runs
+  `run-default.webm`, `run-calm.webm`, `run-slow-hold.webm`.
+- **Checks:** `npm test` 130 / 130 (8 new in `tests/ignitionClock.test.js`: the target, the easing, ready early, the
+  stretch bound, no turn running back as r changes, the hold, the seek, the readiness estimate), typecheck, build, loader
+  checks OK.
+- **Note:** the circuits under the glass while holding are subtle at 15-20 px a cube; easy to strengthen if wanted.

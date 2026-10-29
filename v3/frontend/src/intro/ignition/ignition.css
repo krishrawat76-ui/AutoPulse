@@ -24,6 +24,11 @@ html.ign-lookdev, html.ign-lookdev * { cursor: none !important; }
 .ign-ui a:hover { color: #FFFFFF; }
 .ign-top, .ign-copy, .ign-control { transition: opacity .7s ease; }
 .ign-ui.is-hero .ign-top, .ign-ui.is-hero .ign-copy, .ign-ui.is-hero .ign-control { opacity: 0; }
+/* the car held for the loading past 8 s (add-on 2, adaptive timing): a quiet line under it; Skip and Esc still work */
+.ign-waiting { position: fixed; left: 0; right: 0; bottom: 9vh; z-index: 31; margin: 0; text-align: center; pointer-events: none;
+  font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; color: #8A8A8A;
+  opacity: 0; transition: opacity .8s ease; }
+.ign-waiting.is-on { opacity: 1; }
 .ign-top { position: absolute; top: 28px; left: 52px; right: 52px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .ign-brand { font-weight: 600; font-size: 15px; letter-spacing: -.01em; color: #FFFFFF; }
 .ign-brand span { font-weight: 400; color: #9A9A9A; }
