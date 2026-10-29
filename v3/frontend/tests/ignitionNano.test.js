@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import {
   CUBE, F, FLY, MAX_CHILDREN, MAX_STEPS, MOVE_SCALE, REST_SCALE, ROLE, ROLL_STEP, STAY_WIDTHS, STRIDE, TURN, decodePlan,
-  encodePlan, fillGrid, gridAt, growFront, growLanding, pairGreedy, poisson, revealAt, rng, roleOf, rollPath, spacingFor,
+  encodePlan, facing, fillGrid, gridAt, growFront, growLanding, pairGreedy, poisson, revealAt, rng, roleOf, rollPath, spacingFor,
   turnTime, waveTime,
 } from '../src/intro/ignition/nano/planCore.js';
 
@@ -194,3 +194,20 @@ for (const paired of ['sedan', 'coupe']) {
     else assert.ok(n.stay > 0.6 * (n.stay + n.fold + n.move), 'most of the coupé\'s cubes simply turn');
   });
 }
+
+test('a stay cube lands with the paired skin turned to its own side (no dark top facing out)', () => {
+  assert.deepEqual(facing([0, 1, 0], [0, -0.8, 0.6]), [-0, 0.8, -0.6]);
+  assert.deepEqual(facing([0, 1, 0], [0, 0.8, 0.6]), [0, 0.8, 0.6]);
+  // and in every built plan: no stay cube lands facing against its own normal
+  for (const car of ['coupe', 'sedan', 'suv', 'pickup', 'hatchback']) {
+    const file = `public/intro/nano/plan-coupe-${car}.bin`;
+    if (!existsSync(file)) continue;
+    const b = readFileSync(file);
+    const { header, cubes } = decodePlan(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    for (let i = 0; i < header.count; i++) {
+      const g = (k) => cubes[i * STRIDE + F[k]];
+      if (g('role') !== ROLE.stay) continue;
+      assert.ok(g('nx') * g('lnx') + g('ny') * g('lny') + g('nz') * g('lnz') >= 0, `${car} cube ${i}`);
+    }
+  }
+});

@@ -104,6 +104,17 @@ export function roleOf(d, size) {
   return Math.abs(d) < STAY_WIDTHS * size ? ROLE.stay : ROLE.fold;
 }
 
+/**
+ * The paired skin's normal at a stay cube's landing, turned to the cube's own side (`n`: the cube's outward normal). A
+ * sample's normal is only "away from the car's middle", which a pillar, a windscreen or an inner panel gets backwards;
+ * landed on it unturned, the cube's dark top (the coupé's paint) faced out and its glass in: a black block (step 4 fix).
+ */
+export function facing(n, qn) {
+  return n[0] * qn[0] + n[1] * qn[1] + n[2] * qn[2] < 0 ? [-qn[0], -qn[1], -qn[2]] : qn;
+}
+/** A landing a stay cube prefers: its (turned) normal within 60° of the cube's own. */
+export const AGREE = 0.5;
+
 /** A paired-car point grows a cube when the paired car lies outside the coupé there by more than one cube. */
 export const growsAt = (dOutside, size) => dOutside > size;
 
