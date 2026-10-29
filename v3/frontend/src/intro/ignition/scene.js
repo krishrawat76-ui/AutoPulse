@@ -28,7 +28,8 @@ import { OUTLINE_URL, createImageLamps } from './imageLamps.js';
 import { createCut, isZonePart, loadZone, measureZone, zoneMeasures } from './lampZone.js';
 import { createSmoke } from './smoke.js';
 import { nanoDebug } from './nano/debugView.js';
-import { createNano, loadPlan } from './nano/nano.js';
+import { createNano } from './nano/nano.js';
+import { preloadNano, takeAtlas } from './nano/preload.js';
 import { NANO, patchPaint } from '../../stage/reveal.js';
 import { straightenFrontWheels, wheelSpinner } from './wheels.js';
 import { approach, emergeAt, ringFill } from './wake.js';
@@ -354,10 +355,11 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
       if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(patchPaint);
     });
   }).then(() => {
-    // the nano flip's plan for this paired car; without one the HUD falls back to the scan line (spec §9)
+    // the nano flip's plan for this paired car (preloaded since the intro started: preload.js); without one the HUD
+    // falls back to the scan line (spec §9)
     if (!type) return;
-    return loadPlan(type).then((plan) => {
-      nano = createNano(plan);
+    return preloadNano(type).plan.then((plan) => {
+      nano = createNano(plan, takeAtlas());
       cubePass.mainScene = nano.scene;
       if (import.meta.env?.DEV) console.info('[ignition] nano', type, nano.count, 'cubes', JSON.stringify(plan.header.counts));
     }, (e) => console.warn('nano plan failed to load; the scan line instead', e));
@@ -401,15 +403,15 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
     nano.setSnapshots(snaps[0], snaps[1]);
   }
   /**
-   * The flip at time t (seconds since the roll-in stopped; null: not running), in the health colour (`tint`) with these
-   * zones faulty (`faults`: { zone: true }).
+   * The flip on the nano clock (clock.js; null: not running), in the health colour (`tint`) with these zones faulty
+   * (`faults`: { zone: true }); `hold` 0..1 and `holdT` (s): the car holding for the loading.
    */
-  function nanoAt(t, W, H, tint, faults) {
+  function nanoAt(clock, W, H, tint, faults, hold = 0, holdT = 0) {
     if (!nano) return;
-    if (t == null) { NANO.uNanoOn.value = 0; cubePass.enabled = false; return; }
+    if (clock == null) { NANO.uNanoOn.value = 0; cubePass.enabled = false; return; }
     if (!snaps) { car.updateMatrixWorld(); nano.attach(car); takeSnapshots(W, H); }
     nano.sync(car);
-    nano.setTime(t);
+    nano.setClock(clock, hold, holdT);
     nano.setColors(tint ?? '#ffffff', faults);
     NANO.uNanoOn.value = 1;
     cubePass.enabled = true;
@@ -463,6 +465,12 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
     // the nano flip's orbit (the car has stopped by then), else the roll-in's pose
     if (k > 0 && back === 0) orbitPose(F, ly, W, H, k, orbitSign, pose);
     else cameraPose(F, ly, W, H, { back, orbitDeg: ORBIT }, pose);
+    // holding for the loading (the flip done before the car is): the camera drifts slowly, a few degrees to and fro
+    // (S.driftK eases in and out, so the camera never jumps when the hold starts or ends)
+    if (S?.driftK > 0) {
+      const ang = (3 * Math.PI / 180) * Math.sin(S.drift * 0.35) * S.driftK;
+      pose.pos.sub(pose.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(pose.target);
+    }
     pose.fov = FOV;
     pose.sx = W / 2;
     pose.sy = LAMP_LINE * H;
@@ -594,6 +602,8 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
   return {
     ready, update, render, setSize, lampsOnScreen, frame, scan, scanSpan, setGlows, rolled: () => rolling === 2, detach, dispose,
     hasNano: () => !!nano, nanoAt, nanoHideAt: (p) => nano?.hideAt(p) ?? null, nanoPlan: () => nano?.plan.header ?? null,
+    /** The designed transform's end on the wave clock: the lock-on (the last landing + 0.1 s, between 1.6 and 2.2 s). */
+    nanoHoldAt: () => (nano ? Math.min(2.2, Math.max(1.6, nano.plan.header.lastLanding + 0.1)) : 1.6),
     /** The cubes' shaders, compiled before the clock starts (they are drawn by their own pass, outside the scene). */
     compileNano: () => (nano ? (gl.compileAsync ? gl.compileAsync(nano.scene, camera) : gl.compile(nano.scene, camera)) : null),
     setMaskXray: (root) => { maskXray = root; },

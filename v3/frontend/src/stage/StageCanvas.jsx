@@ -11,6 +11,7 @@ import { createIntro } from '../intro/introScene.js';
 import { createIgnition } from '../intro/ignition/scene.js';
 import { applyMatch, matchFootprint } from '../intro/ignition/footprint.js';
 import { fogLevel, lampGlow, orbitAt, scanU } from '../intro/ignition/hud.js';
+import { createClock, targetRate } from '../intro/ignition/nano/clock.js';
 import { DEBUG } from '../lib/debugFlags.js';
 import { MAX_DPR } from '../lib/engine.js';
 import { mark } from '../lib/timing.js';
@@ -90,7 +91,13 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
         if (cur) { cur.target = 0; entry.alpha = 0; }
         list.push(entry);
       }
-      built.ready.then(() => { mark('outlines'); store.wake(); });
+      built.ready.then(() => {
+        mark('outlines');
+        // the launch intro waits for the x-ray car (its readiness, Krish's adaptive timing)
+        store.xrayAt = performance.now();
+        store.intro?.readiness?.mark('xray', store.xrayAt);
+        store.wake();
+      });
       store.wake();
     }, (e) => { if (e?.name !== 'AbortError') console.warn('car model failed to load', e); });
     return () => { dead = true; };
@@ -323,8 +330,44 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     root.scale.setScalar(1);
     root.updateMatrixWorld(true);
   }
-  /** Seconds since the roll-in stopped (the HUD's clock), or null before. S.hudT pins it (dev, e2e). */
-  const hudClock = (S, now) => (S.noHud ? null : S.hudT ?? (S.hud ? (now - S.hud.t0) / 1000 : null));
+  /**
+   * The nano clock (clock.js, Krish's adaptive timing), from the moment the roll-in stops; null before. Its rate eases
+   * toward the designed time left / the loading time left (readiness.js); loaded: 1. The wave clock W drives everything
+   * time-based; it stops at the designed end (`holdAt`) while loading isn't done: the car holds, the camera drifts, and
+   * after 8 s 'waiting' is sent (the page says it's connecting). S.hudT pins it (dev, e2e), at S.nanoRate if set.
+   */
+  function tickClock(I, S, now) {
+    if (S.noHud) return null;
+    if (S.hudT != null) {
+      I.clock ??= createClock();
+      return I.clock.seek(S.hudT, S.nanoRate ?? 1);
+    }
+    if (!S.hud) return null;
+    const holdAt = I.ctl.nanoHoldAt?.() ?? 1.6;
+    let left = S.readiness ? S.readiness.left(now) : 0;
+    let ready = S.readiness ? S.readiness.ready() : true;
+    // dev ?nanoSlow=ms: pretend the loading finishes that long after the roll-in stops (look-dev of the stretch and hold)
+    if (S.nanoSlow) {
+      const rest = (S.hud.t0 + S.nanoSlow - now) / 1000;
+      if (rest > 0) { ready = false; left = Math.max(left, rest); }
+    }
+    if (!I.clock) {
+      I.clock = createClock({ r: S.nanoRate ?? targetRate(holdAt, ready ? 0 : left) });
+      I.clockLast = now;
+    }
+    const c = I.clock;
+    const dt = Math.min(0.1, Math.max(0, (now - I.clockLast) / 1000));
+    I.clockLast = now;
+    c.step(dt, S.nanoRate ?? targetRate(holdAt - c.W, ready ? 0 : left), ready ? null : holdAt);
+    // the hold: its time, and how far it has eased in (out again once loading is done)
+    if (c.holding) S.holdSince ??= now; else S.holdSince = null;
+    S.drift = S.holdSince != null ? (now - S.holdSince) / 1000 : S.drift ?? 0;
+    S.driftK = (S.driftK ?? 0) + ((c.holding ? 1 : 0) - (S.driftK ?? 0)) * (1 - Math.exp(-dt / (c.holding ? 0.8 : 0.4)));
+    if (c.holding && S.drift > 8 && !S.waiting) { S.waiting = true; S.emit?.('waiting'); }
+    if (!c.holding && S.waiting) { S.waiting = false; S.emit?.('resumed'); }
+    S.clockState = { W: c.W, R: c.R, r: c.r, holding: c.holding, left, ready };
+    return c;
+  }
 
   /** The zones the dashboard shows as faulty now ({ zone: true }): their cubes glow brighter. */
   const faultyZones = () => {
@@ -334,8 +377,9 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
   };
 
   /** One HUD frame (spec 5F): the nano flip (add-on 2), or the scan line without a plan; the lamp glows, the fog. */
-  function hudFrame(I, S, cur, ht, W, H) {
+  function hudFrame(I, S, cur, clk, W, H) {
     const built = cur.built;
+    const ht = clk ? clk.W : null;
     if (!I.ready || !I.xray || ht == null) {
       applyLayers(built, 0, 0, 0);                      // the x-ray car waits, hidden
       I.ctl.scan(null);
@@ -347,7 +391,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
       // the cubes turn, the paint goes under them, the x-ray shows through their glass as they land (reveal.js)
       if (!I.nanoOn) { clipCar(built, null); I.ctl.setMaskXray(built.root); I.nanoOn = true; }
       I.ctl.scan(null);
-      I.ctl.nanoAt(ht, W, H, S.colors?.tube, faultyZones());
+      I.ctl.nanoAt(clk, W, H, S.colors?.tube, faultyZones(), S.driftK ?? 0, S.drift ?? 0);
       camera.getWorldPosition(camWorld);
       built.silhouettes.forEach((sil) => sil.update(camWorld));
       applyLayers(built, 0, 1, 0.5 + 0.5 * Math.sin(clock.current * 4));
@@ -400,8 +444,11 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
       ctlr.setSize(W, H);
       setIntroOn(true);
     }
-    const ht0 = hudClock(S, now);
-    S.fog = ht0 == null ? 1 : fogLevel(ht0);            // the fog platform fades away as the scan goes (0 by 1.4 s)
+    // the HUD starts the moment the roll-in stops; from then on one clock (the nano clock's W) times everything
+    if (!S.noHud && S.hud == null && S.hudT == null && I.ctl.rolled()) { S.hud = { t0: now }; S.emit?.('hud'); }
+    const clk = I.ready ? tickClock(I, S, now) : null;
+    const ht0 = clk ? clk.W : null;
+    S.fog = ht0 == null ? 1 : fogLevel(ht0);            // the fog platform fades away as the flip goes (0 by 1.4 s)
     // the nano flip's orbit: front-on -> three-quarter over 0.10-1.80 s (add-on 2 §8), ease-in-out
     S.orbitK = ht0 != null && I.ctl.hasNano() && !S.scanFallback ? orbitAt(ht0) : undefined;
     const r = I.ctl.update(now, W, H, S);
@@ -411,9 +458,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     camera.lookAt(r.target);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    // the HUD starts the moment the roll-in stops
-    if (!S.noHud && S.hud == null && S.hudT == null && I.ctl.rolled()) { S.hud = { t0: now }; S.emit?.('hud'); }
-    hudFrame(I, S, cur, hudClock(S, now), W, H);
+    hudFrame(I, S, cur, clk, W, H);
     S.screen = I.ctl.lampsOnScreen(W, H);               // the lamps on screen (e2e frames and the HUD's anchors)
     return true;
   }

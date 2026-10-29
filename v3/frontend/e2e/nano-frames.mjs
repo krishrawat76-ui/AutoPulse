@@ -39,7 +39,8 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
-const q = `intro=ignition&lookdev=1&state=flip&ignRung=${RUNG}${PLAN ? `&nanoPlan=${PLAN}` : ''}${HOLES ? '&nanoholes=1' : ''}`;
+// --extra '&nanoRate=0.5': more dev parameters (a steady rate: the calmer base version)
+const q = `intro=ignition&lookdev=1&state=flip&ignRung=${RUNG}${PLAN ? `&nanoPlan=${PLAN}` : ''}${HOLES ? '&nanoholes=1' : ''}${arg('--extra', '')}`;
 await page.goto(`${BASE}/dashboard?${q}`, { waitUntil: 'domcontentloaded' });
 await page.addStyleTag({ content: `.ign-ui,.ign-front${HOLES ? ',.ign-room,.ign-mist,body::before' : ''}{opacity:0!important}` });
 await page.waitForFunction(() => window.__stage?.intro?.screen?.lamps?.length === 2 && window.__ignSeek, null, { timeout: 120000 });

@@ -20,6 +20,8 @@ import { lastCar } from '../Intro.jsx';
 import { ignitionColors } from './colors.js';
 import { catchDetector } from './crank.js';
 import { beatMiddle } from './hud.js';
+import { createReadiness } from './nano/readiness.js';
+import { preloadNano } from './nano/preload.js';
 import { ROLL, ROLL_AT } from './wake.js';
 import { MistDefs, MistFront } from './Mist.jsx';
 import './ignition.css';
@@ -54,6 +56,7 @@ export default function Ignition({ onPair }) {
   const [arming, setArming] = useState(false);
   const [over, setOver] = useState(false);
   const [hero, setHero] = useState(LOOKDEV_HUD);        // the overlay steps aside while the car rolls in (and for the HUD)
+  const [waiting, setWaiting] = useState(false);      // the flip is done, the car is held for the loading (> 8 s)
   // hold | cranking (start sent) | refused (this screen may not start it) | failed (no catch in 8 s) | caught
   const [phase, setPhase] = useState(LOOKDEV && LOOKDEV !== 'idle' ? 'cranking' : 'hold');
   const armT = useRef(null);
@@ -67,6 +70,18 @@ export default function Ignition({ onPair }) {
   useState(() => {
     if (stage) {
       stage.intro = { kind: 'ignition', phase: 'hold', finished: false, reduced: reducedMotion(), emit: (n) => handlers.current(n) };
+      // what the nano flip waits for before the hand-off, timed from now (readiness.js; the x-ray car may be in already)
+      const t0 = performance.now();
+      stage.intro.readiness = createReadiness(t0);
+      if (stage.xrayAt != null) stage.intro.readiness.mark('xray', Math.max(t0, stage.xrayAt));
+      if (import.meta.env.DEV) {
+        // dev: ?nanoRate=0.5 plays the flip at a steady rate (a calmer base version); ?nanoSlow=6000 pretends the loading
+        // finishes that long after the roll-in stops (the stretch and the hold)
+        const q = new URLSearchParams(location.search);
+        if (q.has('nanoRate')) stage.intro.nanoRate = Number(q.get('nanoRate'));
+        if (q.has('nanoSlow')) stage.intro.nanoSlow = Number(q.get('nanoSlow'));
+        window.__nanoReady = () => ({ ...stage.intro?.readiness?.report(), clock: stage.intro?.clockState });
+      }
       if (LOOKDEV) {
         Object.assign(stage.intro, { smokeT: LOOKDEV_SMOKE_T, debugT: LOOKDEV === 'idle' ? undefined : 8 });
         // the earlier look-dev frames (idle, cranking) are the car as it stands after the roll-in: no HUD on them
@@ -98,6 +113,26 @@ export default function Ignition({ onPair }) {
     return () => { clearTimeout(armT.current); root().classList.remove('ign', 'ign-rolled'); };
   }, []);
 
+  // the nano flip's loading starts now, during the hold, the crank, the eyes and the roll-in (Krish): the plan and the
+  // circuit atlas for the paired car (again if the live link names another car), the first live data, the cockpit
+  // mounted under the intro and measured (its boxes are laid out though hidden)
+  const pairedType = latest?.vehicle?.car_type ?? link.vehicle?.car_type ?? lastCar();
+  useEffect(() => {
+    const R = stage?.intro?.readiness;
+    preloadNano(pairedType, (item) => R?.mark(item, performance.now()));
+  }, [pairedType, stage]);
+  useEffect(() => { if (latest) stage?.intro?.readiness?.mark('live', performance.now()); }, [latest, stage]);
+  useEffect(() => {
+    const R = stage?.intro?.readiness;
+    if (!R) return undefined;
+    const measured = () => {
+      const boxes = [document.querySelector('.ck-title'), ...document.querySelectorAll('.car-chip')];
+      return boxes.length > 1 && boxes.every((el) => el && el.getBoundingClientRect().width > 0);
+    };
+    const id = setInterval(() => { if (measured()) { R.mark('cockpit', performance.now()); clearInterval(id); } }, 100);
+    return () => clearInterval(id);
+  }, [stage]);
+
   const finish = () => {
     root().classList.remove('ign', 'ign-rolled');      // the component stays mounted (it renders nothing): hand back now
     storage(() => sessionStorage.setItem(HANDOFF.played, '1'));
@@ -117,6 +152,9 @@ export default function Ignition({ onPair }) {
   };
   handlers.current = (name) => {
     if (name === 'skipped' || name === 'done') finish();
+    // the car is held for the loading past 8 s: a quiet line says so (Skip still works); gone when it moves on
+    if (name === 'waiting') setWaiting(true);
+    if (name === 'resumed') setWaiting(false);
     if (name === 'ready') {
       ready.current = true;
       if (pendingEyes.current) openEyes();
@@ -209,6 +247,7 @@ export default function Ignition({ onPair }) {
     <>
       <MistDefs />
       <MistFront />
+      <p className={`ign-waiting${waiting ? ' is-on' : ''}`} role="status">{waiting ? 'Connecting to the car…' : ''}</p>
       <div className={`ign-ui${hero ? ' is-hero' : ''}`} aria-live="polite">
         <header className="ign-top">
           <div className="ign-brand">Auto<span>Pulse</span></div>
