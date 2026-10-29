@@ -20,8 +20,9 @@ The approved plan: `C:\Users\KRISH\.claude\plans\yeah-the-second-problem-whimsic
 | Add-on 2 step 2: stay cubes, snapshot tops, circuit sides, glass bottoms, the turn, the reveal, the orbit | done | `282fb6c` |
 | Adaptive timing (preload, one clock, stretch the wave not the turns, never stall) | done | `40883d4` |
 | Krish's decisions + the coupé polish (7.5 cm, 4 s default, wave from the headlights, aligned turn axes, silhouette shrink) | done | `9df6a7b` |
-| **Add-on 2 step 4 for the coupé: hold, dissolve, 5F lock-on, assemble, verdict, hand-off** | **next** | |
-| Add-on 2 step 5 for the coupé: fallbacks, clean-up, checks | after step 4 | |
+| Fix: dark blocks on the non-coupé x-ray (flipped stay landings), lamp glows on the real lamps | done | `9c0fad2` |
+| Add-on 2 step 4 for the coupé: hold, dissolve, 5F lock-on, assemble, verdict, hand-off | done | (step 4 commit) |
+| **Add-on 2 step 5 for the coupé: fallbacks, clean-up, checks** | **next** | |
 | Add-on 2 step 3: grow, fold, move travel (the sedan and the other cars) | last (the demo car is the coupé) | |
 | 5F §3 the other flows, §4 clean-up and memory, §6 final checks and recordings, Launch -> ignition | after the add-on | |
 
@@ -134,15 +135,8 @@ OneDrive with EBUSY; `docs/`, `scripts/`, `e2e/` are ignored).
 
 ## Open issues
 
-1. **NEW: the x-ray lamp glows float in the air on non-coupé cars** (a red ball beside the hatchback, above the pickup's
-   roof). The glows sit at `geometryOf(...).lamps` (`carModel.js lampPair`: the `LightFront` meshes' centres in front of the
-   car's middle, else a front-corner guess) mapped through the footprint match (`StageCanvas hudFrame` -> `scene.setGlows`).
-   For cars whose `LightFront` meshes aren't found (or are grouped differently) the fallback guess lands off the body. Fix:
-   take the paired model's real lamp positions (check each GLB's LightFront meshes / names; per-type table if needed), and
-   **hide the glows when the lamps can't be found** instead of guessing.
-2. **Hand-off look (step 4):** the intro draws the x-ray without the dashboard's depth fog and through bloom + ACES, so it is
-   brighter (the punctured tyre reads as a solid red block in the intro, faint on the dashboard). Ramp fog / bloom / exposure
-   during the assemble swing and pixel-diff the final frame against the dashboard (Krish's requirement).
+1. (fixed) the floating lamp glows: `carGeometry.lampPair` from the lamp vertices, no glow where a model has none.
+2. (fixed in step 4) the hand-off look: crossfade to the dashboard's own drawing over the swing; pixel diff 0.04-0.14 / 255.
 3. **coupé -> sedan / others (step 3):** move travel, fold and grow motion aren't implemented in the shader yet (grow cubes
    hidden, move/fold turn in place); the holes check must then count the paired car's silhouette part by part as it is due.
 4. **SUV / pickup:** much bigger than the coupé: many moves / flights, 100 unreached places on the SUV's tail (left as is).
@@ -150,17 +144,15 @@ OneDrive with EBUSY; `docs/`, `scripts/`, `e2e/` are ignored).
 6. **fps** not measured yet (step 5); Safari can't run on this Windows laptop (deliver `e2e/safari.mjs`-style script only).
 7. The Skip link fades with the overlay during the roll-in and the flip (approved look) but stays clickable; Esc always works.
 8. `e2e/intro-check.mjs` (the old v4 intro) still fails at step 2 on this laptop, as before 5F.
-9. The vehicle node is currently set to the **coupé, ignition off**, and reports faults (the x-ray zones show violet / red);
+9. The vehicle node was set to the **SUV**, then had its engine started mid-session (knock), and reports faults (the x-ray zones show violet / red);
    the e2e scripts rewrite the car type in their own browser only, never on the node.
+10. The dashboard's garage light boots at the hand-off (during the verdict): 5F says no overhead light during the reveal;
+   ask Krish, easy to hold it until `done`.
 
 ## Next action
 
-**Step 4 for the coupé** (plan file, "Step 4"): `hud.js` beats re-timed on the nano clock (lock-on at max(1.6, last landing
-+ 0.1) capped 2.2 designed, i.e. ~3.2-4.4 s real at the 0.5 base); the landed cubes hold through the lock-on; at assemble
-they dissolve nose -> tail over 0.3 s (designed) with `NANO.uNanoForce` forcing the x-ray fully revealed and the last paint
-gone; the camera swings from the orbit's end to the dashboard's turntable (the old intro's D6 glide recipe in
-`StageCanvas.introFrame`, seeded from the ignition camera); bring in the depth fog and ramp bloom / exposure to the
-dashboard's during that swing; then 5F's lock-on brackets + live labels (`hudParts.js`, `Hud.jsx`; engine label rules
-above), FLIP into the real cockpit chips (Fuel chip -> fuel level), panels in a 60 ms stagger, verdict headline in the rung
-colour, the hand-off (`done`, focus `h1.ck-title`, aria-live "Dashboard ready", the alarm banner), and the pixel diff of the
-final frame against the dashboard. Then step 5, then step 3.
+**Step 5 for the coupé:** short version (second visit: the plan at 2x, grow -> fly), reduced motion (5F cross-fade, no
+cubes), the performance fallback (average frame > 22 ms for 1 s during the transform -> the scan line for the rest), Skip
+at every beat; dispose of everything after the hand-off and check `renderer.info.memory` (before the intro, at the end of
+the roll-in, 5 s after the hand-off; 10 re-entries without growth); the final checks and recordings in white, amber and
+red; the lowest 1 s fps. Then step 3 (grow, fold, the sedan's travel).

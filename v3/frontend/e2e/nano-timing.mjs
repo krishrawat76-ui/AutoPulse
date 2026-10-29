@@ -3,7 +3,9 @@
 //     atlas, the cockpit mounted and measured, the first live data;
 //   - the nano clock every 100 ms (the rate r, the wave clock W, holding or not), from the roll-in's stop;
 //   - frames at a few moments, and whether "Connecting to the car…" shows.
-//   node e2e/nano-timing.mjs [--car coupe] [--slow 4000] [--secs 9] [--out ../docs/5f/nano-flip] [--name timing]
+//   - (step 4) the hand-off: when the stage hands over and the intro is done, where focus lands, what the live region
+//     says, when the alarm banner alerts;
+//   node e2e/nano-timing.mjs [--car coupe] [--rung none|warning|critical] [--slow 4000] [--secs 9] [--out ../docs/5f/nano-flip] [--name timing]
 // --slow: ?nanoSlow (dev): the loading pretends to finish that long after the roll-in stops (the stretch and the hold).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +17,7 @@ const BASE = arg('--base', 'http://localhost:5173');
 const CAR = arg('--car', 'coupe');
 const SLOW = Number(arg('--slow', 0));
 const SECS = Number(arg('--secs', 9));
+const RUNG = arg('--rung', 'none');
 const OUT = path.resolve(arg('--out', '../docs/5f/nano-flip'));
 const NAME = arg('--name', `timing-${CAR}${SLOW ? `-slow${SLOW}` : ''}`);
 fs.mkdirSync(OUT, { recursive: true });
@@ -34,7 +37,7 @@ await page.routeWebSocket(/\/api\/ws\/live/, (ws) => {
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const t0 = Date.now();
-await page.goto(`${BASE}/dashboard?intro=ignition&ignEyes=1&ignRung=none${SLOW ? `&nanoSlow=${SLOW}` : ''}${EXTRA}`, { waitUntil: 'domcontentloaded' });
+await page.goto(`${BASE}/dashboard?intro=ignition&ignEyes=1&ignRung=${RUNG}${SLOW ? `&nanoSlow=${SLOW}` : ''}${EXTRA}`, { waitUntil: 'domcontentloaded' });
 // the HUD starts when the roll-in stops (the eyes open 1.2 s after the car is in, the roll-in takes 4.7 s)
 await page.waitForFunction(() => window.__stage?.intro?.hud, null, { timeout: 120000 });
 const log = [];
@@ -44,8 +47,14 @@ const start = Date.now();
 while ((Date.now() - start) / 1000 < SECS) {
   const s = await page.evaluate(() => {
     const S = window.__stage.intro;
+    const said = [...document.querySelectorAll('.sr-only[role="status"]')].map((e) => e.textContent).join('|');
     return { t: (performance.now() - S.hud.t0) / 1000, ...S.clockState, waiting: !!S.waiting,
-      text: document.querySelector('.ign-waiting')?.textContent ?? '' };
+      text: document.querySelector('.ign-waiting')?.textContent ?? '', hudH: S.hudH, handed: !!S.handPose, finished: !!S.finished,
+      focus: document.activeElement?.matches?.('h1.ck-title') ? 'h1.ck-title' : document.activeElement?.tagName, said,
+      alert: !!document.querySelector('.banner[role="alert"]'), ign: document.documentElement.classList.contains('ign'),
+      // a cockpit chip showing before its HUD label has landed on it (during the intro)
+      chipEarly: document.documentElement.classList.contains('ign') && [...document.querySelectorAll('.car-chip[data-chip]')].some((c) =>
+        Number(getComputedStyle(c).opacity) > 0.05 && !(document.documentElement.dataset.ignLanded ?? '').split(' ').includes(c.dataset.chip)) };
   });
   log.push(s);
   if (want.length && s.t >= want[0]) { shots.push({ t: want.shift(), img: await page.screenshot() }); }
@@ -69,7 +78,10 @@ console.table(rows);
 const firstHold = log.find((s) => s.holding), lastHold = [...log].reverse().find((s) => s.holding);
 const minR = Math.min(...log.map((s) => s.r ?? 1));
 const maxStep = Math.max(...log.slice(1).map((s, i) => Math.abs((s.r ?? 1) - (log[i].r ?? 1))));
-const summary = { car: CAR, slow: SLOW, ready, minRate: Math.round(minR * 1000) / 1000, maxRateStepPer100ms: Math.round(maxStep * 1000) / 1000,
+const at = (f) => { const s = log.find(f); return s ? Math.round(s.t * 100) / 100 : null; };
+const handoff = { handedAt: at((s) => s.handed), doneAt: at((s) => s.finished), focusOnHeadingAt: at((s) => s.focus === 'h1.ck-title'),
+  dashboardReadyAt: at((s) => /Dashboard ready/.test(s.said)), alertBannerAt: at((s) => s.alert), alertDuringHud: log.some((s) => s.alert && !s.finished), chipBeforeLanding: log.some((s) => s.chipEarly) };
+const summary = { car: CAR, rung: RUNG, slow: SLOW, handoff, ready, minRate: Math.round(minR * 1000) / 1000, maxRateStepPer100ms: Math.round(maxStep * 1000) / 1000,
   hold: firstHold ? { from: Math.round(firstHold.t * 100) / 100, to: Math.round(lastHold.t * 100) / 100 } : null,
   waitingShown: log.some((s) => s.waiting && /Connecting/.test(s.text)), wallSeconds: Math.round(wall) };
 console.log(JSON.stringify(summary));

@@ -5,12 +5,13 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { cssVar } from '../theme.js';
-import { Director, poseFor } from './director.js';
+import { Director, homeAz, poseFor } from './director.js';
 import { abortScene, applyLayers, buildCar, clipCar, disposeCar, geometryOf, loadScene, makeFloor, palette, styleCar, xrayUrl } from './carModel.js';
 import { createIntro } from '../intro/introScene.js';
 import { createIgnition } from '../intro/ignition/scene.js';
-import { applyMatch, matchFootprint } from '../intro/ignition/footprint.js';
-import { fogLevel, lampGlow, orbitAt, scanU } from '../intro/ignition/hud.js';
+import { applyMatch, matchFootprint, poseInCar, poseInWorld } from '../intro/ignition/footprint.js';
+import { DISSOLVE, HUD, HUD_MIDDLE, assembleAt, fogLevel, holdAt as lockHold, hudH, hudW, lampGlow, lockAtOf, lockDrift, orbitAt, scanU,
+  swingAt } from '../intro/ignition/hud.js';
 import { BASE_RATE, createClock, targetRate } from '../intro/ignition/nano/clock.js';
 import { DEBUG } from '../lib/debugFlags.js';
 import { MAX_DPR } from '../lib/engine.js';
@@ -20,6 +21,10 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 // a direct load of a tab without the car downloads nothing early (dashboard.html skips its preload too)
 const NO_CAR_START = /[?&]page=(drive|insights|evidence)(&|$)/.test(location.search);
 const SHOT_KEY = (s) => `${s.shot}:${s.zone ?? ''}`;
+/** The HUD's parts' size (m, the x-ray model's scale): its brackets fit round them (spec 5F §2). */
+/** How much further round the assemble swing takes the camera than the lock-on left it (rad, the turntable's way). */
+const SWING_TURN = 0.25;
+const ZONE_R = { engine: 0.42, cooling: 0.3, fuel: 0.24, battery: 0.2, tyre: 0.36 };
 
 /** The transition to play when a shot changes without a tab switch (pairing, a Health check selection…). */
 function inferred(prev, next) {
@@ -54,6 +59,9 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     floor.current = f;
     return () => { scene.remove(f.group); f.dispose(); scene.fog = null; };
   }, [scene, theme]);
+
+  /** The faulty parts' pulse 0..1 (dev / e2e: store.debugPulse pins it, so two frames compare). */
+  const pulseNow = () => store.debugPulse ?? 0.5 + 0.5 * Math.sin(clock.current * 4);
 
   const zonesRef = useRef(zonesKey);
   zonesRef.current = zonesKey;
@@ -181,7 +189,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
 
     // cars: cross-fade, silhouettes, layers
     camera.getWorldPosition(camWorld);
-    const pulse = 0.5 + 0.5 * Math.sin(clock.current * 4);
+    const pulse = pulseNow();
     let fading = false;
     for (const c of list) {
       const rate = c.target > c.alpha ? dt / 0.6 : dt / 0.4;
@@ -314,6 +322,8 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     root.quaternion.set(...m.quat);
     root.scale.setScalar(m.scale);
     root.updateMatrixWorld(true);
+    // the dashboard's floor stands under the car where the intro put it (it comes in during the assemble swing)
+    if (floor.current) { const g = floor.current.group; g.position.copy(root.position); g.quaternion.copy(root.quaternion); g.scale.copy(root.scale); }
     xrayPlane.normal.set(F.fwd[0], 0, F.fwd[1]);
     xrayPlane.constant = -1e4;                          // keeps fwd . p >= 1e4: nothing, until the scan moves it
     clipCar(cur.built, [xrayPlane]);
@@ -338,12 +348,14 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
    */
   function tickClock(I, S, now) {
     if (S.noHud) return null;
+    // look-dev ?state=lock|dissolve|assemble|verdict: the middle of that beat, once the plan says where the lock-on starts
+    if (S.hudBeat && S.hudT == null) S.hudT = hudW(HUD_MIDDLE[S.hudBeat], I.lockAt) / BASE_RATE;
     if (S.hudT != null) {
       I.clock ??= createClock();
       return I.clock.seek(S.hudT, S.nanoRate ?? 1);
     }
     if (!S.hud) return null;
-    const holdAt = I.ctl.nanoHoldAt?.() ?? 1.6;
+    const holdAt = I.holdAt;
     let left = S.readiness ? S.readiness.left(now) : 0;
     let ready = S.readiness ? S.readiness.ready() : true;
     // dev ?nanoSlow=ms: pretend the loading finishes that long after the roll-in stops (look-dev of the stretch and hold)
@@ -377,8 +389,12 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     return out;
   };
 
-  /** One HUD frame (spec 5F): the nano flip (add-on 2), or the scan line without a plan; the lamp glows, the fog. */
-  function hudFrame(I, S, cur, clk, W, H) {
+  /**
+   * One HUD frame (spec 5F): the nano flip (add-on 2), or the scan line without a plan; the lamp glows; then the lock-on
+   * on the cube skin (it holds, circuits pulsing under the glass) and the assemble: the cubes dissolve nose -> tail over
+   * the fully revealed x-ray. `h`: the HUD's time after the transform (hud.js; null before the clock runs).
+   */
+  function hudFrame(I, S, cur, clk, W, H, h) {
     const built = cur.built;
     const ht = clk ? clk.W : null;
     if (!I.ready || !I.xray || ht == null) {
@@ -388,21 +404,25 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
       I.ctl.nanoAt(null);
       return;
     }
+    const A = assembleAt(I.lockAt);
     if (I.ctl.hasNano() && !S.scanFallback) {
-      // the cubes turn, the paint goes under them, the x-ray shows through their glass as they land (reveal.js)
+      // the cubes turn, the paint goes under them, the x-ray shows through their glass as they land (reveal.js); from the
+      // assemble on they dissolve and the whole x-ray shows (force)
       if (!I.nanoOn) { clipCar(built, null); I.ctl.setMaskXray(built.root); I.nanoOn = true; }
       I.ctl.scan(null);
-      I.ctl.nanoAt(clk, W, H, S.colors?.tube, faultyZones(), S.driftK ?? 0, S.drift ?? 0);
+      const hold = Math.max(S.driftK ?? 0, h != null ? lockHold(h) : 0);
+      I.ctl.nanoDissolve(A, DISSOLVE);
+      I.ctl.nanoAt(clk, W, H, S.colors?.tube, faultyZones(), hold, (S.drift ?? 0) + Math.max(0, h ?? 0), ht >= A);
       camera.getWorldPosition(camWorld);
       built.silhouettes.forEach((sil) => sil.update(camWorld));
-      applyLayers(built, 0, 1, 0.5 + 0.5 * Math.sin(clock.current * 4));
+      applyLayers(built, 0, 1, pulseNow());
       // the lamps turn away with their cubes; glows at the x-ray model's lamps take over from that moment (a model
       // without lamp meshes on a side: no glow there, never a guess)
       const glows = (cur.geo.lamps ?? []).map((l) => {
         if (!l) return null;
         const p = applyMatch(I.xray.match, l);
         const at = I.ctl.nanoHideAt(p) ?? 0.3;
-        return { pos: p, k: lampGlow(ht, ht >= at), size: 0.3 * I.xray.match.scale };
+        return { pos: p, k: lampGlow(ht, ht >= at, A), size: 0.3 * I.xray.match.scale };
       });
       I.ctl.setGlows(glows, S.colors?.tube);
       return;
@@ -412,16 +432,110 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     xrayPlane.constant = -pos;                          // the x-ray car is shown where the line has been: fwd . p >= pos
     camera.getWorldPosition(camWorld);
     built.silhouettes.forEach((sil) => sil.update(camWorld));
-    applyLayers(built, 0, 1, 0.5 + 0.5 * Math.sin(clock.current * 4));
+    applyLayers(built, 0, 1, pulseNow());
     // the lamps hand off to two glows at the x-ray model's lamps once the line has passed them
     const F = I.ctl.frame();
     const glows = (cur.geo.lamps ?? []).map((l) => {
       if (!l) return null;
       const p = applyMatch(I.xray.match, l);
       const along = p[0] * F.fwd[0] + p[2] * F.fwd[1];
-      return { pos: p, k: lampGlow(ht, along >= pos), size: 0.3 * I.xray.match.scale };
+      return { pos: p, k: lampGlow(ht, along >= pos, A), size: 0.3 * I.xray.match.scale };
     });
     I.ctl.setGlows(glows, S.colors?.tube);
+  }
+
+  /**
+   * The cockpit's turntable shot now (the director's state in the car's own frame) at azimuth `az`. The turntable turns
+   * on from wherever it starts, so the hand-off keeps the side the intro's orbit showed (the car's left: the front-left
+   * tyre, the puncture case) instead of panning back across the nose to the dashboard's usual opening (homeAz).
+   */
+  function cockpitPose(ctx, az = homeAz(ctx.geo)) {
+    const spec = { ...store.spec, rect: store.spec.measure?.() ?? null };
+    return { spec, pose: { ...poseFor(spec, ctx, { az }), xray: 0, opacity: 1 } };
+  }
+  /** The swing's start: the intro's camera now, in the car's own frame (it only changes while the camera is free). */
+  function swingStart(I, S, W, H) {
+    camera.updateMatrixWorld();
+    const aim = camera.position.clone().add(camera.getWorldDirection(tmp).multiplyScalar(6));
+    const from = { ...poseInCar(I.xray.match, camera.position.toArray(), aim.toArray()), fov: camera.fov, sx: S.swingSx ?? W / 2, sy: S.swingSy ?? H / 2 };
+    // the turntable's way (+az, director SPIN), a little further on than the camera stood
+    return { ...from, toAz: from.az + SWING_TURN };
+  }
+
+  /**
+   * The assemble swing (spec 5F §2): from the camera where the lock-on left it to the cockpit's turntable framing, on the
+   * spec's curve, worked out in the x-ray model's own frame (as the director would) and drawn through the footprint
+   * match; the look (fog, bloom, exposure) and the dashboard's floor come in on the same curve. At u = 1 the picture is
+   * the dashboard's own first frame.
+   */
+  function swingFrame(I, S, ctx, W, H, u) {
+    const m = I.xray.match;
+    I.swing ??= swingStart(I, S, W, H);
+    const from = I.swing;
+    const { pose: to } = cockpitPose(ctx, from.toAz);
+    const s = {};
+    for (const f of ['az', 'el', 'dist', 'fov', 'tx', 'ty', 'tz', 'sx', 'sy']) s[f] = from[f] + (to[f] - from[f]) * u;
+    const w = poseInWorld(m, s);
+    camera.position.set(...w.pos);
+    camera.fov = s.fov;
+    camera.setViewOffset(W, H, W / 2 - s.sx, H / 2 - s.sy, W, H);
+    camera.lookAt(...w.target);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    // the dashboard's fog (its near / far for this distance, at the world's scale) and look, and its floor
+    I.ctl.setLook(u, Math.max(0.1, s.dist - 2.2) * m.scale, (s.dist + 4.2) * m.scale);
+    floor.current?.set(u);
+  }
+
+  /** Where the HUD's parts are on screen now (CSS px) and how big: the overlay's brackets follow them (Hud.jsx). */
+  function writeAnchors(S, cur, match, W, H) {
+    const out = (S.anchors ??= {});
+    camera.updateMatrixWorld();
+    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+    const v = new THREE.Vector3(), e = new THREE.Vector3();
+    for (const [z, c] of Object.entries(cur.geo.zones)) {
+      if (!Array.isArray(c)) continue;
+      const p = match ? applyMatch(match, c) : c;
+      const r = (ZONE_R[z.startsWith('tyre') ? 'tyre' : z] ?? 0.3) * (match?.scale ?? 1);
+      v.set(...p);
+      e.copy(v).addScaledVector(up, r).project(camera);
+      v.project(camera);
+      const x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H;
+      out[z] = { x, y, r: Math.hypot((e.x * 0.5 + 0.5) * W - x, (-e.y * 0.5 + 0.5) * H - y), on: v.z < 1 };
+    }
+  }
+
+  /** The dashboard's floor back at the origin (the intro moved it under the placed x-ray car). */
+  function resetFloor() {
+    const g = floor.current?.group;
+    if (!g) return;
+    g.position.set(0, 0, 0);
+    g.quaternion.identity();
+    g.scale.setScalar(1);
+  }
+
+  /**
+   * The hand-off (spec 5F §2, at the swing's end): the dashboard takes the camera exactly where the swing left it (the
+   * same pose in the car's own frame, the x-ray car back at the origin), the intro's 3-D side goes (composer, coupé,
+   * cubes, grids), and the stage draws the dashboard as always from this frame on; the turntable starts. The HUD's clock
+   * runs on for the verdict, then 'done'.
+   */
+  function handIgnition(I, S, cur, ctx, now, W, H) {
+    I.swing ??= swingStart(I, S, W, H);                 // (a seek straight past the swing: from where the camera is)
+    const { spec, pose } = cockpitPose(ctx, I.swing.toAz);
+    S.handPose = { ...pose };                           // (e2e: the hand-off check pins both frames to it)
+    director.state = { ...pose };
+    director.set(spec, null, ctx, now);
+    shotSeen.current = spec;
+    store.dirty = false;
+    store.pending = null;
+    I.handed = true;
+    releaseIntro(I);
+    clipCar(cur.built, null);
+    unplaceXray(cur);
+    resetFloor();
+    setIntroOn(false);
+    S.emit?.('handed');
   }
 
   /** One frame of spec 5A's ignition intro. Returns true while it owns the frame. */
@@ -444,25 +558,56 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
         })
         .then(() => (gl.compileAsync ? gl.compileAsync(scene, camera) : gl.compile(scene, camera)))
         .then(() => ctlr.compileNano())
+        .then(() => ctlr.compileDashboard())
         .then(() => { I.ready = true; S.emit?.('ready'); }, (e) => { console.warn('ignition model failed to load', e); I.failed = true; });
       ctlr.setSize(W, H);
       setIntroOn(true);
     }
+    // after the hand-off the dashboard draws; the HUD's clock runs on for the verdict, then the intro is done
+    if (I.handed) {
+      const clk = tickClock(I, S, now);
+      S.hudH = clk ? hudH(clk.W, I.lockAt) : HUD.end;
+      writeAnchors(S, cur, null, W, H);
+      S.hudTick?.();
+      if (S.hudH >= HUD.end) finishIntro(now, ctx, cur, false);
+      return false;
+    }
     // the HUD starts the moment the roll-in stops; from then on one clock (the nano clock's W) times everything
     if (!S.noHud && S.hud == null && S.hudT == null && I.ctl.rolled()) { S.hud = { t0: now }; S.emit?.('hud'); }
+    const nano = I.ctl.hasNano() && !S.scanFallback;
+    I.holdAt = I.ctl.nanoHoldAt?.() ?? 1.6;
+    I.lockAt = lockAtOf(I.holdAt, nano);                 // the lock-on: after the landings (else after the scan line)
     const clk = I.ready ? tickClock(I, S, now) : null;
     const ht0 = clk ? clk.W : null;
+    const h = ht0 == null ? null : hudH(ht0, I.lockAt);
+    S.hudH = h;                                          // the overlay's clock (Hud.jsx)
     S.fog = ht0 == null ? 1 : fogLevel(ht0);            // the fog platform fades away as the flip goes (0 by 1.4 s)
-    // the nano flip's orbit: front-on -> three-quarter over 0.10-1.80 s (add-on 2 §8), ease-in-out
-    S.orbitK = ht0 != null && I.ctl.hasNano() && !S.scanFallback ? orbitAt(ht0) : undefined;
+    // the nano flip's orbit: front-on -> three-quarter over 0.10-1.80 s (add-on 2 §8), ease-in-out; through the lock-on
+    // a little further round
+    S.orbitK = ht0 != null && nano ? orbitAt(ht0) : undefined;
+    S.lockDrift = h != null && nano ? lockDrift(h) : 0;
+    if (h != null && h >= HUD.verdict[0] && I.xray) {
+      handIgnition(I, S, cur, ctx, now, W, H);
+      return false;
+    }
     const r = I.ctl.update(now, W, H, S);
-    camera.position.copy(r.pos);
-    camera.fov = r.fov;
-    camera.setViewOffset(W, H, W / 2 - r.sx, H / 2 - r.sy, W, H);
-    camera.lookAt(r.target);
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
-    hudFrame(I, S, cur, clk, W, H);
+    S.swingSx = r.sx; S.swingSy = r.sy;
+    const u = h != null && I.xray ? swingAt(h) : 0;
+    if (u > 0) swingFrame(I, S, ctx, W, H, u);
+    else {
+      camera.position.copy(r.pos);
+      camera.fov = r.fov;
+      camera.setViewOffset(W, H, W / 2 - r.sx, H / 2 - r.sy, W, H);
+      camera.lookAt(r.target);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      I.swing = null;
+      I.ctl.setLook(0);
+      if (I.xray) floor.current?.set(0);
+    }
+    hudFrame(I, S, cur, clk, W, H, h);
+    if (I.xray) writeAnchors(S, cur, I.xray.match, W, H);
+    S.hudTick?.();                                       // the HUD overlay, in this same frame (Hud.jsx)
     S.screen = I.ctl.lampsOnScreen(W, H);               // the lamps on screen (e2e frames and the HUD's anchors)
     return true;
   }
@@ -478,8 +623,9 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
   function finishIntro(now, ctx, cur, skipped) {
     const S = store.intro;
     const I = intro.current;
-    if (I) releaseIntro(I);
+    if (I && !I.disposed) releaseIntro(I);
     if (cur) { clipCar(cur.built, null); unplaceXray(cur); }
+    resetFloor();
     intro.current = null;
     setIntroOn(false);
     if ((!I || !I.handed) && ctx.geo) {               // skipped (or never started): cut straight to the Cockpit
