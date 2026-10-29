@@ -3,19 +3,54 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import {
-  CUBE, F, FLY, MAX_STEPS, ROLE, ROLL_STEP, STRIDE, TURN, decodePlan, encodePlan, fillGrid, gridAt, growLanding, growsAt,
-  poisson, revealAt, rng, roleOf, rollPath, turnTime, waveTime,
+  CUBE, F, FLY, MAX_CHILDREN, MAX_STEPS, MOVE_SCALE, REST_SCALE, ROLE, ROLL_STEP, STAY_WIDTHS, STRIDE, TURN, decodePlan,
+  encodePlan, fillGrid, gridAt, growFront, growLanding, pairGreedy, poisson, revealAt, rng, roleOf, rollPath, spacingFor,
+  turnTime, waveTime,
 } from '../src/intro/ignition/nano/planCore.js';
 
-test('roles: within one cube of the paired car a cube stays, beyond it (out or in) it folds; grow only past one cube', () => {
+test('roles: within 3 cube widths of the paired car a cube stays (and slides onto it); beyond, out or in, it is spare', () => {
   const s = CUBE;
+  assert.equal(STAY_WIDTHS, 3);
   assert.equal(roleOf(0, s), ROLE.stay);
-  assert.equal(roleOf(0.99 * s, s), ROLE.stay);
-  assert.equal(roleOf(-0.99 * s, s), ROLE.stay);
-  assert.equal(roleOf(1.01 * s, s), ROLE.fold);
-  assert.equal(roleOf(-1.5 * s, s), ROLE.fold);
-  assert.equal(growsAt(1.01 * s, s), true);
-  assert.equal(growsAt(0.99 * s, s), false);
+  assert.equal(roleOf(2.99 * s, s), ROLE.stay);
+  assert.equal(roleOf(-2.99 * s, s), ROLE.stay);
+  assert.equal(roleOf(3.01 * s, s), ROLE.fold);
+  assert.equal(roleOf(-4 * s, s), ROLE.fold);
+});
+
+test('cubes are 1.15x at rest (no gaps at the blue-noise spacing), 0.85x while they turn or travel', () => {
+  assert.equal(REST_SCALE, 1.15);
+  assert.equal(MOVE_SCALE, 0.85);
+  // a cube at rest covers a disc of half its drawn size; the spacing leaves the spec's 1.1 margin
+  assert.ok(Math.abs((REST_SCALE * CUBE) / 2 / spacingFor(CUBE) - 1.1) < 1e-12);
+});
+
+test('spare cubes pair with places nearest pair first, each used once', () => {
+  const pairs = pairGreedy([{ a: 0, b: 0, d: 5 }, { a: 0, b: 1, d: 1 }, { a: 1, b: 1, d: 2 }, { a: 1, b: 0, d: 3 }, { a: 2, b: 0, d: 4 }]);
+  assert.equal(pairs.get(1), 0);       // the nearest pair goes first
+  assert.equal(pairs.get(0), 1);       // then the nearest left for place 0
+  assert.equal(pairs.size, 2);
+});
+
+test('growth spreads as a front: at most 3 children per cube, new cubes pass it on, nobody leaves before its parent lands', () => {
+  // one landed cube at the end of a strip of 14 places 4 cm apart (a chain of 14 hops lands by 2.1 s)
+  const targets = Array.from({ length: 14 }, (_, i) => ({ p: [0.04 * (i + 1), 0, 0] }));
+  const plan = (from, t, rank) => {
+    const start = from.landing + 0.02 * rank;
+    const landing = start + 0.07;
+    return landing > 2.1 ? null : { landing, start };
+  };
+  const res = growFront([{ p: [0, 0, 0], landing: 0.5 }], targets, { radius: 0.5, cell: 0.05, plan });
+  assert.ok(res.every(Boolean), 'every place reached');
+  const kids = new Map();
+  for (const r of res) kids.set(r.parent, (kids.get(r.parent) ?? 0) + 1);
+  assert.ok(Math.max(...kids.values()) <= MAX_CHILDREN);
+  assert.ok([...kids.keys()].some((p) => p > 0), 'grown cubes became parents in turn');
+  const landingOf = (node) => (node === 0 ? 0.5 : res.find((r) => r.node === node).landing);
+  for (const r of res) assert.ok(r.start >= landingOf(r.parent) - 1e-12);
+  // and a parent that already has 3 children takes no more
+  const full = growFront([{ p: [0, 0, 0], landing: 0.5, kids: 3 }], targets.slice(0, 2), { radius: 0.5, cell: 0.05, plan });
+  assert.ok(full.every((r) => r === null));
 });
 
 test('a roll path steps one cube width at a time, ends exactly on the target, and flies past 8 steps', () => {
@@ -100,26 +135,40 @@ test('a plan survives its file format', () => {
 
 for (const paired of ['sedan', 'coupe']) {
   const file = new URL(`../public/intro/nano/plan-coupe-${paired}.bin`, import.meta.url);
-  test(`the built plan coupe -> ${paired}: roles as the rules say, every cube lands by 2.1 s, grow cubes leave after their parent lands`, { skip: !existsSync(file) }, () => {
+  test(`the built plan coupe -> ${paired}: roles as the rules say, every cube lands by 2.1 s, travellers leave after they or their parent land`, { skip: !existsSync(file) }, () => {
     const b = readFileSync(file);
     const { header, cubes } = decodePlan(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
-    let stay = 0, grow = 0, fold = 0;
+    const n = { stay: 0, grow: 0, fold: 0, move: 0 };
+    const kids = new Map();
     for (let i = 0; i < header.count; i++) {
       const c = (k) => cubes[i * STRIDE + F[k]];
       const role = c('role');
-      if (role === ROLE.stay) stay++; else if (role === ROLE.grow) grow++; else fold++;
+      n[['stay', 'grow', 'fold', 'move'][role]]++;
       assert.ok(c('landing') <= 2.1 + 1e-6, `cube ${i} lands at ${c('landing')}`);
       assert.ok(Math.abs(Math.hypot(c('nx'), c('ny'), c('nz')) - 1) < 1e-3);
+      assert.ok(c('steps') === -1 || (c('steps') >= 0 && c('steps') <= MAX_STEPS));
       if (role === ROLE.grow) {
-        const parent = c('fx');
-        assert.equal(cubes[parent * STRIDE + F.role], ROLE.stay);
-        assert.ok(c('start') >= cubes[parent * STRIDE + F.landing] - 1e-6);
-        assert.ok(c('steps') === -1 || (c('steps') >= 1 && c('steps') <= MAX_STEPS));
+        const parent = c('src');
+        assert.ok(parent < i, 'a parent is listed before its child');
+        const pr = cubes[parent * STRIDE + F.role];
+        assert.ok(pr === ROLE.stay || pr === ROLE.move || pr === ROLE.grow);
+        assert.ok(c('travel') >= cubes[parent * STRIDE + F.landing] - 1e-6);
+        kids.set(parent, (kids.get(parent) ?? 0) + 1);
+      } else if (role === ROLE.move) {
+        assert.equal(c('src'), i);
+        assert.ok(Math.abs(c('travel') - c('start') - turnTime(c('turn'))) < 1e-5, 'a move travels once its turn is done');
       } else {
         assert.ok(Math.abs(c('landing') - c('start') - turnTime(c('turn'))) < 1e-5);
+        // a stay cube slides onto the paired skin: never further than 3 cube widths
+        if (role === ROLE.stay && paired !== 'coupe') {
+          const d = Math.hypot(c('lx') - c('px'), c('ly') - c('py'), c('lz') - c('pz'));
+          assert.ok(d < STAY_WIDTHS * c('size') + 1e-6, `stay ${i} slides ${d}`);
+        }
       }
     }
-    assert.deepEqual({ stay, grow, fold }, { stay: header.counts.stay, grow: header.counts.grow, fold: header.counts.fold });
-    if (paired === 'coupe') assert.deepEqual({ grow, fold }, { grow: 0, fold: 0 });
+    assert.deepEqual(n, { stay: header.counts.stay, grow: header.counts.grow, fold: header.counts.fold, move: header.counts.move });
+    assert.ok(Math.max(0, ...kids.values()) <= MAX_CHILDREN);
+    if (paired === 'coupe') assert.deepEqual({ grow: n.grow, fold: n.fold, move: n.move }, { grow: 0, fold: 0, move: 0 });
+    else assert.ok(n.stay > 0.6 * (n.stay + n.fold + n.move), 'most of the coupé\'s cubes simply turn');
   });
 }

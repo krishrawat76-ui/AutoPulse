@@ -1,24 +1,33 @@
 // Spec 5F add-on 2, the nano flip: the plan's rules and its file format, as pure functions (no three.js, no DOM).
 // Shared by the build-time script (scripts/nano/plan.mjs), the page (nano.js) and the tests.
-//   - roles: a cube on the coupé's skin `stay`s (turns in place) where the paired car's surface is within one cube,
-//     else `fold`s away; `grow` cubes roll out from a stay parent to where the paired car is outside the coupé;
-//   - times: the wave nose -> tail; a turn is one 180° move or two 90° steps with a pause; grow cubes start when their
-//     parent lands, staggered, and roll one cube width per step (more than 8 steps: they fly);
+//   - roles (Krish's rework after step 1: a clean wave of turning cubes, the car rebuilt from its own pieces):
+//     a cube on the coupé's skin `stay`s where the paired car's skin is within 3 cube widths, sliding onto it during its
+//     turn; further off it is spare: it `move`s to a place the paired car needs a cube (nearest first), or, if none is
+//     left, `fold`s away; places still uncovered `grow` as a front from landed cubes (at most 3 children each);
+//   - times: the wave nose -> tail; a turn is one 180° move or two 90° steps with a pause; a move travels after its
+//     turn, a grow cube after its parent lands; both roll one cube width per step (more than 8 steps: they fly);
+//   - cubes are 1.15x their size at rest (no gaps), 0.85x while turning or travelling (no two cut through each other);
 //   - the reveal grid: per voxel, the landing time of the nearest landed cube (the x-ray shows there from then on).
 
 /** Default cube size (m), and the range look-dev may tune it in. */
 export const CUBE = 0.055;
 export const CUBE_RANGE = [0.04, 0.075];
+/** A cube's scale at rest (no gaps between neighbours) and while it turns or travels (no two cut through each other). */
+export const REST_SCALE = 1.15, MOVE_SCALE = 0.85;
 /**
  * Blue-noise spacing with no gaps (spec §6.1: "1.1x overlap, so no gaps"). Dart throwing to saturation leaves every
- * surface point within the spacing of some cube's centre, and a cube surely covers a disc of half its size round its
- * centre, so the spacing is half the cube size, with the spec's 1.1 margin: size / 2.2.
+ * surface point within the spacing of some cube's centre, and a cube at rest surely covers a disc of half its drawn
+ * size round its centre, so the spacing is half the drawn size, with the spec's 1.1 margin.
  */
 export const OVERLAP = 1.1;
-export const spacingFor = (size) => size / (2 * OVERLAP);
+export const spacingFor = (size) => (REST_SCALE * size) / (2 * OVERLAP);
+/** A coupé cube stays (and slides onto the paired car's skin as it turns) within this many cube widths of it. */
+export const STAY_WIDTHS = 3;
+/** Growth spreads as a front: each landed cube passes it on to at most this many new cubes. */
+export const MAX_CHILDREN = 3;
 
-export const ROLE = { stay: 0, grow: 1, fold: 2 };
-export const ROLE_NAME = ['stay', 'grow', 'fold'];
+export const ROLE = { stay: 0, grow: 1, fold: 2, move: 3 };
+export const ROLE_NAME = ['stay', 'grow', 'fold', 'move'];
 /** The turn: 180° in one move (0.24 s), or two 90° steps (0.13 s each) with a 0.08 s pause on a circuit side. */
 export const TURN = { single: 0.24, step: 0.13, pause: 0.08 };
 export const ROLL_STEP = 0.07, FLY = 0.35, FOLD = 0.2, GROW_STAGGER = 0.02, MAX_STEPS = 8;
@@ -28,9 +37,13 @@ export const ZONE_REACH = { engine: 0.6, cooling: 0.45, fuel: 0.4, battery: 0.35
 /** An empty reveal voxel (no landed cube within reach). */
 export const GRID_EMPTY = 0xffff;
 
-/** Per-cube record (Float32), in this order. */
+/**
+ * Per-cube record (Float32), in this order. p/n/t: the rest pose (on the coupé; a grow cube: its landing pose);
+ * l/ln: where it lands (stay: slid onto the paired skin; move, grow: its target; fold: where it is); src: the cube a grow
+ * cube leaves from (a move: itself); travel: when a move or grow cube sets off; f: the edge a folding cube tips over.
+ */
 export const FIELDS = ['px', 'py', 'pz', 'nx', 'ny', 'nz', 'tx', 'ty', 'tz', 'size', 'role', 'start', 'turn', 'axis', 'zone',
-  'landing', 'seed', 'path', 'steps', 'fx', 'fy', 'fz'];
+  'landing', 'seed', 'path', 'steps', 'fx', 'fy', 'fz', 'lx', 'ly', 'lz', 'lnx', 'lny', 'lnz', 'src', 'travel'];
 export const STRIDE = FIELDS.length;
 export const F = Object.fromEntries(FIELDS.map((k, i) => [k, i]));
 /** Per grow path: up to MAX_STEPS waypoints of [px, py, pz, nx, ny, nz]. */
@@ -63,11 +76,12 @@ export function waveTime(along, nose, length, h, noise = 0) {
 export const turnTime = (turn) => (turn === 0 ? TURN.single : 2 * TURN.step + TURN.pause);
 
 /**
- * A coupé cube's role from its signed distance to the paired car's surface (d > 0: the coupé is outside it), in cube
- * widths: within one cube it stays; further out (or further in: a grow cube covers the paired surface there) it folds.
+ * A coupé cube's role from its distance to the paired car's skin (to the nearest point on it; a signed distance also
+ * works, its sign doesn't matter): within STAY_WIDTHS cube widths it stays (and slides onto the paired skin during its
+ * turn); further out or in it is spare (it moves to a place that needs a cube, or folds away: the plan decides which).
  */
 export function roleOf(d, size) {
-  return Math.abs(d) < size ? ROLE.stay : ROLE.fold;
+  return Math.abs(d) < STAY_WIDTHS * size ? ROLE.stay : ROLE.fold;
 }
 
 /** A paired-car point grows a cube when the paired car lies outside the coupé there by more than one cube. */
@@ -107,8 +121,8 @@ export class SpatialHash {
   }
   /** Is any point within r of (x, y, z)? */
   near(x, y, z, r) { return this.nearest(x, y, z, r) >= 0; }
-  /** The nearest point's index within `maxR` (searched ring by ring), or -1. */
-  nearest(x, y, z, maxR = Infinity) {
+  /** The nearest point's index within `maxR` (searched ring by ring) that `accept(index)` allows, or -1. */
+  nearest(x, y, z, maxR = Infinity, accept = null) {
     const c = this.cell;
     const cx = Math.floor(x / c), cy = Math.floor(y / c), cz = Math.floor(z / c);
     let best = -1, bd = maxR * maxR;
@@ -119,6 +133,7 @@ export class SpatialHash {
         const b = this.map.get(`${cx + i},${cy + j},${cz + k}`);
         if (!b) continue;
         for (const id of b) {
+          if (accept && !accept(id)) continue;
           const p = this.pts[id];
           const d = (p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2;
           if (d < bd) { bd = d; best = id; }
@@ -129,6 +144,115 @@ export class SpatialHash {
     }
     return best;
   }
+}
+
+/**
+ * Spare cubes to places that need one, nearest pair first (greedy). `edges`: [{ a, b, d }] (spare a could fill place b,
+ * d apart). -> Map place b -> spare a; each spare and each place used at most once.
+ */
+export function pairGreedy(edges) {
+  const usedA = new Set(), out = new Map();
+  for (const e of edges.slice().sort((x, y) => x.d - y.d)) {
+    if (usedA.has(e.a) || out.has(e.b)) continue;
+    usedA.add(e.a);
+    out.set(e.b, e.a);
+  }
+  return out;
+}
+
+/** A binary min-heap on `.d`. */
+class Heap {
+  constructor() { this.a = []; }
+  get size() { return this.a.length; }
+  push(x) {
+    const a = this.a;
+    a.push(x);
+    let i = a.length - 1;
+    while (i > 0) { const p = (i - 1) >> 1; if (a[p].d <= a[i].d) break; [a[p], a[i]] = [a[i], a[p]]; i = p; }
+  }
+  pop() {
+    const a = this.a, top = a[0], last = a.pop();
+    if (a.length) {
+      a[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < a.length && a[l].d < a[m].d) m = l;
+        if (r < a.length && a[r].d < a[m].d) m = r;
+        if (m === i) break;
+        [a[m], a[i]] = [a[i], a[m]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+/**
+ * Growth as a front (Krish's rework): places to fill are taken nearest-first from cubes that have landed, each cube
+ * passing the growth on to at most `maxChildren` new ones, and every new cube can pass it on in turn, so the new part
+ * spreads over the surface instead of bursting out of one spot.
+ *   parents: [{ p: [x, y, z], landing, kids? }]: the landed cubes the front starts from (kids: children they already have);
+ *   targets: [{ p }]: the places to fill;
+ *   plan(from, target, rank) -> { landing, ... } or null: how cube `from` ({ p, landing }) would fill `target` as its
+ *     rank-th child (null: not in time);
+ *   radius: how far a parent is looked for (m).
+ * -> per target: { parent (index into the combined list: parents first, then targets in the order they were filled),
+ *    rank, node (this target's index in the combined list), ...plan } or null (nobody could reach it in time).
+ */
+export function growFront(parents, targets, { maxChildren = MAX_CHILDREN, radius, cell, plan, tries = 6 }) {
+  const nodes = parents.map((p) => ({ p: p.p, landing: p.landing, kids: p.kids ?? 0 }));
+  const hash = new SpatialHash(cell ?? radius / 4);
+  nodes.forEach((n, i) => hash.add(i, ...n.p));
+  const result = new Array(targets.length).fill(null);
+  const best = new Float64Array(targets.length).fill(Infinity);
+  const heap = new Heap();
+  const open = (i) => nodes[i].kids < maxChildren;
+  /** The nearest node with room that can fill target t in time (tries the few nearest). */
+  const candidate = (t) => {
+    const [x, y, z] = targets[t].p;
+    const tried = new Set();
+    for (let k = 0; k < tries; k++) {
+      const n = hash.nearest(x, y, z, radius, (i) => open(i) && !tried.has(i));
+      if (n < 0) return null;
+      tried.add(n);
+      const r = plan(nodes[n], targets[t], nodes[n].kids);
+      if (r) return { n, d: Math.hypot(nodes[n].p[0] - x, nodes[n].p[1] - y, nodes[n].p[2] - z), r };
+    }
+    return null;
+  };
+  const offer = (t) => {
+    const c = candidate(t);
+    if (c && c.d < best[t]) { best[t] = c.d; heap.push({ d: c.d, t, n: c.n, kids: nodes[c.n].kids, r: c.r }); }
+  };
+  for (let t = 0; t < targets.length; t++) offer(t);
+  const near = new SpatialHash(cell ?? radius / 4);
+  targets.forEach((t, i) => near.add(i, ...t.p));
+  while (heap.size) {
+    const e = heap.pop();
+    if (result[e.t]) continue;
+    // the parent filled up, or took another child since (its stagger changed): look again
+    if (!open(e.n) || nodes[e.n].kids !== e.kids) { best[e.t] = Infinity; offer(e.t); continue; }
+    const node = nodes.length;
+    nodes.push({ p: targets[e.t].p, landing: e.r.landing, kids: 0 });
+    hash.add(node, ...targets[e.t].p);
+    result[e.t] = { parent: e.n, rank: nodes[e.n].kids, node, ...e.r };
+    nodes[e.n].kids++;
+    // the new cube may be a nearer parent for the places round it
+    const [x, y, z] = targets[e.t].p;
+    const seen = new Set();
+    for (let k = 0; k < 24; k++) {
+      const t = near.nearest(x, y, z, radius, (i) => !result[i] && !seen.has(i));
+      if (t < 0) break;
+      seen.add(t);
+      const d = Math.hypot(targets[t].p[0] - x, targets[t].p[1] - y, targets[t].p[2] - z);
+      if (d >= best[t]) continue;
+      const r = plan(nodes[node], targets[t], 0);
+      if (r) { best[t] = d; heap.push({ d, t, n: node, kids: 0, r }); }
+    }
+  }
+  return result;
 }
 
 /**

@@ -6,10 +6,12 @@
 // footprint.js, the rules and the file format from nano/planCore.js.
 //   1. Cubes on the coupé's skin where the camera sees it at some point of the orbit (a software depth buffer per camera:
 //      seats behind the glass get none), not facing away (n · to-camera < -0.2 everywhere), not the underside.
-//   2. Each cube's signed distance to the paired car's skin: stay (within a cube) or fold.
-//   3. Where the paired car's visible skin is outside the coupé by more than a cube: grow cubes, each rolling from the
-//      nearest stay cube (more than 8 steps: it flies).
-//   4. Times: the wave nose -> tail; grow cubes when their parent lands. 5. Zones. 6. The reveal grid.
+//   2. Each cube's signed distance to the paired car's skin: within 3 cube widths it stays (sliding onto it as it
+//      turns), else it is spare.
+//   3. The places the paired car still needs a cube: its visible skin not covered by a landed stay cube.
+//   4. Spare cubes travel to the nearest such place (nearest pair first): the car rebuilt from its own pieces.
+//   5. The places left grow as a front from the landed cubes (at most 3 children each, new cubes pass it on).
+//   6. The spare cubes nobody needed fold away. Then the zones, the times and the reveal grid.
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
@@ -17,13 +19,15 @@ import { loadGlb } from './loadGlb.mjs';
 import { ORBIT_DEG, FOV, LAMP_LINE, cameraPose, heroFrame, orbitPose, orbitSignOf } from '../../src/intro/ignition/frame.js';
 import { matchFootprint } from '../../src/intro/ignition/footprint.js';
 import {
-  CUBE, F, FIELDS, FLY, GROW_STAGGER, MAX_STEPS, spacingFor, PATH_STRIDE, ROLE, ROLE_NAME, STRIDE, ZONES, ZONE_REACH, SpatialHash,
-  encodePlan, fillGrid, growLanding, growsAt, poisson, rng, roleOf, rollPath, turnTime, waveTime,
+  CUBE, F, FIELDS, GROW_STAGGER, MAX_STEPS, spacingFor, PATH_STRIDE, ROLE, ROLE_NAME, STRIDE, ZONES, ZONE_REACH, SpatialHash,
+  encodePlan, fillGrid, growFront, growLanding, pairGreedy, poisson, rng, roleOf, rollPath, turnTime, waveTime,
 } from '../../src/intro/ignition/nano/planCore.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const SIZE = Number(arg('--size', CUBE));
-const TYPES = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--size');
+/** --tag 75: write plan-coupe-<paired>-75.bin (a variant the page loads with ?nanoPlan=75; look-dev of the cube size). */
+const TAG = arg('--tag', '');
+const TYPES = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--size' && all[i - 1] !== '--tag');
 const PAIRED = TYPES.length ? TYPES : ['sedan', 'coupe', 'hatchback', 'suv', 'pickup'];
 const OUT = 'public/intro/nano';
 const W = 1440, H = 900, ZW = 720, ZH = 450;   // the frame the camera path is planned for; the depth buffers' size
@@ -33,6 +37,8 @@ const UNDER = -0.6;                            // n.y below this: the underside
 const GRID = [96, 32, 48];                     // voxels along (long axis, up, across)
 const REACH = 6;                               // voxels a landing time spreads (6 x ~5 cm)
 const LAND_CAP = 2.1;                          // every cube has landed by then (the lock-on waits at most until 2.2 s)
+const REUSE_REACH = 1.2;                       // how far a spare cube may travel to a place that needs one (m)
+const GROW_REACH = 1.2;                        // how far the growth front looks for a parent (m)
 
 const v3 = (a) => new THREE.Vector3(...a);
 
@@ -249,92 +255,142 @@ async function planPair(paired, coupe) {
   const xs = sample(xTris, 9000, rand).points.map((q) => ({ p: q.p, n: outward(q.n, q.p, xmid) }));
   const xHash = new SpatialHash(0.06);
   xs.forEach((q, i) => xHash.add(i, ...q.p));
-  const coupeHash = coupe.hash;
-  const coupeMid = coupe.mid;
   const nearestOn = (hash, list, p) => { const i = hash.nearest(p[0], p[1], p[2], 0.6); return i >= 0 ? list[i] : null; };
   const signed = (p, q) => (p[0] - q.p[0]) * q.n[0] + (p[1] - q.p[1]) * q.n[1] + (p[2] - q.p[2]) * q.n[2];
 
-  // 1-2. the coupé's cubes and their roles
+  // 1-2. the coupé's cubes: within 3 cube widths of the paired car's skin a cube stays and slides onto it during its
+  //      turn; further off it is spare (it moves to a place that needs a cube, or folds away: steps 4 and 6)
   const nose = Fr.centre.dot(Fr.fwd) + Fr.half, length = Fr.length;
   const alongOf = (p) => p[0] * Fr.fwd.x + p[2] * Fr.fwd.z;
   const hOf = (p) => (p[1] - Fr.min.y) / Fr.height;
   const fwd = Fr.fwd.toArray();
+  const SP = spacingFor(SIZE);
+  const project = (p, fallbackN) => { const q = nearestOn(xHash, xs, p); return q ? { p: q.p, n: q.n } : { p, n: fallbackN }; };
   const cubes = [];
   for (const c of cubeSamples) {
     const q = nearestOn(xHash, xs, c.p);
-    const d = q ? signed(c.p, q) : Infinity;
+    // the distance to the paired car's skin (the nearest point on it: by its normal near a corner it can look closer)
+    const d = q ? Math.hypot(c.p[0] - q.p[0], c.p[1] - q.p[1], c.p[2] - q.p[2]) : Infinity;
     const role = paired === 'coupe' ? ROLE.stay : roleOf(d, SIZE);
-    const noise = rand();
-    const start = waveTime(alongOf(c.p), nose, length, hOf(c.p), noise);
+    const start = waveTime(alongOf(c.p), nose, length, hOf(c.p), rand());
     const turn = rand() < 0.5 ? 0 : 1;
-    // folding: the edge it tips over faces the paired car's nearest point, in the surface's plane
-    let fdir = [0, 0, 0];
-    if (role === ROLE.fold && q) {
-      const v = v3(q.p).sub(v3(c.p)), N = v3(c.n);
-      v.addScaledVector(N, -v.dot(N));
-      fdir = (v.lengthSq() > 1e-8 ? v.normalize() : v3(tangentOf(c.n, fwd))).toArray();
-    }
+    const landed = role === ROLE.stay && q && d < 3 * SIZE ? { p: q.p, n: q.n } : { p: c.p, n: c.n };
     cubes.push({ p: c.p, n: c.n, t: tangentOf(c.n, fwd), role, start, turn, axis: Math.floor(rand() * 4), landing: start + turnTime(turn),
-      seed: rand(), fdir, d });
+      seed: rand(), fdir: [0, 0, 0], d, l: landed, q, src: -1, travel: 0, path: null });
   }
 
-  // 3. grow: wherever the paired car's visible skin is left uncovered: outside the coupé by more than a cube (the spec's
-  //    case: the taller roof, the longer boot, the mirrors), and also inside it where the coupé's cubes fold away (its
-  //    flanks stand ~10 cm outside the sedan's), or the folded area would leave a hole in the new skin (check 1)
+  let reached = 0, unreached = 0, moved = 0;
   const grow = [];
-  let outside = 0;
   if (paired !== 'coupe') {
+    // 3. the places the paired car still needs a cube: its visible skin with no landed stay cube within the spacing
     const xbufs = cams.map((cam) => depthBuffer(xTris, cam));
-    const stays = new SpatialHash(0.1);
-    cubes.forEach((c, i) => { if (c.role === ROLE.stay) stays.add(i, ...c.p); });
+    const landedHash = new SpatialHash(0.1);
+    cubes.forEach((c, i) => { if (c.role === ROLE.stay) landedHash.add(i, ...c.l.p); });
     const cand = [];
     for (const q of xs) {
       if (q.n[1] < UNDER) continue;
       const n = seen(cams, xbufs, q);
-      if (!n) continue;
-      const cq = nearestOn(coupeHash, coupeSamples, q.p);
-      const dOut = cq ? signed(q.p, { p: cq.p, n: outward(cq.n, cq.p, coupeMid) }) : Infinity;
-      const out = growsAt(dOut, SIZE);
-      if (out || !stays.near(...q.p, SIZE)) { cand.push({ p: q.p, n }); if (out) outside++; }
+      if (n && !landedHash.near(...q.p, SP)) cand.push({ p: q.p, n });
     }
-    const taken = new SpatialHash(spacingFor(SIZE));
-    cubes.forEach((c, i) => { if (c.role === ROLE.stay) taken.add(i, ...c.p); });
-    const order = cand.map((_, i) => i).sort(() => rand() - 0.5);
-    for (const i of poisson(cand.map((c) => c.p), order, spacingFor(SIZE))) {
-      const g = cand[i];
-      if (taken.near(...g.p, spacingFor(SIZE))) continue;
-      const parent = stays.nearest(...g.p);
-      if (parent < 0) continue;
-      const project = (p) => { const q = nearestOn(xHash, xs, p) ?? { p, n: g.n }; return { p: q.p, n: q.n }; };
-      const path = rollPath(cubes[parent].p, g.p, { p: g.p, n: g.n }, SIZE, project);
-      grow.push({ ...g, parent, path });
-    }
-    // 4. a grow cube starts when its parent lands; those leaving the same parent the same way (45° sectors in the
-    //    parent's surface plane) roll in a staggered line, the nearer first. One that would land after LAND_CAP flies
-    //    instead, leaving early enough to land by then (spec §8: lock-on waits for the last landing, capped at 2.2 s)
-    const line = new Map();
-    for (const g of grow) {
-      const P = cubes[g.parent];
-      const d = v3(g.p).sub(v3(P.p)), N = v3(P.n), T = v3(P.t), B = new THREE.Vector3().crossVectors(N, T);
-      const sector = Math.round(Math.atan2(d.dot(B), d.dot(T)) / (Math.PI / 4)) & 7;
-      const key = `${g.parent}:${sector}`;
-      (line.get(key) ?? line.set(key, []).get(key)).push(g);
-    }
-    let capped = 0;
-    for (const list of line.values()) {
-      list.sort((a, b) => a.path.steps.length - b.path.steps.length);
-      list.forEach((g, k) => {
-        g.start = cubes[g.parent].landing + GROW_STAGGER * k;
-        g.landing = growLanding(g.start, g.path.steps.length, g.path.fly);
-        if (g.landing > LAND_CAP) {
-          capped++;
-          g.path = { fly: true, steps: [g.path.steps[g.path.steps.length - 1]] };
-          g.start = Math.max(cubes[g.parent].landing, Math.min(g.start, LAND_CAP - FLY));
-          g.landing = growLanding(g.start, 1, true);
+    const targets = poisson(cand.map((c) => c.p), cand.map((_, i) => i).sort(() => rand() - 0.5), SP).map((i) => cand[i]);
+    const tHash = new SpatialHash(0.1);
+    targets.forEach((t, i) => tHash.add(i, ...t.p));
+    /** How cube `from` ({ p, landing }) would get to target t leaving at `leave`: a roll, a flight, or null (too late). */
+    const route = (fromP, leave, t) => {
+      let path = rollPath(fromP, t.p, { p: t.p, n: t.n }, SIZE, (p) => project(p, t.n));
+      let landing = growLanding(leave, path.steps.length, path.fly);
+      if (landing > LAND_CAP && !path.fly) { path = { fly: true, steps: [{ p: t.p, n: t.n }] }; landing = growLanding(leave, 1, true); }
+      return landing > LAND_CAP ? null : { path, landing, travel: leave };
+    };
+
+    void tHash;
+    // landed cubes the growth can start from: { cube (index; grow cubes after the coupé's), p, landing }
+    const landedAt = (ci) => (ci < cubes.length ? { p: cubes[ci].l.p, landing: cubes[ci].landing } : { p: grow[ci - cubes.length].p, landing: grow[ci - cubes.length].landing });
+    const childCount = () => { const m = new Map(); grow.forEach((g) => m.set(g.src, (m.get(g.src) ?? 0) + 1)); return m; };
+
+    /**
+     * 4. Spare cubes rebuild the paired car from its own pieces: each pairs with the nearest place that needs a cube
+     *    (nearest pair first), turns, then travels there (a roll up to 8 steps, else a flight) instead of vanishing.
+     *    -> the places still open.
+     */
+    const bySpares = (open, reach) => {
+      const spare = cubes.map((_, i) => i).filter((i) => cubes[i].role === ROLE.fold);
+      if (!open.length || !spare.length) return open;
+      const h = new SpatialHash(Math.max(0.1, reach / 8));
+      open.forEach((t, i) => h.add(i, ...t.p));
+      const edges = [];
+      for (const a of spare) {
+        const c = cubes[a];
+        const tried = new Set();
+        for (let k = 0; k < 40; k++) {
+          const b = h.nearest(...c.p, reach, (i) => !tried.has(i));
+          if (b < 0) break;
+          tried.add(b);
+          const r = route(c.p, c.landing, open[b]);
+          if (r) edges.push({ a, b, d: Math.hypot(...[0, 1, 2].map((k2) => open[b].p[k2] - c.p[k2])), r });
         }
-      });
+      }
+      const routes = new Map(edges.map((e) => [`${e.a}:${e.b}`, e.r]));
+      const pairs = pairGreedy(edges);
+      for (const [b, a] of pairs) {
+        const t = open[b], r = routes.get(`${a}:${b}`);
+        Object.assign(cubes[a], { role: ROLE.move, l: { p: t.p, n: t.n }, src: a, travel: r.travel, landing: r.landing, path: r.path });
+        moved++; reached++;
+      }
+      return open.filter((_, i) => !pairs.has(i));
+    };
+
+    /**
+     * 5. The places left grow as a front from every landed cube (stay, move, grow): at most 3 children each, and a new
+     *    cube passes the growth on in turn, so a new part spreads over the surface rather than bursting out of one spot.
+     *    -> the places still open.
+     */
+    const plan = (from, t, rank) => route(from.p, from.landing + GROW_STAGGER * rank, t);
+    const byFront = (open, radius, tries) => {
+      if (!open.length) return open;
+      const ids = [];
+      cubes.forEach((c, i) => { if (c.role === ROLE.stay || c.role === ROLE.move) ids.push(i); });
+      for (let g = 0; g < grow.length; g++) ids.push(cubes.length + g);
+      const kids = childCount();
+      const front = growFront(ids.map((ci) => ({ ...landedAt(ci), kids: kids.get(ci) ?? 0 })), open, { radius, cell: Math.max(0.12, radius / 10), tries, plan });
+      // grow cubes are numbered after the coupé's, in the order the front reached them (a parent always before its child)
+      const nodeOf = ids.slice();
+      const order = open.map((_, i) => i).filter((i) => front[i]).sort((x, y) => front[x].node - front[y].node);
+      for (const i of order) {
+        const f = front[i], t = open[i];
+        nodeOf[f.node] = cubes.length + grow.length;
+        grow.push({ p: t.p, n: t.n, src: nodeOf[f.parent], travel: f.travel, landing: f.landing, path: f.path });
+        reached++;
+      }
+      return open.filter((_, i) => !front[i]);
+    };
+
+    // rounds, nearest first: spare cubes close by, the front; spare cubes further off (a few flown to where the growth
+    // can't get in time, the far tail of a much bigger body), the front again from them; and once more further
+    let open = bySpares(targets, REUSE_REACH);
+    open = byFront(open, GROW_REACH, 6);
+    for (const reach of [3, 5]) {
+      if (!open.length) break;
+      open = bySpares(open, reach);
+      open = byFront(open, 2.5, 40);
     }
-    if (capped) console.log(`   ${capped} grow cubes fly to land by ${LAND_CAP} s`);
+    unreached = open.length;
+    if (process.argv.includes('--why') && open.length) {
+      const hs = open.map((t) => hOf(t.p)), as = open.map((t) => (nose - alongOf(t.p)) / length);
+      const q = (a, k) => a.slice().sort((x, y) => x - y)[Math.floor(k * (a.length - 1))]?.toFixed(2);
+      console.log(`   unreached ${open.length}: height ${q(hs, 0.1)}..${q(hs, 0.9)}, along ${q(as, 0.1)}..${q(as, 0.9)}; ` +
+        `spare left ${cubes.filter((c) => c.role === ROLE.fold).length}`);
+    }
+  }
+
+  // 6. the spare cubes nobody needed fold away: they tip over the edge facing the paired car's nearest point
+  for (const c of cubes) {
+    if (c.role !== ROLE.fold) continue;
+    const q = c.q;
+    if (!q) { c.fdir = tangentOf(c.n, fwd); continue; }
+    const v = v3(q.p).sub(v3(c.p)), N = v3(c.n);
+    v.addScaledVector(N, -v.dot(N));
+    c.fdir = (v.lengthSq() > 1e-8 ? v.normalize() : v3(tangentOf(c.n, fwd))).toArray();
   }
 
   // 5. zones (the faulty one glows brighter)
@@ -348,34 +404,43 @@ async function planPair(paired, coupe) {
     return best;
   };
 
-  // the records
+  // the records (the paths: one row per moving or growing cube that rolls or flies)
   const all = cubes.length + grow.length;
   const data = new Float32Array(all * STRIDE);
-  const paths = new Float32Array(grow.length * PATH_STRIDE);
+  const travellers = [...cubes.filter((c) => c.path), ...grow];
+  const paths = new Float32Array(travellers.length * PATH_STRIDE);
   const put = (i, rec) => { for (const [k, v] of Object.entries(rec)) data[i * STRIDE + F[k]] = v; };
+  let row = 0;
+  const putPath = (path) => {
+    if (!path) return { path: -1, steps: 0 };
+    path.steps.forEach((w, j) => { if (j < MAX_STEPS) paths.set([...w.p, ...w.n], row * PATH_STRIDE + j * 6); });
+    return { path: row++, steps: path.fly ? -1 : path.steps.length };
+  };
   cubes.forEach((c, i) => put(i, {
     px: c.p[0], py: c.p[1], pz: c.p[2], nx: c.n[0], ny: c.n[1], nz: c.n[2], tx: c.t[0], ty: c.t[1], tz: c.t[2], size: SIZE,
-    role: c.role, start: c.start, turn: c.turn, axis: c.axis, zone: zoneOf(c.p), landing: c.landing, seed: c.seed, path: -1,
-    steps: 0, fx: c.fdir[0], fy: c.fdir[1], fz: c.fdir[2],
+    role: c.role, start: c.start, turn: c.turn, axis: c.axis, zone: zoneOf(c.l.p), landing: c.landing, seed: c.seed,
+    ...putPath(c.path), fx: c.fdir[0], fy: c.fdir[1], fz: c.fdir[2],
+    lx: c.l.p[0], ly: c.l.p[1], lz: c.l.p[2], lnx: c.l.n[0], lny: c.l.n[1], lnz: c.l.n[2], src: c.src, travel: c.travel,
   }));
   grow.forEach((g, k) => {
     const t = tangentOf(g.n, fwd);
     put(cubes.length + k, {
       px: g.p[0], py: g.p[1], pz: g.p[2], nx: g.n[0], ny: g.n[1], nz: g.n[2], tx: t[0], ty: t[1], tz: t[2], size: SIZE,
-      role: ROLE.grow, start: g.start, turn: 0, axis: Math.floor(rand() * 4), zone: zoneOf(g.p), landing: g.landing, seed: rand(),
-      path: k, steps: g.path.fly ? -1 : g.path.steps.length, fx: g.parent, fy: 0, fz: 0,
+      role: ROLE.grow, start: g.travel, turn: 0, axis: Math.floor(rand() * 4), zone: zoneOf(g.p), landing: g.landing, seed: rand(),
+      ...putPath(g.path), fx: 0, fy: 0, fz: 0,
+      lx: g.p[0], ly: g.p[1], lz: g.p[2], lnx: g.n[0], lny: g.n[1], lnz: g.n[2], src: g.src, travel: g.travel,
     });
-    g.path.steps.forEach((w, j) => { if (j < MAX_STEPS) paths.set([...w.p, ...w.n], k * PATH_STRIDE + j * 6); });
   });
 
-  // 6. the reveal grid over both cars (+ a margin): each voxel, the landing time of the nearest stay or grow cube
+  // the reveal grid over both cars (+ a margin): each voxel, the landing time of the nearest landed cube (stay, move,
+  // grow, where it lands)
   const box = new THREE.Box3().setFromObject(paint).union(xbb).expandByScalar(0.15);
   const ext = box.getSize(new THREE.Vector3()).toArray();
   const longAxis = ext[0] >= ext[2] ? 0 : 2;
   const dims = [0, 0, 0];
   dims[longAxis] = GRID[0]; dims[1] = GRID[1]; dims[2 - longAxis] = GRID[2];
   const seeds = [
-    ...cubes.filter((c) => c.role === ROLE.stay).map((c) => ({ p: c.p, t: c.landing })),
+    ...cubes.filter((c) => c.role !== ROLE.fold).map((c) => ({ p: c.l.p, t: c.landing })),
     ...grow.map((g) => ({ p: g.p, t: g.landing })),
   ];
   const grid = fillGrid(dims, box.min.toArray(), box.max.toArray(), seeds, REACH);
@@ -391,12 +456,21 @@ async function planPair(paired, coupe) {
     }
     for (const [k, a] of Object.entries(by)) console.log(`   ${k.padEnd(10)} n ${String(a.length).padStart(4)}  d cm ${JSON.stringify(pct(a))}`);
   }
-  const counts = { stay: 0, grow: grow.length, fold: 0, fly: grow.filter((g) => g.path.fly).length };
+  const counts = { stay: 0, move: 0, grow: grow.length, fold: 0 };
   cubes.forEach((c) => { counts[ROLE_NAME[c.role]]++; });
+  counts.moveFly = cubes.filter((c) => c.path?.fly).length;
+  counts.growFly = grow.filter((g) => g.path.fly).length;
+  counts.unreached = unreached;
+  // the longest roll or flight, and how many children the busiest parent has (the front: at most 3)
+  const kids = new Map();
+  grow.forEach((g) => kids.set(g.src, (kids.get(g.src) ?? 0) + 1));
+  counts.maxChildren = Math.max(0, ...kids.values());
+  const reach = (from, to) => Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+  const srcPos = (i) => (i < cubes.length ? cubes[i].l.p : grow[i - cubes.length].p);
+  counts.longestCm = Math.round(100 * Math.max(0, ...cubes.filter((c) => c.path).map((c) => reach(c.p, c.l.p)), ...grow.map((g) => reach(srcPos(g.src), g.p))));
   const end = Math.max(...cubes.map((c) => (c.role === ROLE.fold ? c.landing + 0.2 : c.landing)), ...grow.map((g) => g.landing));
-  counts.growOutsideSamples = outside;
   const header = {
-    version: 1, intro: 'coupe-hero', paired, cubeSize: SIZE, count: all, paths: grow.length, counts,
+    version: 2, intro: 'coupe-hero', paired, cubeSize: SIZE, count: all, paths: travellers.length, counts,
     lastLanding: Math.round(end * 1000) / 1000,
     wave: { nose, length, minY: Fr.min.y, height: Fr.height, fwd: [Fr.fwd.x, Fr.fwd.z] },
     orbit: { deg: ORBIT_DEG, sign },
@@ -405,10 +479,12 @@ async function planPair(paired, coupe) {
   };
   const bin = encodePlan(header, data, paths, grid);
   fs.mkdirSync(OUT, { recursive: true });
-  const file = path.join(OUT, `plan-coupe-${paired}.bin`);
+  const file = path.join(OUT, `plan-coupe-${paired}${TAG ? `-${TAG}` : ''}.bin`);
   fs.writeFileSync(file, bin);
-  console.log(`coupe -> ${paired.padEnd(9)} ${all} cubes (stay ${counts.stay}, grow ${counts.grow} of which fly ${counts.fly}, fold ${counts.fold}); ` +
-    `last landing ${header.lastLanding} s; ${(bin.length / 1024).toFixed(0)} KB; ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+  void moved; void reached;
+  console.log(`coupe -> ${paired.padEnd(9)} ${all} cubes: stay ${counts.stay}, move ${counts.move} (fly ${counts.moveFly}), ` +
+    `grow ${counts.grow} (fly ${counts.growFly}), fold ${counts.fold}; unreached ${counts.unreached}; max children ${counts.maxChildren}; ` +
+    `longest ${counts.longestCm} cm; last landing ${header.lastLanding} s; ${(bin.length / 1024).toFixed(0)} KB; ${((performance.now() - t0) / 1000).toFixed(1)} s`);
   return header;
 }
 

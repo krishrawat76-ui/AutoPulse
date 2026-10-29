@@ -1,12 +1,15 @@
 // Dev ?nanodebug=1 (spec 5F add-on 2 §11): the plan drawn over the parked coupé, frozen: every cube at its rest pose
-// tinted by role (stay grey, grow green at its landing pose, fold magenta) and the grow cubes' roll paths (parent ->
-// waypoints -> target; a flight in yellow). ?nanodebug=2 also hides the paint, so the coverage and the grown parts show.
+// tinted by role (stay grey, move blue, grow green at its landing pose, fold magenta) and the travellers' paths (a move
+// from where it sits, a grow cube from where its parent lands, through the waypoints to the target; flights in yellow).
+// ?nanodebug=2 also hides the paint, so the coverage and the grown parts show.
 import * as THREE from 'three';
 import { F, PATH_STRIDE, ROLE, STRIDE, decodePlan } from './planCore.js';
 
-export const planUrl = (paired) => `/intro/nano/plan-coupe-${paired}.bin`;
+/** Dev ?nanoPlan=75: a look-dev variant of the plan (scripts/nano/plan.mjs --tag 75: the 7.5 cm cubes). */
+const TAG = import.meta.env?.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('nanoPlan') : null;
+export const planUrl = (paired) => `/intro/nano/plan-coupe-${paired}${TAG ? `-${TAG}` : ''}.bin`;
 
-const TINT = { [ROLE.stay]: '#9a9a9a', [ROLE.grow]: '#3ddc84', [ROLE.fold]: '#ff3dd6' };
+const TINT = { [ROLE.stay]: '#9a9a9a', [ROLE.grow]: '#3ddc84', [ROLE.fold]: '#ff3dd6', [ROLE.move]: '#5aa0ff' };
 
 /** -> { group, header, dispose } */
 export async function nanoDebug(paired) {
@@ -34,22 +37,28 @@ export async function nanoDebug(paired) {
   }
   mesh.renderOrder = 40;
   group.add(mesh);
-  // the roll paths
-  const roll = [], fly = [];
+  // the travellers' paths: a move from where it sits on the coupé, a grow cube from where its parent lands
+  const roll = [], move = [], fly = [];
   for (let i = 0; i < header.count; i++) {
-    if (at(i, 'role') !== ROLE.grow) continue;
-    const parent = at(i, 'fx'), steps = at(i, 'steps'), k = at(i, 'path');
-    let prev = [cubes[parent * STRIDE + F.px], cubes[parent * STRIDE + F.py], cubes[parent * STRIDE + F.pz]];
-    if (steps < 0) { fly.push(...prev, at(i, 'px'), at(i, 'py'), at(i, 'pz')); continue; }
+    const role = at(i, 'role');
+    if (role !== ROLE.grow && role !== ROLE.move) continue;
+    const k = at(i, 'path'), steps = at(i, 'steps');
+    if (k < 0) continue;
+    const src = at(i, 'src');
+    let prev = role === ROLE.move
+      ? [at(i, 'px'), at(i, 'py'), at(i, 'pz')]
+      : [cubes[src * STRIDE + F.lx], cubes[src * STRIDE + F.ly], cubes[src * STRIDE + F.lz]];
+    if (steps < 0) { fly.push(...prev, at(i, 'lx'), at(i, 'ly'), at(i, 'lz')); continue; }
+    const out = role === ROLE.move ? move : roll;
     for (let j = 0; j < steps; j++) {
       const o = k * PATH_STRIDE + j * 6;
       const w = [paths[o], paths[o + 1], paths[o + 2]];
-      roll.push(...prev, ...w);
+      out.push(...prev, ...w);
       prev = w;
     }
   }
   const lines = [];
-  for (const [pts, c] of [[roll, '#3ddc84'], [fly, '#ffe24a']]) {
+  for (const [pts, c] of [[roll, '#3ddc84'], [move, '#5aa0ff'], [fly, '#ffe24a']]) {
     if (!pts.length) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
