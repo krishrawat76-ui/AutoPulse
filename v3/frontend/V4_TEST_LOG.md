@@ -740,3 +740,44 @@ At most 3 children per cube in every plan; every cube lands by 2.1 s. 7.5 cm loo
 - **Checks:** `npm test` 121 / 121 (12 in `tests/ignitionNano.test.js`: the 3-width rule, the scales, the greedy pairing, the
   front's 3 children and order, the built plans: most coupé cubes stay for the sedan, every stay slides at most 3 widths),
   typecheck, build OK. Frames `v3/docs/5f/nano-flip/nanodebug-*.png` (stay grey, move blue, grow green, fold magenta).
+
+### Add-on 2, step 2: the stay cubes, the turn, the reveal, the orbit (29 Oct 2026)
+Krish: the demo car is the sports coupé, so **coupé -> coupé is the main path** (the strips we polish); coupé -> sedan is
+the secondary check; the SUV and pickup are left as they are.
+- **The cubes** (`src/intro/ignition/nano/nano.js`): one instanced unit cube, every motion in the vertex shader (one
+  time uniform). Top: the snapshot of the painted coupé at its rest corners (two snapshots at t = 0, front-on and the
+  orbit's three-quarter end; each cube uses the one facing it better). Sides: the circuit atlas (`circuitAtlas.js`,
+  8 variants, traces in the health colour, a pulse across them while turning). Bottom: dark glass with softly lit
+  edges. The turn: half 180° in 0.24 s, half 2 x 90° with a 0.08 s pause; a stay cube slides onto the paired skin in
+  the same turn; 1.15x at rest, 0.85x mid-turn. `motion.js` mirrors the shader's turn (tested: monotone, exact end,
+  the pause, the scale).
+- **Drawn over the car in their own pass** (a second render pass, depth cleared, colour kept), so a turning cube shows
+  over the paint, and tone mapping and bloom treat it as the paint.
+- **Paint hide at the end of the covering cube's turn** (Krish): `stage/reveal.js` patches every coupé material with a
+  3-D grid of hide times (each coupé cube's start + turn, 1 voxel ~5 cm round it). Where no cube covers the paint (a
+  tyre's underside, a deep opening, seen from the low camera) it stays until the dissolve. The x-ray car's materials
+  show through the same mechanism once the nearest cube has landed (the plan's 3-D reveal grid; empty voxels: wave +
+  0.3 s; `force` at the dissolve).
+- **Look-dev changes on frames:** the glass edges at full strength made the landed skin a white wire net (the cubes
+  overlap by design), so they are thin and soft (0.22, the faulty zone 0.6); the circuit traces are drawn bold (a cube is
+  15-25 px on screen; fine traces vanished); the glass is drawn first, writing the cubes' own depth (the neighbours'
+  sides under a landed window showed through as grey metal); a cube's sides show only while it turns (on curved panels
+  the landed neighbours' sides poked out along every crease).
+- **The orbit:** `hud.js orbitAt` (0.10-1.80 s, ease-in-out) drives `frame.js orbitPose`.
+- **No holes** (`e2e/nano-frames.mjs --holes`: a magenta background, the silhouette of the painted coupé + the paired
+  x-ray car's body, eroded 2 px; a hole is a pixel inside it showing the background), coupé -> coupé, every 0.1 s 0-2 s:
+  - 5.5 cm: worst 0.30 % (t = 0.1 s); 7.5 cm: worst 0.28 % (t = 0.1 s). Those are the coupé's own grille perforations
+    (a see-through mesh with nothing behind it in the model) before the grille's cubes turn, not the cube skin.
+  - From 0.3 s on: 5.5 cm worst 0.22 %, 7.5 cm worst 0.21 % (both at 1.8 s, specks at the silhouette's edge; seeking
+    straight to 2.0 s measures 0 px).
+  - Before the paint-hide change (waveTime - 0.05, then the covering cube's turn end with a 6-voxel reach): 26 %, 2.1 %,
+    1.3 %.
+  - coupé -> sedan: 25 % / 24 %, but those are the sedan's parts outside the coupé (its taller roof, its higher bonnet)
+    that nothing builds yet: grow and move are step 3. The check is re-defined there (the silhouette counted part by part
+    as it is due).
+- **Frames** (`v3/docs/5f/nano-flip/`): `strip-coupe-none.png` / `-75-none.png` (white), `strip-coupe-warning.png`,
+  `strip-coupe-critical.png`, `strip-sedan-none.png`; `compare-size-coupe.png` and `compare-size-coupe-full.png` (5.5 vs
+  7.5 cm); `compare-rungs-coupe.png`; `crop3x-mid-turn-*.png`; the hole runs (`strip-*-holes*.png`, `.json`).
+- **Not yet:** move / fold travel and grow cubes (step 3), the dissolve and the hand-off (step 4), fps (step 5; the cube
+  counts are 4,770 / 2,823 for the coupé).
+- **Checks:** `npm test` 122 / 122, typecheck, build, `e2e/loader.mjs --checks` OK.

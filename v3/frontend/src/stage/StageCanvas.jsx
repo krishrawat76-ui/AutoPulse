@@ -10,7 +10,7 @@ import { abortScene, applyLayers, buildCar, clipCar, disposeCar, geometryOf, loa
 import { createIntro } from '../intro/introScene.js';
 import { createIgnition } from '../intro/ignition/scene.js';
 import { applyMatch, matchFootprint } from '../intro/ignition/footprint.js';
-import { fogLevel, lampGlow, scanU } from '../intro/ignition/hud.js';
+import { fogLevel, lampGlow, orbitAt, scanU } from '../intro/ignition/hud.js';
 import { DEBUG } from '../lib/debugFlags.js';
 import { MAX_DPR } from '../lib/engine.js';
 import { mark } from '../lib/timing.js';
@@ -326,13 +326,38 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
   /** Seconds since the roll-in stopped (the HUD's clock), or null before. S.hudT pins it (dev, e2e). */
   const hudClock = (S, now) => (S.noHud ? null : S.hudT ?? (S.hud ? (now - S.hud.t0) / 1000 : null));
 
-  /** One HUD frame (spec 5F): the scan line, the swap behind it, the lamp glows, the fog. */
-  function hudFrame(I, S, cur, ht) {
+  /** The zones the dashboard shows as faulty now ({ zone: true }): their cubes glow brighter. */
+  const faultyZones = () => {
+    const out = {};
+    try { for (const [z, s] of Object.entries(JSON.parse(zonesRef.current || '{}'))) if (s && s !== 'ok') out[z] = true; } catch { /* none */ }
+    return out;
+  };
+
+  /** One HUD frame (spec 5F): the nano flip (add-on 2), or the scan line without a plan; the lamp glows, the fog. */
+  function hudFrame(I, S, cur, ht, W, H) {
     const built = cur.built;
     if (!I.ready || !I.xray || ht == null) {
       applyLayers(built, 0, 0, 0);                      // the x-ray car waits, hidden
       I.ctl.scan(null);
       I.ctl.setGlows(null);
+      I.ctl.nanoAt(null);
+      return;
+    }
+    if (I.ctl.hasNano() && !S.scanFallback) {
+      // the cubes turn, the paint goes under them, the x-ray shows through their glass as they land (reveal.js)
+      if (!I.nanoOn) { clipCar(built, null); I.ctl.setMaskXray(built.root); I.nanoOn = true; }
+      I.ctl.scan(null);
+      I.ctl.nanoAt(ht, W, H, S.colors?.tube, faultyZones());
+      camera.getWorldPosition(camWorld);
+      built.silhouettes.forEach((sil) => sil.update(camWorld));
+      applyLayers(built, 0, 1, 0.5 + 0.5 * Math.sin(clock.current * 4));
+      // the lamps turn away with their cubes; glows at the x-ray model's lamps take over from that moment
+      const glows = (cur.geo.lamps ?? []).map((l) => {
+        const p = applyMatch(I.xray.match, l);
+        const at = I.ctl.nanoHideAt(p) ?? 0.3;
+        return { pos: p, k: lampGlow(ht, ht >= at), size: 0.3 * I.xray.match.scale };
+      });
+      I.ctl.setGlows(glows, S.colors?.tube);
       return;
     }
     const u = scanU(ht);
@@ -370,12 +395,15 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
           if (c) { placeXray(I, c); c.built.root.visible = true; }
         })
         .then(() => (gl.compileAsync ? gl.compileAsync(scene, camera) : gl.compile(scene, camera)))
+        .then(() => ctlr.compileNano())
         .then(() => { I.ready = true; S.emit?.('ready'); }, (e) => { console.warn('ignition model failed to load', e); I.failed = true; });
       ctlr.setSize(W, H);
       setIntroOn(true);
     }
     const ht0 = hudClock(S, now);
     S.fog = ht0 == null ? 1 : fogLevel(ht0);            // the fog platform fades away as the scan goes (0 by 1.4 s)
+    // the nano flip's orbit: front-on -> three-quarter over 0.10-1.80 s (add-on 2 §8), ease-in-out
+    S.orbitK = ht0 != null && I.ctl.hasNano() && !S.scanFallback ? orbitAt(ht0) : undefined;
     const r = I.ctl.update(now, W, H, S);
     camera.position.copy(r.pos);
     camera.fov = r.fov;
@@ -385,7 +413,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     camera.updateMatrixWorld();
     // the HUD starts the moment the roll-in stops
     if (!S.noHud && S.hud == null && S.hudT == null && I.ctl.rolled()) { S.hud = { t0: now }; S.emit?.('hud'); }
-    hudFrame(I, S, cur, hudClock(S, now));
+    hudFrame(I, S, cur, hudClock(S, now), W, H);
     S.screen = I.ctl.lampsOnScreen(W, H);               // the lamps on screen (e2e frames and the HUD's anchors)
     return true;
   }

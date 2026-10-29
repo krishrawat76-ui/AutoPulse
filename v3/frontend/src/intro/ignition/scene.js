@@ -28,6 +28,8 @@ import { OUTLINE_URL, createImageLamps } from './imageLamps.js';
 import { createCut, isZonePart, loadZone, measureZone, zoneMeasures } from './lampZone.js';
 import { createSmoke } from './smoke.js';
 import { nanoDebug } from './nano/debugView.js';
+import { createNano, loadPlan } from './nano/nano.js';
+import { NANO, patchPaint } from '../../stage/reveal.js';
 import { straightenFrontWheels, wheelSpinner } from './wheels.js';
 import { approach, emergeAt, ringFill } from './wake.js';
 
@@ -55,6 +57,12 @@ const SMOKE_PART = import.meta.env?.DEV && typeof location !== 'undefined' ? new
 const NANO_DEBUG = import.meta.env?.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('nanodebug') : null;
 /** Dev ?nanoOrbit=0..1: the camera frozen that far along the nano flip's orbit (front-on -> three-quarter). */
 const NANO_ORBIT = import.meta.env?.DEV && typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('nanoOrbit')) || 0 : 0;
+/** Dev ?nanoholes=1: a flat magenta background and no smoke, so a hole in the cube skin shows (e2e/nano-frames.mjs). */
+const NANO_HOLES = import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('nanoholes');
+/** The layer the coupé is drawn on for its snapshots (nothing else is on it). */
+const SNAP_LAYER = 5;
+/** The snapshots' width (px); their height follows the frame. */
+const SNAP_W = 2048;
 /** The room's light on the body: engine off (a trace) -> the car fully in. */
 const ENV_OFF = 0.3, ENV_ON = 1;
 
@@ -226,6 +234,12 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
   // ---- post: bloom on the lamps only (threshold 0.9: their emissive is ~7), ACES; 4x MSAA, half-float
   const composer = new EffectComposer(gl, { frameBufferType: THREE.HalfFloatType, multisampling: 4 });
   composer.addPass(new RenderPass(scene, camera));
+  // the nano flip's cubes (spec 5F add-on 2), over the car: their own depth (only cleared, never the colour), so a gap
+  // between turning cubes shows the paint under them; tone-mapped and bloomed with everything else
+  const cubePass = new RenderPass(new THREE.Scene(), camera);
+  cubePass.clearPass.setClearFlags(false, true, false);
+  cubePass.enabled = false;
+  composer.addPass(cubePass);
   // (look-dev round 2: 1.2 / 0.6 washed the lamp units grey; the target's rings stay crisp)
   const bloom = new BloomEffect({ luminanceThreshold: 0.9, luminanceSmoothing: 0.1, mipmapBlur: true, intensity: 0.85, radius: 0.45 });
   composer.addPass(new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
@@ -332,7 +346,74 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
     smoke.group.visible = SMOKE_PART !== '0';
     if (SMOKE_PART === 'bed' || SMOKE_PART === 'sprites') smoke.group.children.forEach((m) => { m.visible = m.name.startsWith('ignition-fog') === (SMOKE_PART === 'bed'); });
     group.add(smoke.group);
+    if (NANO_HOLES) { smoke.group.visible = false; scene.background = new THREE.Color(1, 0, 1); }
+    // the coupé on its own layer (its snapshots), and every one of its materials gone at each spot once the cube there
+    // has turned (reveal.js; off until the nano flip starts)
+    car.traverse((o) => {
+      o.layers.enable(SNAP_LAYER);
+      if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(patchPaint);
+    });
+  }).then(() => {
+    // the nano flip's plan for this paired car; without one the HUD falls back to the scan line (spec §9)
+    if (!type) return;
+    return loadPlan(type).then((plan) => {
+      nano = createNano(plan);
+      cubePass.mainScene = nano.scene;
+      if (import.meta.env?.DEV) console.info('[ignition] nano', type, nano.count, 'cubes', JSON.stringify(plan.header.counts));
+    }, (e) => console.warn('nano plan failed to load; the scan line instead', e));
   });
+
+  // ---- the nano flip (spec 5F add-on 2)
+  let nano = null;
+  let snaps = null;
+  /**
+   * The two snapshots at t = 0 (§4 + Krish): the coupé alone, linear (no tone mapping, no bloom: the composer applies
+   * them to the cubes as to the paint), from the front-on camera and from the orbit's three-quarter end.
+   */
+  function takeSnapshots(W, H) {
+    const ly = lampY ?? F.min.y + 0.55 * F.height;
+    const h = Math.round((SNAP_W * H) / W);
+    const shot = (k) => {
+      const p = orbitPose(F, ly, W, H, k, orbitSign);
+      const cam = new THREE.PerspectiveCamera(FOV, W / H, camera.near, camera.far);
+      cam.setViewOffset(W, H, 0, H / 2 - LAMP_LINE * H, W, H);
+      cam.position.copy(p.pos);
+      cam.lookAt(p.target);
+      cam.updateMatrixWorld(true);
+      cam.updateProjectionMatrix();
+      cam.layers.set(SNAP_LAYER);
+      const rt = new THREE.WebGLRenderTarget(SNAP_W, h, { type: THREE.HalfFloatType, samples: 4 });
+      const prevRT = gl.getRenderTarget(), bg = scene.background, on = NANO.uNanoOn.value;
+      const clear = gl.getClearColor(new THREE.Color()), alpha = gl.getClearAlpha();
+      scene.background = null;
+      NANO.uNanoOn.value = 0;
+      gl.setRenderTarget(rt);
+      gl.setClearColor(0x000000, 0);
+      gl.clear(true, true, false);
+      gl.render(scene, cam);
+      gl.setRenderTarget(prevRT);
+      gl.setClearColor(clear, alpha);
+      scene.background = bg;
+      NANO.uNanoOn.value = on;
+      return { rt, texture: rt.texture, viewProj: new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), position: cam.position.clone() };
+    };
+    snaps = [shot(0), shot(1)];
+    nano.setSnapshots(snaps[0], snaps[1]);
+  }
+  /**
+   * The flip at time t (seconds since the roll-in stopped; null: not running), in the health colour (`tint`) with these
+   * zones faulty (`faults`: { zone: true }).
+   */
+  function nanoAt(t, W, H, tint, faults) {
+    if (!nano) return;
+    if (t == null) { NANO.uNanoOn.value = 0; cubePass.enabled = false; return; }
+    if (!snaps) { car.updateMatrixWorld(); nano.attach(car); takeSnapshots(W, H); }
+    nano.sync(car);
+    nano.setTime(t);
+    nano.setColors(tint ?? '#ffffff', faults);
+    NANO.uNanoOn.value = 1;
+    cubePass.enabled = true;
+  }
 
   const pose = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: FOV, sx: 0, sy: 0 };
   const lampsWorld = [];
@@ -388,7 +469,30 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
     return pose;
   }
 
+  // dev ?nanoholes=1: window.__nanoMask(true) draws the car's silhouette instead (the painted coupé and the paired x-ray
+  // car's body, solid white on black, straight to the screen), for the no-holes check (spec §12.1)
+  let maskMode = false, maskXray = null;
+  const maskMat = keep(new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide }));
+  if (NANO_HOLES && typeof window !== 'undefined') window.__nanoMask = (on) => { maskMode = !!on; };
+  function renderMask() {
+    const hidden = [];
+    const hide = (o) => { if (o && o.visible) { hidden.push(o); o.visible = false; } };
+    scene.children.forEach((c) => { if (c !== group && c !== maskXray) hide(c); });
+    hide(smoke?.group); hide(sheet); glows.forEach(hide);
+    hide(car.getObjectByName('ignition-contact-shadow'));   // the ground under the car is not the car
+    maskXray?.traverse((o) => { if (o.isLine || o.isLineSegments2 || o.isPoints || o.isSprite) hide(o); });
+    const bg = scene.background, om = scene.overrideMaterial;
+    scene.background = new THREE.Color(0, 0, 0);
+    scene.overrideMaterial = maskMat;
+    gl.setRenderTarget(null);
+    gl.render(scene, camera);
+    scene.background = bg;
+    scene.overrideMaterial = om;
+    hidden.forEach((o) => { o.visible = true; });
+  }
+
   function render(dt) {
+    if (maskMode) { renderMask(); return; }
     if (smoke && paint) {
       // the car's depth first (the smoke's soft fade), then the frame
       const prevRT = gl.getRenderTarget();
@@ -457,6 +561,7 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
   function detach() {
     if (detached) return;
     detached = true;
+    nano?.detach();
     scene.remove(group);
     scene.background = prev.background;
     scene.environment = prev.environment;
@@ -477,9 +582,20 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
     smoke = null;
     cut?.dispose();
     cut = null;
+    nano?.dispose();
+    nano = null;
+    snaps?.forEach((s) => s.rt.dispose());
+    snaps = null;
+    if (NANO_HOLES && typeof window !== 'undefined') delete window.__nanoMask;
     if (paint) forgetScene(url);
     paint = null;
   }
 
-  return { ready, update, render, setSize, lampsOnScreen, frame, scan, scanSpan, setGlows, rolled: () => rolling === 2, detach, dispose };
+  return {
+    ready, update, render, setSize, lampsOnScreen, frame, scan, scanSpan, setGlows, rolled: () => rolling === 2, detach, dispose,
+    hasNano: () => !!nano, nanoAt, nanoHideAt: (p) => nano?.hideAt(p) ?? null, nanoPlan: () => nano?.plan.header ?? null,
+    /** The cubes' shaders, compiled before the clock starts (they are drawn by their own pass, outside the scene). */
+    compileNano: () => (nano ? (gl.compileAsync ? gl.compileAsync(nano.scene, camera) : gl.compile(nano.scene, camera)) : null),
+    setMaskXray: (root) => { maskXray = root; },
+  };
 }

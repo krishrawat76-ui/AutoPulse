@@ -89,6 +89,27 @@ test('the wave runs nose to tail in about 1.1 s, a little later higher up', () =
   assert.ok(waveTime(nose - length, nose, length, 1, 1) <= 1.2);
 });
 
+test('a cube turns monotonically to exactly 180° (no bounce, no overshoot), pauses on a side in the two-step turn, and shrinks while turning', async () => {
+  const { scaleAt, turnProgress } = await import('../src/intro/ignition/nano/motion.js');
+  for (const turn of [0, 1]) {
+    let last = -1;
+    for (let tau = -0.1; tau <= 0.5; tau += 0.002) {
+      const k = turnProgress(tau, turn);
+      assert.ok(k >= last - 1e-12 && k >= 0 && k <= 1, `turn ${turn} at ${tau}: ${k}`);
+      last = k;
+      const s = scaleAt(k);
+      assert.ok(s >= MOVE_SCALE - 1e-12 && s <= REST_SCALE + 1e-12);
+    }
+    assert.equal(turnProgress(turnTime(turn) + 1e-6, turn), 1);
+    assert.equal(turnProgress(0, turn), 0);
+    assert.ok(Math.abs(scaleAt(1) - REST_SCALE) < 1e-12);
+  }
+  // the two-step turn holds on a circuit side through the pause
+  assert.equal(turnProgress(TURN.step + 0.01, 1), 0.5);
+  assert.equal(turnProgress(TURN.step + TURN.pause - 0.01, 1), 0.5);
+  assert.ok(Math.abs(scaleAt(0.5) - MOVE_SCALE) < 1e-12);
+});
+
 test('the turns: one 180° move in 0.24 s, or two 90° steps of 0.13 s with a 0.08 s pause', () => {
   assert.equal(turnTime(0), TURN.single);
   assert.equal(turnTime(0), 0.24);

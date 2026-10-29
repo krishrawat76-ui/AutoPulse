@@ -39,8 +39,17 @@ export function lampGlow(ht, passed) {
   return 1 - clamp01((ht - BEATS.assemble[0]) / 0.4);
 }
 
-/** The time look-dev freezes each beat at: the middle of it (?lookdev=1&state=scan|lock|assemble|verdict). */
+/** The nano flip's beats (add-on 2 §8): the wave, the grow/fold, the hold on the cube skin (look-dev freezes these too). */
+export const NANO_BEATS = { flip: [0.05, 1.15], grow: [0.3, 1.6], hold: [1.6, 2.2] };
+
+/** The time look-dev freezes each beat at: the middle of it (?lookdev=1&state=scan|lock|assemble|verdict|flip|grow|hold). */
 export function beatMiddle(name) {
-  const b = BEATS[name];
+  const b = BEATS[name] ?? NANO_BEATS[name];
   return b ? (b[0] + b[1]) / 2 : null;
+}
+
+/** The nano flip's orbit 0..1 (front-on -> three-quarter) at time ht: 0.10-1.80 s, ease-in-out (cubic), no overshoot. */
+export function orbitAt(ht) {
+  const x = clamp01((ht - 0.1) / 1.7);
+  return x < 0.5 ? 4 * x * x * x : 1 - ((-2 * x + 2) ** 3) / 2;
 }

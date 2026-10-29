@@ -38,7 +38,7 @@ const DEV_RUNG = import.meta.env.DEV ? new URLSearchParams(location.search).get(
 // cranking copy with the lamps lit and the car where its roll-in stops (the target); idle: engine off, far back.
 // The smoke is paused at t = 8 s, the cursor hidden, no catch watch.
 // Spec 5F adds scan | lock | assemble | verdict: the HUD's beats frozen in the middle of each (hud.js beatMiddle).
-const HUD_STATES = ['scan', 'lock', 'assemble', 'verdict'];
+const HUD_STATES = ['scan', 'lock', 'assemble', 'verdict', 'flip', 'grow', 'hold'];
 const LOOKDEV = import.meta.env.DEV && new URLSearchParams(location.search).get('lookdev') === '1'
   ? (() => {
     const st = new URLSearchParams(location.search).get('state');
