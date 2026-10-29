@@ -680,3 +680,33 @@ now live in `v3/docs/5f-reference/` (the nano clip, the circuit cube, add-on 2, 
   ACES, so its lines are brighter (a hand-off concern for step 4, not a geometry one). The before/after front crop is
   `sedan-front-before-after.png`. `npm test` 109 / 109 (3 new in `tests/straighten.test.js`: straight, in place, rims
   turned; the plan loader's wheels within 3 mm of the page's), typecheck, build, loader checks OK.
+
+### Add-on 2, step 1: the nano plan and `?nanodebug=1` (29 Oct 2026)
+- **`scripts/nano/plan.mjs`** builds `public/intro/nano/plan-coupe-<paired>.bin` for all five paired cars (a JSON header,
+  the cubes, the grow paths, the reveal grid). Rules and file format in `src/intro/ignition/nano/planCore.js` (pure,
+  shared with the page and the tests). Both models load through `scripts/nano/loadGlb.mjs`, the same parse,
+  dequantize and front-wheel straightening as the page; the coupé's frame and the camera come from the new shared
+  `src/intro/ignition/frame.js` (scene.js uses it too), the x-ray car's placement from `footprint.js`.
+- **Near side:** cubes go only where some camera on the orbit sees the coupé's skin (a software depth buffer per camera,
+  9 cameras; seats behind the glass get none), not facing away, not the underside. 6,076 cubes near side vs 20,057 for the
+  whole car (cameras all round it), at 5.5 cm.
+- **The orbit** (front-on -> 40° toward the car's left, the front-left tyre's side) is defined once in `frame.js`
+  (`orbitPose`): the aim moves from the grille to the car's middle and the camera backs off so the whole car stays in
+  frame (rotating about the car while aiming at the grille, as `?orbit=` does, put half the car out of frame).
+- **Counts (5.5 cm):** coupé -> sedan 9,890 cubes (stay 2,470, grow 3,814 of which fly 881, fold 3,606), 1.85 MB;
+  coupé -> coupé 6,076 (all stay), 0.81 MB; hatchback 12,003 (2.4 MB), SUV 13,957 (3.0 MB), pickup 13,166 (2.8 MB). Every pair
+  lands by 2.1 s. At 7.5 cm coupé -> sedan would be 5,602 cubes (1.1 MB); the size is chosen on frames in step 2.
+- **Two places I went beyond the spec text, both for check 1 (no holes):**
+  - *Spacing:* blue noise at the cube size leaves gaps (average neighbour distance 1.2–1.5x the minimum). Every surface
+    point must be within half a cube of a cube's centre, so the spacing is size / 2.2 (the spec's 1.1 margin).
+  - *Grow also where the paired car is inside the coupé:* the coupé's flanks stand ~10–12 cm outside the sedan's (the
+    footprint matches the box widths, mirrors included), so they fold; grow cubes rebuild the sedan's flank under them,
+    as well as the parts outside the coupé (the taller roof). Otherwise the folded flank would leave a hole.
+- **Grow timing:** cubes leaving one parent the same way (45° sectors) roll in a staggered line, nearer first; one that
+  would land after 2.1 s flies instead (379 for the sedan), so the lock-on never waits past the spec's 2.2 s cap.
+- **Dev:** `?nanodebug=1` (cubes by role over the parked coupé: stay grey, grow green at its landing pose, fold magenta;
+  roll paths green, flights yellow), `?nanodebug=2` (the paint hidden), `?nanoOrbit=0..1` (the camera on the orbit).
+  Frames: `v3/docs/5f/nano-flip/nanodebug-*.png`.
+- **Checks:** `npm test` 118 / 118 (9 new in `tests/ignitionNano.test.js`: roles, roll paths, the wave, the turns,
+  blue-noise spacing, the reveal grid with its fallback and forced reveal, the file format, the built sedan and coupé
+  plans), typecheck, build OK.
