@@ -22,20 +22,21 @@ import * as THREE from 'three';
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { forgetScene, loadScene } from '../../stage/carModel.js';
 import { distanceForWidth } from './framing.js';
+import { FOV, LAMP_LINE, NEAR_WIDTH, cameraPose, frameOf, heroFrame, orbitPose, orbitSignOf } from './frame.js';
 import { createLamps } from './lamps.js';
 import { OUTLINE_URL, createImageLamps } from './imageLamps.js';
 import { createCut, isZonePart, loadZone, measureZone, zoneMeasures } from './lampZone.js';
 import { createSmoke } from './smoke.js';
+import { nanoDebug } from './nano/debugView.js';
 import { straightenFrontWheels, wheelSpinner } from './wheels.js';
 import { approach, emergeAt, ringFill } from './wake.js';
 
 /** The intro's car (5D §2): our own sleek coupé, its lamp zone rebuilt for lamp kit v2 (add-on 4). */
 export const HERO = 'coupe-hero';
-const FOV = 30;
 /** The car's width as a share of the viewport: far back in the dark, and where the roll-in stops (the target). */
-// (measured on the compares: at 0.46 the car came out 46 % wide against the target's ~39 %; 0.41 matches it)
+// (measured on the compares: at 0.46 the car came out 46 % wide against the target's ~39 %; 0.41 matches it: frame.js)
 export const HOLD_WIDTH = 0.3;
-export const NEAR_WIDTH = 0.41;
+export { NEAR_WIDTH };
 /**
  * The lamps: lamp kit v2 in the hero's rebuilt lamp zone (imageLamps.js); dev ?lamps=procedural: the drawn ones
  * (lamps.js) on the original coupé.
@@ -50,8 +51,10 @@ const LAMPS_OFF = import.meta.env?.DEV && typeof location !== 'undefined' && new
 const ORBIT = (import.meta.env?.DEV && typeof location !== 'undefined' && Number(new URLSearchParams(location.search).get('orbit'))) || 0;
 /** Dev ?smoke=0: no smoke; ?smoke=bed / sprites: only that part (measuring how much the smoke adds to the frame). */
 const SMOKE_PART = import.meta.env?.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('smoke') : null;
-/** Where the lamp line sits on screen (fraction of the height from the top), and the camera above it (m). */
-const LAMP_LINE = 0.57, CAMERA_ABOVE_LAMPS = 0.25;
+/** Dev ?nanodebug=1 (spec 5F add-on 2): the nano plan over the coupé, cubes tinted by role; =2 also hides the paint. */
+const NANO_DEBUG = import.meta.env?.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('nanodebug') : null;
+/** Dev ?nanoOrbit=0..1: the camera frozen that far along the nano flip's orbit (front-on -> three-quarter). */
+const NANO_ORBIT = import.meta.env?.DEV && typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('nanoOrbit')) || 0 : 0;
 /** The room's light on the body: engine off (a trace) -> the car fully in. */
 const ENV_OFF = 0.3, ENV_ON = 1;
 
@@ -190,33 +193,8 @@ function glowTexture() {
   return t;
 }
 
-/** The car's frame from a box and its forward / side axes (as geometryOf in carModel.js). */
-function frameOf(box, fwdXZ, sideXZ) {
-  const fwd = new THREE.Vector3(fwdXZ[0], 0, fwdXZ[1]);
-  const side = new THREE.Vector3(sideXZ[0], 0, sideXZ[1]);
-  const min = box.min.clone(), max = box.max.clone();
-  const size = max.clone().sub(min);
-  const centre = min.clone().add(max).multiplyScalar(0.5);
-  const width = Math.abs(side.x) * size.x + Math.abs(side.z) * size.z;
-  const length = Math.abs(fwd.x) * size.x + Math.abs(fwd.z) * size.z;
-  const up = new THREE.Vector3(0, 1, 0);
-  const right = new THREE.Vector3().crossVectors(fwd.clone().negate(), up).normalize();
-  return { fwd, side, right, min, max, size, centre, width, length, height: size.y, half: length / 2 };
-}
 
-/** The painted model's own frame: its box, the long axis forward, toward its front lamps. */
-function heroFrame(paint) {
-  paint.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(paint);
-  const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
-  const along = s.x >= s.z ? 'x' : 'z';
-  let lampAt = 0, n = 0;
-  paint.traverse((o) => { if (/^light_front_/.test(o.name ?? '')) { lampAt += o.getWorldPosition(new THREE.Vector3())[along]; n++; } });
-  const sign = n ? Math.sign(lampAt / n - c[along]) || 1 : 1;
-  return frameOf(box, along === 'x' ? [sign, 0] : [0, sign], along === 'x' ? [0, 1] : [1, 0]);
-}
-
-export function createIgnition({ gl, scene, camera, geo }) {
+export function createIgnition({ gl, scene, camera, geo, type }) {
   const group = new THREE.Group();
   group.name = 'ignition';
   scene.add(group);
@@ -257,6 +235,7 @@ export function createIgnition({ gl, scene, camera, geo }) {
 
   // ---- the painted coupé
   let paint = null;
+  let orbitSign = 1;
   let lamps = null;
   let wheels = null;
   let smoke = null;
@@ -299,6 +278,9 @@ export function createIgnition({ gl, scene, camera, geo }) {
       else if (GLASS.test(name) || GLASS.test(parent)) o.material = glass;
       else if (m && PAINT.test(m.name)) o.material = body;
     });
+    // the nano flip's orbit turns toward the car's left: its front-left wheel's side
+    const fl = paint.getObjectByName('tyre_fl');
+    orbitSign = orbitSignOf(F, fl ? fl.getWorldPosition(new THREE.Vector3()).toArray() : F.centre.toArray());
     const turned = straightenFrontWheels(paint, F.side);
     if (import.meta.env?.DEV) console.info('[ignition] coupe; front wheels straightened (deg):', JSON.stringify(turned));
     wheels = wheelSpinner(paint, F.fwd);
@@ -335,6 +317,14 @@ export function createIgnition({ gl, scene, camera, geo }) {
     sheet = scanSheet(F);
     group.add(sheet);
     keep(sheet.geometry); keep(sheet.material);
+    if (NANO_DEBUG && type) {
+      nanoDebug(type).then((d) => {
+        car.add(d.group);
+        keep(d);
+        if (NANO_DEBUG === '2') paint.visible = false;
+        if (import.meta.env?.DEV) console.info('[ignition] nano plan', type, JSON.stringify(d.header.counts));
+      }, (e) => console.warn('nano plan failed to load', e));
+    }
     // the smoke: a platform of low fog the car sits and drives on (5D add-on 3 §2)
     const front = F.centre.clone().addScaledVector(F.fwd, F.half).setY(F.min.y);
     smoke = createSmoke({ ground: F.min.y, fwd: F.fwd, right: F.right, front,
@@ -388,13 +378,10 @@ export function createIgnition({ gl, scene, camera, geo }) {
     // 5D §6: the camera at lamp height + 0.25 m, front-on at the near framing, aimed at the grille; it stays where it
     // stood and turns to keep the lamp line at 57 % of the height as the car comes
     const ly = lampY ?? F.min.y + 0.55 * F.height;
-    const widest = F.centre.clone().addScaledVector(F.fwd, F.half * 0.45);
-    pose.pos.copy(widest).addScaledVector(F.fwd, dNear).setY(ly + CAMERA_ABOVE_LAMPS);
-    pose.target.copy(F.centre).addScaledVector(F.fwd, F.half - back).setY(ly - 0.04);
-    if (ORBIT) {
-      const pivot = F.centre.clone().addScaledVector(F.fwd, -back);
-      pose.pos.sub(pivot).applyAxisAngle(new THREE.Vector3(0, 1, 0), (ORBIT * Math.PI) / 180).add(pivot);
-    }
+    const k = S?.orbitK ?? NANO_ORBIT;
+    // the nano flip's orbit (the car has stopped by then), else the roll-in's pose
+    if (k > 0 && back === 0) orbitPose(F, ly, W, H, k, orbitSign, pose);
+    else cameraPose(F, ly, W, H, { back, orbitDeg: ORBIT }, pose);
     pose.fov = FOV;
     pose.sx = W / 2;
     pose.sy = LAMP_LINE * H;

@@ -360,7 +360,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     let I = intro.current;
     if (!I) {
       // spec 5D: the intro always shows our coupé; the paired car's geometry only frames the room until it's in
-      const ctlr = createIgnition({ gl, scene, camera, geo: cur.geo });
+      const ctlr = createIgnition({ gl, scene, camera, geo: cur.geo, type: cur.type });
       I = intro.current = { ctl: ctlr, mode: 'ignition', start: now, ready: false };
       I.compiled = ctlr.ready
         .then(() => {
