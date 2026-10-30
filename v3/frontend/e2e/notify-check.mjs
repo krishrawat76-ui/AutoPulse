@@ -66,7 +66,10 @@ const peekTime = (page, sev, title, sub) => page.evaluate(([s, t, a]) => new Pro
   check((await card(page).getAttribute('class')).includes('is-x') === false, 'a warning opens compact');
   await page.waitForTimeout(600);
   const box = await card(page).boundingBox();
-  check(box && Math.abs(box.height - 40) < 2 && box.width >= 299 && box.width <= 360, `compact: ${Math.round(box.width)} x ${Math.round(box.height)}`);
+  check(box && box.height > 56 && box.height < 68 && box.width >= 319 && box.width <= 441, `compact: ${Math.round(box.width)} x ${Math.round(box.height)}`);
+  check((await page.locator('.nt-card .btn').count()) === 0, 'compact: no buttons');
+  check((await page.textContent('.nt-card .nt-time')) === 'now' && (await page.textContent('.nt-card .nt-act')) === 'Inflate at the next stop.', 'compact: title, one line of action text, and "now"');
+  check(await page.evaluate(() => /blur\(24px\)/.test(getComputedStyle(document.querySelector('.nt-bg')).backdropFilter) && /saturate\(1\.4\)/.test(getComputedStyle(document.querySelector('.nt-bg')).backdropFilter)), 'frosted glass: backdrop-filter blur(24px) saturate(1.4)');
   const mid = (await page.evaluate(() => { const r = document.querySelector('.main').getBoundingClientRect(); return (r.left + r.right) / 2; }));
   await page.waitForTimeout(500);
   const b2 = await card(page).boundingBox();
@@ -74,7 +77,7 @@ const peekTime = (page, sev, title, sub) => page.evaluate(([s, t, a]) => new Pro
   // hover: expands, pauses; leaving resumes from where it stopped
   await page.mouse.move(b2.x + 60, b2.y + 20);
   await page.waitForTimeout(400);
-  check((await card(page).getAttribute('class')).includes('is-x'), 'hover expands it');
+  check((await card(page).getAttribute('class')).includes('is-x') && (await page.locator('.nt-card .btn').count()) === 2, 'hover expands it: Acknowledge and Guidance appear');
   const r1 = await page.evaluate(() => window.__notify.remaining());
   await page.waitForTimeout(2500);
   const r2 = await page.evaluate(() => window.__notify.remaining());
@@ -200,7 +203,7 @@ const peekTime = (page, sev, title, sub) => page.evaluate(([s, t, a]) => new Pro
   await page.evaluate(() => { window.__cls = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__cls.push({ v: e.value, input: e.hadRecentInput, at: e.sources.map((x) => x.node?.className || x.node?.nodeName) }))).observe({ type: 'layout-shift' }); });   // every shift counts, even right after a click
   await page.evaluate(() => window.__notify('critical', 'Puncture · front-left tyre', 'Slow down. Stop safely.'));
   await page.waitForTimeout(1200);
-  await page.click('.nt-chev'); await page.waitForTimeout(400); await page.click('.nt-chev'); await page.waitForTimeout(400);
+  await page.click('.nt-head'); await page.waitForTimeout(400); await page.click('.nt-head'); await page.waitForTimeout(400);
   await page.mouse.move(700, 600); await page.waitForTimeout(300);
   await page.click('.bell'); await page.waitForTimeout(600);                      // closes it (pinned by the clicks)
   await page.click('.bell'); await page.waitForTimeout(600);
@@ -218,8 +221,8 @@ const peekTime = (page, sev, title, sub) => page.evaluate(([s, t, a]) => new Pro
   const page = await open('', { reduced: true });
   await page.evaluate(() => window.__notify('critical', 'Puncture · front-left tyre', 'Slow down. Stop safely.'));
   await page.waitForSelector('.nt-card');
-  const a = await page.evaluate(() => document.querySelector('.nt-card').getAnimations().map((x) => ({ d: x.effect.getTiming().duration, k: Object.keys(x.effect.getKeyframes()[0]).filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)) })));
-  check(a.length === 1 && a[0].d === 120 && a[0].k.join() === 'opacity', `reduced motion: one 120 ms opacity fade (${JSON.stringify(a)})`);
+  const a = await page.evaluate(() => document.querySelector('.nt-card').getAnimations({ subtree: true }).filter((x) => !x.animationName).map((x) => ({ d: x.effect.getTiming().duration, k: Object.keys(x.effect.getKeyframes()[0]).filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)).join() })));
+  check(a.length >= 1 && a.every((x) => x.d === 120 && x.k === 'opacity'), `reduced motion: only 120 ms opacity fades, no scale or blur (${JSON.stringify(a)})`);
   await page.context().close();
 }
 {

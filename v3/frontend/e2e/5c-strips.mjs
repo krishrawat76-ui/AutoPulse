@@ -2,6 +2,7 @@
 // running animation at that time, so a strip shows the motion exactly. The live socket is mocked (mock-live.mjs).
 //   PW_CHROMIUM=/opt/pw-browsers/chromium timeout 120 node e2e/5c-strips.mjs [--theme dark|light] [--out ../docs/5c]
 // notify-enter-<theme>.png  the notification card at 0, 60, 120, 200, 300, 450 ms (grows out of the bell)
+// notify-compare-<enter|exit>-<theme>.png  the same, over the iPad reference strips
 // notify-exit-<theme>.png   and folding back into it at 0, 80, 160, 250 ms
 // island-<id>-<theme>.png   a header pill expanding at 0, 80, 160, 240, 360 ms (the row: the neighbours moving)
 import { mkdirSync } from 'node:fs';
@@ -45,12 +46,12 @@ const settle = () => page.evaluate(() => { window.__notifySeek(null); window.__n
 const hasAnims = () => page.waitForFunction(() => (document.querySelector('.nt-card')?.getAnimations().length ?? 0) > 0);
 
 // ---- notification card: enter
-const NOTIFY_CLIP = { x: 560, y: 0, width: 880, height: 250 };
+const NOTIFY_CLIP = { x: 560, y: 0, width: 880, height: 190 };
 {
   const tiles = [];
   for (const t of [0, 60, 120, 200, 300, 450]) {
     await settle();
-    await page.evaluate(() => window.__notify('critical', 'Puncture · front-left tyre', 'Slow down. Stop safely.'));
+    await page.evaluate(() => window.__notify('warning', 'Low tyre · front-left', 'Inflate at the next stop.'));
     await hasAnims();
     await page.evaluate((ms) => window.__notifySeek(ms), t);
     await page.waitForTimeout(120);
@@ -63,7 +64,7 @@ const NOTIFY_CLIP = { x: 560, y: 0, width: 880, height: 250 };
   const tiles = [];
   for (const t of [0, 80, 160, 250]) {
     await settle();
-    await page.evaluate(() => window.__notify('critical', 'Puncture · front-left tyre', 'Slow down. Stop safely.'));
+    await page.evaluate(() => window.__notify('warning', 'Low tyre · front-left', 'Inflate at the next stop.'));
     await page.waitForSelector('.nt-card');
     await page.waitForTimeout(800);                       // the enter is over; the 5 s peek is still running
     await page.evaluate(() => window.__notify.close());
@@ -75,6 +76,22 @@ const NOTIFY_CLIP = { x: 560, y: 0, width: 880, height: 250 };
   await sheet(`notify-exit-${THEME}.png`, tiles, 2);
 }
 await settle();
+
+// ---- side by side with the iPad references (docs/5c/ref-5h-01-ipad-enter.png, ref-5h-02-ipad-exit.png)
+for (const [kind, ref] of [['enter', 'ref-5h-01-ipad-enter.png'], ['exit', 'ref-5h-02-ipad-exit.png']]) {
+  try {
+    const ours = await sharp(join(OUT, `notify-${kind}-${THEME}.png`)).metadata();
+    const refPng = await sharp(fileURLToPath(new URL(`../../docs/5c/${ref}`, import.meta.url))).resize({ width: ours.width }).png().toBuffer();
+    const rm = await sharp(refPng).metadata();
+    const bar = (t) => sharp({ create: { width: ours.width, height: 30, channels: 3, background: '#222' } })
+      .composite([{ input: Buffer.from(`<svg width="900" height="30"><text x="10" y="21" font-family="monospace" font-size="16" fill="#fff">${t}</text></svg>`), top: 0, left: 0 }]).png().toBuffer();
+    await sharp({ create: { width: ours.width, height: ours.height + rm.height + 60 + 8, channels: 3, background: '#888' } }).composite([
+      { input: await bar(`ours (${THEME}): ${kind}`), top: 0, left: 0 }, { input: join(OUT, `notify-${kind}-${THEME}.png`), top: 30, left: 0 },
+      { input: await bar(`iPad reference: ${kind}`), top: ours.height + 38, left: 0 }, { input: refPng, top: ours.height + 68, left: 0 },
+    ]).png().toFile(join(OUT, `notify-compare-${kind}-${THEME}.png`));
+    console.log(`notify-compare-${kind}-${THEME}.png`);
+  } catch (e) { console.log(`compare ${kind}: ${e.message}`); }
+}
 
 // ---- island pills: opening, with the neighbours moving
 for (const id of ['rpm', 'state', 'dev']) {

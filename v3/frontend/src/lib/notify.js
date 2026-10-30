@@ -104,7 +104,7 @@ export function createNotifier({ now, later, onForget } = {}) {
         const rank = a ? RANK[a.rung] : (seen.get(raw)?.rank ?? 0);
         const s = seen.get(raw);
         if (!s) {
-          seen.set(raw, { rank, last: t, repeated: false, cancel: null });
+          seen.set(raw, { rank, first: t, last: t, repeated: false, cancel: null });
           if (a) { armRepeat(raw); if (rank >= worstRank) loud = true; }
         } else {
           s.last = t;
@@ -144,6 +144,9 @@ export function createNotifier({ now, later, onForget } = {}) {
       if (!holds.delete(key)) return;
       if (holds.size === 0 && peek.live && state.open && !state.pinned) arm();
     },
+    /** When this alarm was first seen (ms on the clock), for the card's "now" / "2 min". */
+    since(raw) { return seen.get(raw)?.first ?? null; },
+    now: () => clock.now(),
     /** Test and debug: how much of the current peek is left, in ms (null if none is running). */
     remaining() { return !peek.live ? null : peek.cancel ? peek.remaining - (clock.now() - peek.since) : peek.remaining; },
     reset() { stopTimer(); peek.live = false; holds.clear(); for (const s of seen.values()) s.cancel?.(); seen.clear(); state = { ...IDLE, tick: state.tick }; subs.forEach((f) => f()); },
