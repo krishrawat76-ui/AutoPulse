@@ -79,8 +79,9 @@ build with `?debug`.
 
 - `tests/notify.test.js` (controller, fake clock: the table, caps, pause/resume, escalation, pin, bell, 60 s repeat, forgetting) and
   `tests/notifyMotion.test.js` (450 / 250 ms, scale .12, blur, no overshoot, the path).
-- `e2e/notify-check.mjs`: real-time peeks (advisory 2.49 s, warning 3.85 s, critical 4.98 s), hover pause, focus, Esc, the list, roles, layout
+- `e2e/notify-check.mjs`: real-time peeks (advisory 2.49 s, warning 3.85 s, critical 4.98 s), hover pause, hints over the card (a click on a hover hint is not a click away), focus, Esc, the list, roles, layout
   shift, reduced motion, `?nonotif`, the Diagnosis pair. `e2e/mock-live.mjs` stands in for the live socket (no Python stack needed).
+- `e2e/notify-demo.mjs` records `notify-demo-dark.mp4` (48 s: peek, hover pause, bell, escalation, four alarms, the list, Acknowledge).
 - `e2e/5c-strips.mjs` and `e2e/5h-shots.mjs` made the images in this folder: `notify-enter-*`, `notify-exit-*`, `island-{rpm,state,dev}-*`, and
   `5h-{critical,list,folded,compact}-{1440x900,1280x800}-{dark,light}`, `5h-diagnosis-{card,folded}-*`, `5h-rail-*`.
 - Not tested here: Safari, and the intro hand-off with the card (nothing changed in its logic: `ignOn` still holds the card back until the HUD ends).
