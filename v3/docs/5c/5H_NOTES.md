@@ -21,6 +21,10 @@ iPad notification (`ref-5h-01-ipad-enter.png`, `-02-ipad-exit.png`, `-03-ipad-ho
   reads from the first frames; the blur clears faster than the card grows; the text sharpens last (from 120 ms, 6 px blur over 200 ms).
 - **Exit, 250 ms:** it shrinks to .9 and lifts about 10 px while it starts to fade (first 75 ms), then collapses into the bell along the same curve,
   fading and blurring only as it goes (no blur-out in place); then the badge pulses once (1 → 1.15 → 1, 200 ms).
+- **Speed.** The card is moved by distance along that curve (`arcPath` in `motion.js`), not by Bézier parameter, so its speed on screen is the
+  easing's speed: on the way in it is fastest in the first frame and slows gradually to rest (85 → 0 px per 15 ms); on the way out it is
+  slowest at the card and quickens all the way into the bell (1 → 32 px per 8 ms). Moving by the Bézier parameter instead made it pick up speed
+  for the first 60 ms and slow down only after that (22 → 60 → 0), which did not feel like fast-to-slow. Tests assert both profiles.
 - **Why three layers:** the card only moves (`transform`); the glass and the text animate their own opacity and blur. A filter or an opacity below 1
   on an ancestor stops its descendants' backdrop blur from seeing the page, so the glass would go flat during the animation.
 - **Several alarms:** the worst one and a `+N` chip. The chip opens the others as compact rows, each with its own Acknowledge. The bell badge counts

@@ -2,10 +2,11 @@
 // return Web Animations keyframes, so the node tests can check the numbers.
 //
 //   enter  450 ms  a small blurred pill at the bell (scale .12) grows and slides down and across, along one smooth curve, to
-//                  the top centre of the page. Strong ease-out, no bounce. The glass is visible from the first frames; its
+//                  the top centre of the page. Fastest at the bell, then slowing gradually (an ease-out on the distance
+//                  travelled, so the speed on screen falls from the first frame). No bounce. The glass is visible from the first frames; its
 //                  blur clears as it grows; the text sharpens last.
 //   exit   250 ms  it shrinks to .9 and lifts a little while it starts to fade, then collapses into the bell along the same
-//                  curve. The blur only comes with the collapse (never a blur-out in place).
+//                  curve: slowest at the card, quickening all the way into the bell (an ease-in on the distance). The blur only comes with the collapse (never a blur-out in place).
 //
 // Three layers are animated apart, because an element with a filter or an opacity below 1 stops its descendants'
 // backdrop blur from seeing the page: the card moves (transform only), the glass surface fades and un-blurs itself (its own
@@ -49,12 +50,31 @@ export function path(a, b) {
   };
 }
 
+/**
+ * The same curve, walked by distance instead of by Bézier parameter: s in 0..1 is the share of the curve's length. A Bézier
+ * parameter does not move at an even speed (this one starts going straight down and is slow sideways at first), so easing it
+ * would make the card pick up speed before slowing down. By distance, the card's speed on screen IS the easing's speed: the
+ * fastest at the bell on the way in and slowing gradually, the slowest at the card on the way out and quickening into the bell.
+ */
+export function arcPath(a, b) {
+  const P = path(a, b), n = 240, pts = [P(0)], len = [0];
+  for (let i = 1; i <= n; i++) { const q = P(i / n), r = pts[i - 1]; pts.push(q); len.push(len[i - 1] + Math.hypot(q.x - r.x, q.y - r.y)); }
+  const total = len[n];
+  return (s) => {
+    const d = Math.min(1, Math.max(0, s)) * total;
+    let lo = 0, hi = n;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (len[m] <= d) lo = m; else hi = m; }
+    const t = len[hi] === len[lo] ? 0 : (d - len[lo]) / (len[hi] - len[lo]);
+    return { x: pts[lo].x + (pts[hi].x - pts[lo].x) * t, y: pts[lo].y + (pts[hi].y - pts[lo].y) * t };
+  };
+}
+
 const N = 30;   // keyframes: the easing is baked in, the segments are linear
 const smooth = (t) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 
 /** `geom`: { a: bell centre, b: card's resting centre (both viewport px), h: the card's height }. q: 0 = at the bell, 1 = at rest. */
-function place(geom, q, scale, lift = 0) {
-  const P = path(geom.a, geom.b)(q);
+function place(geom, P, q, scale, lift = 0) {
+  P = P(q);
   return `translate(${(P.x - geom.b.x).toFixed(2)}px, ${(P.y - geom.b.y + lift).toFixed(2)}px) scale(${scale.toFixed(4)})`;
 }
 
@@ -62,10 +82,10 @@ function place(geom, q, scale, lift = 0) {
 export const radiusAt = (q, h) => `${(h / 2 + (R_REST - h / 2) * q).toFixed(2)}px`;
 
 export function enterFrames(geom) {
-  const card = [], bg = [];
+  const card = [], bg = [], walk = arcPath(geom.a, geom.b);
   for (let i = 0; i <= N; i++) {
     const p = i / N, q = enterEase(p);
-    card.push({ offset: p, transform: place(geom, q, S0 + (1 - S0) * q) });
+    card.push({ offset: p, transform: place(geom, walk, q, S0 + (1 - S0) * q) });
     bg.push({ offset: p, opacity: +Math.min(1, p / FADE_IN).toFixed(3), filter: `blur(${(BLUR0 * (1 - q) ** BLUR_CURVE).toFixed(2)}px)`, borderRadius: radiusAt(q, geom.h) });
   }
   return { card, bg, duration: ENTER_MS };
@@ -79,11 +99,11 @@ export function exitScale(p) {
 }
 
 export function exitFrames(geom) {
-  const card = [], bg = [], body = [];
+  const card = [], bg = [], body = [], walk = arcPath(geom.a, geom.b);
   for (let i = 0; i <= N; i++) {
     const p = i / N, q = 1 - exitEase(p);
     const lift = -LIFT * smooth(p / HOLD_AT) * q;       // up first, then the path takes over
-    card.push({ offset: p, transform: place(geom, q, exitScale(p), lift) });
+    card.push({ offset: p, transform: place(geom, walk, q, exitScale(p), lift) });
     bg.push({ offset: p, opacity: +(1 - Math.pow(p, 2.2)).toFixed(3), filter: `blur(${(BLUR0 * (1 - q) ** 2).toFixed(2)}px)`, borderRadius: radiusAt(q, geom.h) });
     body.push({ offset: p, opacity: +(1 - smooth((p - 0.1) / 0.6)).toFixed(3) });
   }
