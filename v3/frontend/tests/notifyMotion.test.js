@@ -3,7 +3,7 @@
 // into the bell, blurring only as it goes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cubicBezier, enterEase, enterFrames, exitFrames, exitScale, path, S0, ENTER_MS, EXIT_MS, FADE_IN, HOLD_AT, HOLD_SCALE, R_REST,
+import { arcPath, cubicBezier, enterEase, enterFrames, exitFrames, exitScale, path, S0, ENTER_MS, EXIT_MS, FADE_IN, HOLD_AT, HOLD_SCALE, R_REST,
   sizeFrames, BODY_AT, BODY_MS, bodyIn } from '../src/components/notify/motion.js';
 
 const geom = { a: { x: 1300, y: 26 }, b: { x: 766, y: 118 }, h: 62 };
@@ -100,4 +100,28 @@ test('compact to expanded: the surface scales from its old box to its new one an
   assert.match(f0.transform, /translate\(0\.00px/, 'same width: nothing moves sideways');
   assert.equal(f1.borderRadius, '22.00px / 22.00px');
   assert.ok(Math.abs(num(f0.borderRadius, /\/ ([\d.]+)px/) * 0.5357 - 22) < 0.1);
+});
+
+const steps = (fr) => fr.slice(1).map((f, i) => { const a = shift(fr[i]), b = shift(f); return Math.hypot(b.x - a.x, b.y - a.y); });
+
+test('enter: fast at the bell, then slowing gradually: the speed on screen only ever falls, from the very first step', () => {
+  const d = steps(enterFrames(geom).card);
+  for (let i = 1; i < d.length; i++) assert.ok(d[i] <= d[i - 1] + 0.05, `step ${i}: ${d[i].toFixed(2)} after ${d[i - 1].toFixed(2)}`);
+  assert.ok(d[0] > d[Math.floor(d.length / 2)] * 4, 'much faster at the start than half way');
+  assert.ok(d[d.length - 1] < 1, 'and it comes to rest gently');
+});
+
+test('exit: slow at the card, then quickening all the way into the bell: the speed on screen only ever rises', () => {
+  const d = steps(exitFrames({ ...geom }).card);
+  for (let i = 1; i < d.length; i++) assert.ok(d[i] >= d[i - 1] - 0.5, `step ${i}: ${d[i].toFixed(2)} after ${d[i - 1].toFixed(2)}`);
+  assert.ok(d[d.length - 1] > d[1] * 6, 'far faster going into the bell than leaving the card');
+});
+
+test('walking the curve by distance: equal steps are equal lengths', () => {
+  const W = arcPath(geom.a, geom.b);
+  const L = [];
+  for (let i = 1; i <= 200; i++) { const a = W((i - 1) / 200), b = W(i / 200); L.push(Math.hypot(b.x - a.x, b.y - a.y)); }   // fine steps: a chord is shorter than its arc
+  assert.ok(Math.max(...L) / Math.min(...L) < 1.01);
+  assert.deepEqual(W(0), geom.a);
+  assert.ok(Math.hypot(W(1).x - geom.b.x, W(1).y - geom.b.y) < 0.01);
 });
