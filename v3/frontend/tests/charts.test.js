@@ -1,0 +1,189 @@
+// Spec 5G: the pure helpers behind the five Signature lab charts, and what the lab remembers across reloads.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FEATURE_IDS, NFEAT, computeFeatures } from '../src/pages/lab/charts/features.js';
+import { addStats, distanceWord, distances, furthest, newStats, risingFor } from '../src/pages/lab/charts/stats.js';
+import { NROWS as SPEED_ROWS, addSpeed, newSpeed, onOrderLine, orderHz, rpmRow, speedCoverage, speedMean } from '../src/pages/lab/charts/speedmap.js';
+import { NCOLS, NROWS, TARGET, addCover, cellOf, cellState, newCover, shade } from '../src/pages/lab/charts/coverage.js';
+import { fusedOf, stackRuns, topClasses } from '../src/pages/lab/charts/stack.js';
+import { VERSION, decode, encode, forgetCar, loadCar, saveCar } from '../src/pages/lab/labPersist.js';
+
+const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
+
+test('binning: engine speed in 100 rpm rows, 500 rpm x 10 % throttle cells, edges clamp', () => {
+  assert.equal(rpmRow(0), 0);
+  assert.equal(rpmRow(99), 0);
+  assert.equal(rpmRow(100), 1);
+  assert.equal(rpmRow(2449), 24);
+  assert.equal(rpmRow(9000), SPEED_ROWS - 1);
+  assert.deepEqual(cellOf(2000, 30), { c: 4, r: 3, i: 3 * NCOLS + 4 });
+  assert.equal(cellOf(2499, 39.9).c, 4);
+  assert.equal(cellOf(2500, 40).c, 5);
+  assert.equal(cellOf(2500, 40).r, 4);
+  assert.equal(cellOf(99999, 100).c, NCOLS - 1);
+  assert.equal(cellOf(99999, 100).r, NROWS - 1);
+  assert.equal(cellOf(-5, -5).i, 0);
+});
+
+test('running averages: the speed map averages per rpm row and leaves unvisited rows empty', () => {
+  const sp = addSpeed(null, 1250, [10, 20, 30]);
+  addSpeed(sp, 1290, [20, 40, 30]);
+  assert.equal(sp.nf, 3);
+  assert.equal(speedMean(sp, 12, 0), 15);
+  assert.equal(speedMean(sp, 12, 1), 30);
+  assert.ok(Number.isNaN(speedMean(sp, 13, 0)));
+  assert.equal(addSpeed(sp, 0, [1, 1, 1]), sp, 'engine off adds nothing');
+  assert.equal(sp.n[0], 0);
+  assert.notEqual(addSpeed(sp, 1000, [1, 2]), sp, 'a different spectrum length starts a new map');
+  const cov = newSpeed(1);
+  for (let r = 6; r <= 30; r += 2) cov.n[r] = 3;
+  assert.ok(speedCoverage(cov) > 0.4 && speedCoverage(cov) < 0.6);
+});
+
+test('engine-order lines: k x rpm / 60 Hz, and what counts as being on one', () => {
+  close(orderHz(1800, 1), 30);
+  close(orderHz(1800, 4), 120);
+  assert.ok(onOrderLine(60, 1800));        // 2x
+  assert.ok(onOrderLine(70, 1800));        // within tolerance
+  assert.ok(!onOrderLine(7000, 1800));     // knock rings far above the lines
+});
+
+test('coverage: healthy and fault seconds land in their cell, shade runs 0..1 to the 10 s target', () => {
+  const g = newCover();
+  for (let k = 0; k < 6; k++) addCover(g, 2100, 35, { healthy: true, fault: false });
+  addCover(g, 2100, 35, { healthy: false, fault: true });
+  addCover(g, 0, 35, { healthy: true, fault: false });                  // engine off: ignored
+  addCover(g, 2100, NaN, { healthy: true, fault: false });              // no throttle: ignored
+  const { i } = cellOf(2100, 35);
+  assert.equal(g.ok[i], 6);
+  assert.equal(g.fault[i], 1);
+  assert.equal(g.ok.reduce((a, b) => a + b, 0), 6);
+  close(shade(6), 0.6);
+  assert.equal(shade(TARGET + 5), 1);
+  assert.deepEqual([cellState(0), cellState(3), cellState(TARGET)], ['empty', 'learning', 'learned']);
+});
+
+test('measured signals: a fixed-length vector, a plain id for each, NaN where a signal is missing', () => {
+  assert.equal(FEATURE_IDS.length, NFEAT);
+  assert.equal(new Set(FEATURE_IDS).size, NFEAT);
+  const f = Array.from({ length: 427 }, (_, i) => i * 23.44);
+  const quiet = computeFeatures({ f, db: f.map(() => -60), orders: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], crank: [1, -1, 2, -2], rpm: 1800 });
+  const ringing = computeFeatures({ f, db: f.map((x) => (x > 5500 && x < 8000 ? -40 : -60)), orders: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], crank: [1, -1, 2, -2], rpm: 1800 });
+  const k = FEATURE_IDS.indexOf('knock_band_energy');
+  assert.ok(ringing[k] > quiet[k], 'energy in the knock band rises when it rings');
+  const noCrank = computeFeatures({ f, db: f.map(() => -60), orders: [], crank: [], rpm: 1800 });
+  assert.ok(Number.isNaN(noCrank[FEATURE_IDS.indexOf('crank_irregularity')]));
+  assert.ok(Number.isNaN(noCrank[FEATURE_IDS.indexOf('order_1.0')]));
+  assert.equal(computeFeatures({ f: [], db: [] }).every(Number.isNaN), true);
+});
+
+test('normal / unusual / far off: under 1 spread, up to 2.5, beyond; the furthest come first and normal ones are left out', () => {
+  assert.equal(distanceWord(0.99), 'normal');
+  assert.equal(distanceWord(1), 'unusual');
+  assert.equal(distanceWord(2.5), 'unusual');
+  assert.equal(distanceWord(2.51), 'far off');
+  assert.equal(distanceWord(NaN), null);
+  const s = newStats(3);
+  for (const y of [9, 10, 11, 10, 9, 11, 10, 10, 9, 11, 10]) addStats(s, [y, y * 2, NaN]);
+  const d = distances(s, [10, 30, 5], 10);
+  assert.equal(d[0].z < 1, true);
+  assert.equal(d[1].side, 1);
+  assert.equal(distanceWord(d[1].z), 'far off');
+  assert.ok(Number.isNaN(d[2].z), 'a feature with no data is not scored');
+  const rows = furthest([{ z: 0.4, side: 1 }, { z: 3, side: 1 }, { z: 1.2, side: -1 }, { z: NaN, side: 0 }, { z: 6, side: -1 }], 2);
+  assert.deepEqual(rows.map((r) => r.i), [4, 1]);
+  assert.deepEqual(furthest([{ z: 0.2, side: 1 }]), [], 'nothing unusual: no rows');
+});
+
+test('a feature needs 10 seconds before it is scored, and a run of unusual seconds is counted up to now', () => {
+  const s = newStats(1);
+  for (let k = 0; k < 9; k++) addStats(s, [10 + (k % 2)]);
+  assert.ok(Number.isNaN(distances(s, [50], 10)[0].z));
+  for (let k = 0; k < 3; k++) addStats(s, [10 + (k % 2)]);
+  assert.ok(distances(s, [50], 10)[0].z > 2.5);
+  const series = [{ c: 1, v: [10] }, { c: 2, v: [40] }, { c: 3, v: [45] }, { c: 4, v: [50] }];
+  assert.equal(risingFor(series, 0, s, 10), 3);
+  assert.equal(risingFor([{ c: 1, v: [40] }, { c: 5, v: [45] }], 0, s, 10), 1, 'a gap ends the run');
+});
+
+test('model shares: the mean over models sums to 100 %, a gap of over 2 s splits the area, nothing is interpolated', () => {
+  const p = fusedOf({ SVM: [0.6, 0.3, 0.1], ANN: [0.4, 0.5, 0.1] });
+  close(p[0], 0.5); close(p[1], 0.4); close(p[2], 0.1);
+  close(p.reduce((a, b) => a + b, 0), 1);
+  assert.equal(fusedOf({}), null);
+  assert.equal(fusedOf({ a: [1, 0], b: [1, 0, 0] }), null, 'mixed class counts are not combined');
+  const e = (c, p0) => ({ c, p: [p0, 1 - p0] });
+  const runs = stackRuns([e(1, 0.9), e(2, 0.8), e(3, 0.7), e(7, 0.2), e(8, 0.1), { c: 9, p: [] }], 2);
+  assert.equal(runs.length, 2);
+  assert.equal(runs[0].pts.length, 3);
+  assert.equal(runs[1].pts.length, 2);
+  assert.deepEqual(runs[0].pts[0].lo, [0, 0.9]);
+  close(runs[0].pts[0].hi[1], 1);
+  assert.deepEqual(stackRuns([e(1, 0.5), e(2, 0.5)], 2, 2, 5).flatMap((r) => r.pts.map((q) => q.c)), [2]);
+  assert.deepEqual(topClasses([0.1, 0.62, 0.05, 0.23], 3).map((t) => t.k), [1, 3, 0]);
+});
+
+// ---- what the lab remembers across a reload
+const sample = () => {
+  const speed = newSpeed(4);
+  addSpeed(speed, 1500, [1, 2, 3, 4]); addSpeed(speed, 1500, [3, 2, 1, 0]);
+  const cover = newCover();
+  addCover(cover, 2000, 30, { healthy: true, fault: false });
+  const ft = newStats(NFEAT);
+  addStats(ft, FEATURE_IDS.map((_, i) => (i === 3 ? NaN : i + 0.5)));
+  return {
+    baselines: { warm_mid: { spectrum: { n: 12, mean: Float64Array.from([-50.1234, -60]), m2: Float64Array.from([3.5, 4.25]) } } },
+    featBase: { warm_mid: ft }, speed, cover,
+    classes: ['Healthy', 'Knock'],
+    series: [{ c: 10, p: [0.9, 0.1], v: FEATURE_IDS.map((_, i) => (i === 3 ? NaN : i * 0.1)) }, { c: 11, p: [], v: [] }],
+  };
+};
+const fakeStorage = () => {
+  const m = new Map();
+  return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+};
+
+test('remembered state: a reload gets back what was learned (normals, speed map, coverage, shares), through JSON', () => {
+  const back = decode(JSON.parse(JSON.stringify(encode(sample()))), NFEAT);
+  assert.ok(back.baselines.warm_mid.spectrum.mean instanceof Float64Array);
+  assert.equal(back.baselines.warm_mid.spectrum.n, 12);
+  close(back.baselines.warm_mid.spectrum.mean[0], -50.1234, 1e-4);
+  assert.equal(back.featBase.warm_mid.n[0], 1);
+  assert.equal(back.featBase.warm_mid.n[3], 0, 'a signal that was never measured stays unmeasured');
+  assert.equal(back.speed.nf, 4);
+  assert.equal(speedMean(back.speed, 15, 0), 2);
+  assert.equal(back.speed.n[15], 2);
+  assert.equal(back.cover.ok[cellOf(2000, 30).i], 1);
+  assert.deepEqual(back.classes, ['Healthy', 'Knock']);
+  assert.equal(back.series.length, 2);
+  close(back.series[0].p[0], 0.9);
+  assert.ok(Number.isNaN(back.series[0].v[3]));
+});
+
+test('remembered state is per car and versioned: another version, junk or blocked storage reads as nothing remembered', () => {
+  const st = fakeStorage();
+  assert.equal(saveCar('sedan/8', sample(), st), true);
+  assert.ok(loadCar('sedan/8', NFEAT, st));
+  assert.equal(loadCar('suv/2', NFEAT, st), null, 'another car has its own');
+  const key = [...st.m.keys()].find((k) => k.includes('sedan/8'));
+  assert.ok(key.includes(`:${VERSION}:`));
+  st.m.set(key, JSON.stringify({ ...JSON.parse(st.m.get(key)), v: VERSION + 1 }));
+  assert.equal(loadCar('sedan/8', NFEAT, st), null, 'a different version is dropped, not half-read');
+  st.m.set(key, '{not json');
+  assert.equal(loadCar('sedan/8', NFEAT, st), null);
+  const broken = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('quota'); }, removeItem() { throw new Error('blocked'); } };
+  assert.equal(saveCar('sedan/8', sample(), broken), false);
+  assert.equal(loadCar('sedan/8', NFEAT, broken), null);
+  assert.doesNotThrow(() => forgetCar('sedan/8', broken));
+  assert.equal(loadCar('sedan/8', NFEAT, null), null, 'no storage at all');
+  forgetCar('sedan/8', st);
+  assert.equal(st.m.has(key), false);
+});
+
+test('remembered state keeps the four most recent cars', () => {
+  const st = fakeStorage();
+  for (const car of ['a/1', 'b/1', 'c/1', 'd/1', 'e/1']) saveCar(car, sample(), st);
+  assert.equal(loadCar('a/1', NFEAT, st), null);
+  assert.ok(loadCar('e/1', NFEAT, st));
+  assert.ok(loadCar('b/1', NFEAT, st));
+});
