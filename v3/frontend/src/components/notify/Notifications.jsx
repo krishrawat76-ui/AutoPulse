@@ -1,15 +1,17 @@
-// The bell and the notification card that grows out of it (spec 5C §5, with 5H's peek rules; the rules live in
+// The bell and the notification card that grows out of it (spec 5C §5, with 5H's peek rules and look; the rules live in
 // lib/notify.js, the motion in ./motion.js). It replaces the full-width alarm banner: the card is an overlay at the top
 // centre of the page, under the bar, so nothing in the layout moves.
 //
-//   enter  450 ms  from the bell (scale .12, blurred) along a curve to its place; the blur clears, the text sharpens last
-//   exit   250 ms  back along the same curve into the bell, which then pulses its badge once
-//   sizes  compact (one line) and expanded (action line + Acknowledge / Guidance); the surface scales, text is not stretched
+//   look   frosted glass (the page shows through), compact like iOS: icon, bold title, one line of action, "now"; the
+//          buttons (Acknowledge, Guidance) only when it is expanded (hover, focus, click, or the bell)
+//   enter  450 ms  a small blurred pill at the bell grows and slides down and across to its place; the glass is visible
+//                  throughout, the text sharpens last
+//   exit   250 ms  shrinks to .9 and lifts while fading, then collapses into the bell, whose badge pulses once
+//   sizes  expanded grows only downward in 180 ms; the surface scales, text is never stretched
 //   focus  the card never takes focus when it appears: only a click on the bell, or Tab, moves focus into it; Esc (or any
 //          close) puts focus back on the bell
 // Reduced motion: a 120 ms fade. ?nonotif: no animation. Dev: window.__notify(severity, title, action), __notifySeek(ms).
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { AlarmShape, PRIORITY, prio } from '../hmi.jsx';
 import { Hint } from '../Term.jsx';
 import { acknowledge } from '../../lib/acks.js';
@@ -70,6 +72,12 @@ function NotifyCard({ id, bell, onGuidance }) {
   const entered = useRef(0);
   const last = useRef(null);
   const hoverTimer = useRef(0);
+  const [, setMinute] = useState(0);
+  useEffect(() => {                              // "now" becomes "1 min" while a pinned card stays up
+    if (!s.open) return undefined;
+    const id = setInterval(() => setMinute((n) => n + 1), 15000);
+    return () => clearInterval(id);
+  }, [s.open]);
 
   const stop = () => { anims.current.forEach((a) => a.cancel()); anims.current = []; };
   const run = (el, frames, opts) => { if (!el) return null; const a = el.animate(frames, opts); anims.current.push(a); return a; };
@@ -91,7 +99,10 @@ function NotifyCard({ id, bell, onGuidance }) {
     entered.current = s.tick;
     stop();
     if (KILL.notif) return;
-    if (reduced()) { run(card.current, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' }); return; }
+    if (reduced()) {
+      for (const el of [bg.current, body.current]) run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+      return;
+    }
     const { card: cf, bg: bf, duration } = enterFrames(geometry());
     run(card.current, cf, { duration, easing: 'linear' });
     run(bg.current, bf, { duration, easing: 'linear' });
@@ -111,10 +122,15 @@ function NotifyCard({ id, bell, onGuidance }) {
     stop();
     const done = () => { setMounted(false); last.current = null; pulse(); };
     if (KILL.notif) { done(); return; }
-    if (reduced()) { run(card.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).onfinish = done; return; }
-    const { card: cf, bg: bf, duration } = exitFrames(geometry());
+    if (reduced()) {
+      run(body.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' });
+      run(bg.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).onfinish = done;
+      return;
+    }
+    const { card: cf, bg: bf, body: yf, duration } = exitFrames(geometry());
     const a = run(card.current, cf, { duration, easing: 'linear', fill: 'forwards' });
     run(bg.current, bf, { duration, easing: 'linear', fill: 'forwards' });
+    run(body.current, yf, { duration, easing: 'linear', fill: 'forwards' });
     a.onfinish = done;
   }, [s.open, mounted]);
 
@@ -174,6 +190,12 @@ function NotifyCard({ id, bell, onGuidance }) {
   const [main, ...others] = v.alarms;
   const critical = main?.rung === 'critical';
   const c = main ? colorOf(main) : 'var(--text-dim)';
+  const ago = (raw) => {
+    const t0 = notifier.since(raw);
+    const m = t0 == null ? 0 : Math.floor((notifier.now() - t0) / 60000);
+    return m < 1 ? 'now' : `${m} min`;
+  };
+  const onHeadKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
   return (
     <div className="nt-anchor">
       <div ref={card} id={id} className={`nt-card${v.expanded ? ' is-x' : ''}`} style={{ '--c': c }} tabIndex={-1}
@@ -187,21 +209,24 @@ function NotifyCard({ id, bell, onGuidance }) {
         <div ref={body} className="nt-body">
           {main ? (
             <>
-              <div ref={head} className="nt-head" onClick={toggle}>
-                <AlarmShape priority={prio(main.status)} size={18} flash />
-                <b className="nt-title">{main.title}</b>
-                {others.length > 0 && (
-                  <button type="button" className="nt-chip num" aria-expanded={v.list} aria-label={`${others.length} other open alarm${others.length === 1 ? '' : 's'}`}
-                    onClick={(e) => { e.stopPropagation(); notifier.pin(); notifier.toggleList(); }}>+{others.length}</button>
-                )}
-                <button type="button" className="nt-chev" aria-expanded={v.expanded} aria-label={v.expanded ? 'Show less' : 'Show the action'}
-                  onClick={(e) => { e.stopPropagation(); toggle(); }}>
-                  <ChevronDown size={16} />
-                </button>
+              <div className="nt-top" onClick={toggle}>
+                <div ref={head} className="nt-head" role="button" tabIndex={0} aria-expanded={v.expanded} onKeyDown={onHeadKey}>
+                  <span className="nt-ico"><AlarmShape priority={prio(main.status)} size={20} flash /></span>
+                  <span className="nt-text">
+                    <b className="nt-title">{main.title}</b>
+                    <span className="nt-act">{main.sub}</span>
+                  </span>
+                </div>
+                <span className="nt-side">
+                  <span className="nt-time">{ago(main.raw)}</span>
+                  {others.length > 0 && (
+                    <button type="button" className="nt-chip num" aria-expanded={v.list} aria-label={`${others.length} other open alarm${others.length === 1 ? '' : 's'}`}
+                      onClick={(e) => { e.stopPropagation(); notifier.pin(); notifier.toggleList(); }}>+{others.length}</button>
+                  )}
+                </span>
               </div>
               {v.expanded && (
                 <div className="nt-more" data-in="more">
-                  <p className="nt-act">{main.sub}</p>
                   <div className="nt-btns">
                     <Tip on={!v.list} id="acknowledge"><button type="button" className="btn primary" onClick={() => { acknowledge(main.raw); notifier.close('ack'); }}>Acknowledge</button></Tip>
                     <Tip on={!v.list} id="guidance"><button type="button" className="btn ghost" onClick={onGuidance}>Guidance</button></Tip>
@@ -221,7 +246,7 @@ function NotifyCard({ id, bell, onGuidance }) {
               )}
             </>
           ) : (
-            <div ref={head} className="nt-head"><b className="nt-title nt-none">No open alarms</b></div>
+            <div className="nt-top"><div ref={head} className="nt-head"><span className="nt-text"><b className="nt-title nt-none">No open alarms</b></span></div></div>
           )}
         </div>
       </div>

@@ -1,6 +1,15 @@
-// The notification card's motion (spec 5C §5a/b), as pure functions that return Web Animations keyframes, so the node
-// tests can check the numbers. The card grows out of the bell, travelling along a smooth curve to the top centre of the
-// page, and folds back along the same curve. Strong ease-out, no overshoot; the blur clears as it grows.
+// The notification card's motion (spec 5C §5a/b, reshaped in 5H to match the iPad reference), as pure functions that
+// return Web Animations keyframes, so the node tests can check the numbers.
+//
+//   enter  450 ms  a small blurred pill at the bell (scale .12) grows and slides down and across, along one smooth curve, to
+//                  the top centre of the page. Strong ease-out, no bounce. The glass is visible from the first frames; its
+//                  blur clears as it grows; the text sharpens last.
+//   exit   250 ms  it shrinks to .9 and lifts a little while it starts to fade, then collapses into the bell along the same
+//                  curve. The blur only comes with the collapse (never a blur-out in place).
+//
+// Three layers are animated apart, because an element with a filter or an opacity below 1 stops its descendants'
+// backdrop blur from seeing the page: the card moves (transform only), the glass surface fades and un-blurs itself (its own
+// backdrop-filter keeps working), and the text has its own entrance.
 
 /** CSS cubic-bezier(x1, y1, x2, y2) as a function of progress x in 0..1 (bisection: slow-start curves need no Newton). */
 export function cubicBezier(x1, y1, x2, y2) {
@@ -19,17 +28,21 @@ export const ENTER_MS = 450, EXIT_MS = 250, SIZE_MS = 180;
 export const ENTER_EASE = [0.22, 1, 0.36, 1], EXIT_EASE = [0.4, 0, 1, 1];
 export const enterEase = cubicBezier(...ENTER_EASE), exitEase = cubicBezier(...EXIT_EASE);
 export const S0 = 0.12;           // the card starts at this scale, at the bell
-export const BLUR0 = 12;          // px
-export const R_REST = 16;         // px: the card's corner radius at rest
-export const BODY_AT = 120, BODY_MS = 200, BODY_BLUR = 6;   // the contents sharpen last
-export const FADE_IN = 0.4;       // the card is opaque after this share of the enter
+export const BLUR0 = 12;          // px: how blurred the little pill is at the bell
+export const R_REST = 22;         // px: the card's corner radius at rest
+export const BODY_AT = 120, BODY_MS = 200, BODY_BLUR = 6;   // the text sharpens last
+export const FADE_IN = 0.14;      // the glass is fully opaque after this share of the enter (about 65 ms)
+export const BLUR_CURVE = 1.5;    // the blur clears faster than the card grows, so the moving shape reads early
+export const HOLD_SCALE = 0.9;    // the exit first shrinks to this, and lifts
+export const HOLD_AT = 0.3;       // ... over this share of the exit
+export const LIFT = 10;           // px it drifts up in that first part
 
 /**
  * The curve from the bell's centre `a` to the card's resting centre `b`: a quadratic Bézier whose control point sits
- * level with the bell, 70 % of the way across, so it leaves sideways and settles downward. p in 0..1 -> { x, y }.
+ * straight below the bell, level with the card, so it leaves going down and arrives going across. p in 0..1 -> { x, y }.
  */
 export function path(a, b) {
-  const c = { x: a.x + (b.x - a.x) * 0.7, y: a.y };
+  const c = { x: a.x, y: b.y };
   return (p) => {
     const u = 1 - p;
     return { x: u * u * a.x + 2 * u * p * c.x + p * p * b.x, y: u * u * a.y + 2 * u * p * c.y + p * p * b.y };
@@ -37,20 +50,12 @@ export function path(a, b) {
 }
 
 const N = 30;   // keyframes: the easing is baked in, the segments are linear
+const smooth = (t) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 
-/**
- * `geom`: { a: bell centre, b: card's resting centre (both viewport px), h: the card's height }.
- * q is how far along the way (0 = at the bell, 1 = at rest); the exit plays it backwards.
- */
-function frame(geom, q, offset, opacity) {
+/** `geom`: { a: bell centre, b: card's resting centre (both viewport px), h: the card's height }. q: 0 = at the bell, 1 = at rest. */
+function place(geom, q, scale, lift = 0) {
   const P = path(geom.a, geom.b)(q);
-  const s = S0 + (1 - S0) * q;
-  return {
-    offset,
-    transform: `translate(${(P.x - geom.b.x).toFixed(2)}px, ${(P.y - geom.b.y).toFixed(2)}px) scale(${s.toFixed(4)})`,
-    filter: `blur(${(BLUR0 * (1 - q)).toFixed(2)}px)`,
-    opacity: +opacity.toFixed(3),
-  };
+  return `translate(${(P.x - geom.b.x).toFixed(2)}px, ${(P.y - geom.b.y + lift).toFixed(2)}px) scale(${scale.toFixed(4)})`;
 }
 
 /** The surface's corner radius in its own (unscaled) pixels: fully round at the bell, R_REST at rest. */
@@ -60,23 +65,32 @@ export function enterFrames(geom) {
   const card = [], bg = [];
   for (let i = 0; i <= N; i++) {
     const p = i / N, q = enterEase(p);
-    card.push(frame(geom, q, p, Math.min(1, p / FADE_IN)));
-    bg.push({ offset: p, borderRadius: radiusAt(q, geom.h) });
+    card.push({ offset: p, transform: place(geom, q, S0 + (1 - S0) * q) });
+    bg.push({ offset: p, opacity: +Math.min(1, p / FADE_IN).toFixed(3), filter: `blur(${(BLUR0 * (1 - q) ** BLUR_CURVE).toFixed(2)}px)`, borderRadius: radiusAt(q, geom.h) });
   }
   return { card, bg, duration: ENTER_MS };
 }
 
-export function exitFrames(geom) {
-  const card = [], bg = [];
-  for (let i = 0; i <= N; i++) {
-    const p = i / N, q = 1 - exitEase(p);
-    card.push(frame(geom, q, p, 1 - Math.pow(p, 1.6)));
-    bg.push({ offset: p, borderRadius: radiusAt(q, geom.h) });
-  }
-  return { card, bg, duration: EXIT_MS };
+/** The scale on the way out: .9 first (with the lift), then down to S0 as it follows the path into the bell. */
+export function exitScale(p) {
+  if (p <= HOLD_AT) return 1 - (1 - HOLD_SCALE) * smooth(p / HOLD_AT);
+  const q = 1 - exitEase(p), q0 = 1 - exitEase(HOLD_AT);
+  return S0 + (HOLD_SCALE - S0) * (q / q0);
 }
 
-/** The contents' own entrance: from 120 ms, blur 6 px to 0 and opacity 0 to 1 over 200 ms. */
+export function exitFrames(geom) {
+  const card = [], bg = [], body = [];
+  for (let i = 0; i <= N; i++) {
+    const p = i / N, q = 1 - exitEase(p);
+    const lift = -LIFT * smooth(p / HOLD_AT) * q;       // up first, then the path takes over
+    card.push({ offset: p, transform: place(geom, q, exitScale(p), lift) });
+    bg.push({ offset: p, opacity: +(1 - Math.pow(p, 2.2)).toFixed(3), filter: `blur(${(BLUR0 * (1 - q) ** 2).toFixed(2)}px)`, borderRadius: radiusAt(q, geom.h) });
+    body.push({ offset: p, opacity: +(1 - smooth((p - 0.1) / 0.6)).toFixed(3) });
+  }
+  return { card, bg, body, duration: EXIT_MS };
+}
+
+/** The text's own entrance: from 120 ms, blur 6 px to 0 and opacity 0 to 1 over 200 ms. */
 export const bodyIn = () => ({
   frames: [{ opacity: 0, filter: `blur(${BODY_BLUR}px)` }, { opacity: 1, filter: 'blur(0px)' }],
   options: { duration: BODY_MS, delay: BODY_AT, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'backwards' },

@@ -6,16 +6,25 @@ Branch `spec-5h-notifications`, cut from `spec-5c` (PR #1 into `main` was still 
 
 ## What it does
 
-The full-width alarm banner is gone (no row, no layout shift). The bell opens a card that grows out of it:
+The full-width alarm banner is gone (no row, no layout shift). The bell opens a card that grows out of it. The look and motion follow the
+iPad notification (`ref-5h-01-ipad-enter.png`, `-02-ipad-exit.png`, `-03-ipad-hold.png`; ours before the redo: `ref-5h-04-ours-now.png`), in our palette.
 
-- **Enter, 450 ms:** from the bell's centre (scale .12, blur 12 px, round) along a smooth curve to the top centre of the *page*
-  (centred from the page's left edge, not the window's), just under the bar. Strong ease-out `cubic-bezier(.22, 1, .36, 1)`, no overshoot.
-  The text sharpens last (from 120 ms, 6 px blur over 200 ms).
-- **Exit, 250 ms:** the same path backwards into the bell (`cubic-bezier(.4, 0, 1, 1)`), then the badge pulses once (1 → 1.15 → 1, 200 ms).
-- **Sizes:** compact (one line, 40 px, title + `+N` chip + chevron) and expanded (action line, Acknowledge, Guidance). It grows only downward
-  in 180 ms; the surface scales, the text is never stretched. Critical alarms open expanded; others compact, expanding on hover, focus or click.
-- **Several alarms:** the worst one, and a `+N` chip. The chip opens the others as compact rows, each with its own Acknowledge.
-  The bell badge counts what is still open (acknowledged ones drop out) in the worst one's colour.
+- **Look:** frosted glass. `backdrop-filter: blur(24px) saturate(1.4)` over about 55 % of the page colour, a faint tint of the alarm's colour,
+  a 1 px light inner edge, a hairline outside it, a 22 px radius and a soft large shadow. The page shows through; both themes.
+- **Compact (default), like iOS:** severity icon, bold title (`Low tyre · front-left`), one line of action text (`Inflate at the next stop.`) and the
+  time (`now`, then `1 min`…) at the right, with the `+N` chip under it. No buttons. 320–440 px wide, about 60 px high.
+- **Expanded** (hover, focus, click, or opened from the bell): Acknowledge and Guidance appear below, growing only downward in 180 ms (the surface
+  scales; the text is never stretched). Critical alarms open expanded.
+- **Enter, 450 ms:** a small blurred pill at the bell (scale .12, blur 12 px) grows and slides down and across to the top centre of the *page*
+  (centred from the page's left edge, not the window's) along one curve (a quadratic Bézier whose control point is straight below the bell, so it
+  leaves going down and arrives going across). `cubic-bezier(.22, 1, .36, 1)`, no bounce. The glass is opaque after about 65 ms so the movement
+  reads from the first frames; the blur clears faster than the card grows; the text sharpens last (from 120 ms, 6 px blur over 200 ms).
+- **Exit, 250 ms:** it shrinks to .9 and lifts about 10 px while it starts to fade (first 75 ms), then collapses into the bell along the same curve,
+  fading and blurring only as it goes (no blur-out in place); then the badge pulses once (1 → 1.15 → 1, 200 ms).
+- **Why three layers:** the card only moves (`transform`); the glass and the text animate their own opacity and blur. A filter or an opacity below 1
+  on an ancestor stops its descendants' backdrop blur from seeing the page, so the glass would go flat during the animation.
+- **Several alarms:** the worst one and a `+N` chip. The chip opens the others as compact rows, each with its own Acknowledge. The bell badge counts
+  what is still open (acknowledged ones drop out) in the worst one's colour.
 
 ## When it shows, and for how long
 
@@ -61,15 +70,28 @@ by `TopBlur.jsx`. At 1280 × 800 the logo, six nav icons, the two tools and `v4`
 
 ## Deviations from the spec, and things to know
 
-- **Compact is 300 px wide at least** (spec: 220). The card has one width in both sizes, so opening it only grows it downward and nothing
-  inside it moves sideways (that is what keeps the layout-shift counter at exactly 0, including on hover). One CSS line: `.nt-card { min-width }`.
+- **One width in both sizes** (it fits the content, 320–440 px; the buttons need about 290), so opening it only grows it downward and nothing
+  inside it moves sideways: that is what keeps the layout-shift counter at exactly 0, including on hover. One CSS rule: `.nt-card { min-width }`.
+- **No chevron.** The iPad card has none and the brief says no buttons when compact. The title area is the keyboard control (`role="button"`,
+  `aria-expanded`, Enter or Space); the `+N` chip is the only button in the compact card.
 - **Esc always folds the card**, critical included (the old "Esc only collapses a critical one to compact" went with the pinned rule).
 - **Click on the card pins it** (spec: only warning/advisory did, and critical/moderate were pinned anyway).
 - **The first action is no longer always on screen.** Cockpit's recommendation tile (`Overview.jsx`) lists only what comes *after* the first
   action, because the banner used to show that first action all the time. The card now shows it for 2.5–5 s, then it is in the card (via the bell).
   Not changed here; say if the tile should carry the first action again.
-- **Frosted glass is not used on the card.** The enter animates a blur filter on the card, and an element with a filter does not backdrop-blur
-  what is behind it, so a glass card would pop when the filter ends. (Reasoned, not tried.) It is a solid-ish surface: a 9 % severity tint over the page colour.
+
+## What still differs from the iPad strips
+
+- **Direction.** The iPad card enters from the left edge and slides right; ours leaves the bell (top right) and slides left. By design.
+- **Start size.** The iPad's first visible frame is already about .55 scale; ours starts at .12 (the brief) and so shows a small sliver early on.
+- **Pace.** The iPad strip is about 20 fps and lands in 4–5 frames (roughly 250 ms); ours takes 450 ms to settle (the brief).
+- **Exit.** The iPad card shrinks to about .9, drifts slightly and is gone in two frames, with no travel. Ours takes 250 ms and ends in the bell (the brief).
+- **Shape.** The iPad card is a taller, almost fully round pill (about 75 px high, 740 wide). Ours is about 60 px high, 320–440 wide, 22 px radius (the brief).
+- **Icon.** A round photo with an app badge versus a severity shape in a rounded square (the shape and number carry the severity, not colour alone).
+- **Contrast of the glass.** The iPad sits on a bright, busy wallpaper, so the blur is obvious. Our page is calm (near black in dark), so the glass reads
+  mostly through the rim, the tint, the shadow and whatever is behind it (the `Engine Healthy` pill shows through in the stills). In the dark theme the
+  first frames (60–120 ms) are still faint next to the iPad's, though now visible.
+- **Text.** The iPad's text is already readable (soft) in the early frames; ours appears from 120 ms and is sharp by 320 ms.
 
 ## Dev hooks, checks, files
 
@@ -81,7 +103,7 @@ build with `?debug`.
   `tests/notifyMotion.test.js` (450 / 250 ms, scale .12, blur, no overshoot, the path).
 - `e2e/notify-check.mjs`: real-time peeks (advisory 2.49 s, warning 3.85 s, critical 4.98 s), hover pause, hints over the card (a click on a hover hint is not a click away), focus, Esc, the list, roles, layout
   shift, reduced motion, `?nonotif`, the Diagnosis pair. `e2e/mock-live.mjs` stands in for the live socket (no Python stack needed).
-- `e2e/notify-demo.mjs` records `notify-demo-dark.mp4` (48 s: peek, hover pause, bell, escalation, four alarms, the list, Acknowledge).
-- `e2e/5c-strips.mjs` and `e2e/5h-shots.mjs` made the images in this folder: `notify-enter-*`, `notify-exit-*`, `island-{rpm,state,dev}-*`, and
+- `e2e/notify-demo.mjs` records `notify-demo-dark.mp4` (about 48 s: peek, hover pause, bell, escalation, four alarms, the list, Acknowledge).
+- `e2e/5c-strips.mjs` and `e2e/5h-shots.mjs` made the images in this folder: `notify-enter-*`, `notify-exit-*`, `notify-compare-{enter,exit}-*` (ours over the iPad strips), `island-{rpm,state,dev}-*`, and
   `5h-{critical,list,folded,compact}-{1440x900,1280x800}-{dark,light}`, `5h-diagnosis-{card,folded}-*`, `5h-rail-*`.
 - Not tested here: Safari, and the intro hand-off with the card (nothing changed in its logic: `ignOn` still holds the card back until the HUD ends).
