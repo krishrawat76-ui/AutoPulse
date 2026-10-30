@@ -12,11 +12,12 @@ const PREFIX = 'ap-lab:';
 const INDEX = `${PREFIX}index`;
 const MAX_CARS = 4;            // least recently used cars beyond this are forgotten
 
-const round = (v, d) => (Number.isFinite(v) ? Math.round(v * d) / d : null);
-const arr = (a, d = 1e4) => Array.from(a, (v) => round(v, d));
+// significant digits, not decimals: a steady signal's variance is tiny, and fixed decimals would round it to zero
+const round = (v) => (Number.isFinite(v) ? Number(v.toPrecision(7)) : null);
+const arr = (a) => Array.from(a, round);
 const typed = (a, T = Float64Array) => T.from(a, (v) => (v == null ? NaN : v));
 
-const encStats = (s) => ({ n: Array.from(s.n), mean: arr(s.mean), m2: arr(s.m2, 1e3) });
+const encStats = (s) => ({ n: Array.from(s.n), mean: arr(s.mean), m2: arr(s.m2) });
 const decStats = (o, len) => {
   const s = newStats(len);
   if (!o || o.n?.length !== len) return s;
@@ -29,7 +30,7 @@ export function encode(st) {
   const baselines = {};
   for (const [ctx, keys] of Object.entries(st.baselines)) {
     baselines[ctx] = {};
-    for (const [k, b] of Object.entries(keys)) baselines[ctx][k] = { n: b.n, mean: arr(b.mean), m2: arr(b.m2, 1e3) };
+    for (const [k, b] of Object.entries(keys)) baselines[ctx][k] = { n: b.n, mean: arr(b.mean), m2: arr(b.m2) };
   }
   const featBase = {};
   for (const [ctx, s] of Object.entries(st.featBase)) featBase[ctx] = encStats(s);
@@ -38,7 +39,7 @@ export function encode(st) {
     const rows = {};
     for (let r = 0; r < SPEED_ROWS; r++) {
       if (!st.speed.n[r]) continue;
-      rows[r] = { n: st.speed.n[r], sum: arr(st.speed.sum.subarray(r * st.speed.nf, (r + 1) * st.speed.nf), 100) };
+      rows[r] = { n: st.speed.n[r], sum: arr(st.speed.sum.subarray(r * st.speed.nf, (r + 1) * st.speed.nf)) };
     }
     speed = { nf: st.speed.nf, rows };
   }
@@ -47,7 +48,7 @@ export function encode(st) {
     baselines, featBase, speed,
     cover: { ok: Array.from(st.cover.ok), fault: Array.from(st.cover.fault) },
     classes: st.classes,
-    series: st.series.map((e) => ({ c: e.c, p: arr(e.p ?? [], 1e4), v: arr(e.v ?? [], 1e4) })),
+    series: st.series.map((e) => ({ c: e.c, p: arr(e.p ?? []), v: arr(e.v ?? []) })),
   };
 }
 

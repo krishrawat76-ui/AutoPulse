@@ -38,11 +38,19 @@ export function distanceWord(z) {
   return z < 1 ? 'normal' : z <= 2.5 ? 'unusual' : 'far off';
 }
 
-/** The rows the "furthest from normal" chart shows: up to `max`, only the ones outside normal, furthest first. */
-export function furthest(dist, max = 5) {
+// With ~22 signals, about a third of them are beyond one spread at any moment even on a healthy engine (measured: ~7 rows
+// a second), so listing from "unusual" would never say "within normal". A signal is listed only when it is beyond
+// LIST_MIN_Z spreads on two seconds running; the words still use the spec's cut-offs (1 and 2.5).
+export const LIST_MIN_Z = 2;
+
+/**
+ * The rows the "furthest from normal" chart shows: up to `max`, furthest first. `prev` (the distances one second
+ * earlier, or null after a gap) must also be at least `minZ`, so one noisy second is not a finding.
+ */
+export function furthest(dist, max = 5, { minZ = LIST_MIN_Z, prev = null } = {}) {
   return dist
     .map((d, i) => ({ i, ...d }))
-    .filter((d) => Number.isFinite(d.z) && d.z >= 1)
+    .filter((d) => Number.isFinite(d.z) && d.z >= minZ && (!prev || (Number.isFinite(prev[d.i]?.z) && prev[d.i].z >= minZ)))
     .sort((a, b) => b.z - a.z)
     .slice(0, max);
 }
@@ -62,4 +70,11 @@ export function risingFor(series, i, s, min) {
     side = sg; run++;
   }
   return run;
+}
+
+/** Where a value sits on its track: the track spans the normal range plus room on both sides, so the dot is always on it. */
+export function trackOf(mean, sd, now) {
+  const half = Math.max(3 * sd, Math.abs(now - mean) * 1.15);
+  const pos = (v) => 50 + ((v - mean) / half) * 50;
+  return { lo: pos(mean - sd), hi: pos(mean + sd), dot: Math.max(2, Math.min(98, pos(now))) };
 }

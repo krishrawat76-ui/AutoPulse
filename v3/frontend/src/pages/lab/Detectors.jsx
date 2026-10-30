@@ -6,6 +6,7 @@ import { Hint, Term } from '../../components/Term.jsx';
 import { useDetailVars } from '../../components/details.jsx';
 import CardHead from './CardHead.jsx';
 import { GButton } from './Glass.jsx';
+import WhyPanel, { WhyToggle } from './charts/WhyList.jsx';
 import { detectorSentence } from '../../copy/detectors.js';
 import { contextWords, faultShare } from './derive.js';
 import { modelsOf } from '../../copy/ladder.js';
@@ -33,7 +34,7 @@ export default function Detectors({ engine, onServiced }) {
   useDetailVars('deviation', { context: contextWords(engine.context).toLowerCase() });
 
   return (
-    <section className="panel panel-pad lab-detectors" aria-labelledby="lab-detectors-title">
+    <section id="lab-detectors" tabIndex={-1} className="panel panel-pad lab-detectors" aria-labelledby="lab-detectors-title">
       <CardHead id="lab-detectors-title" title="Detectors" section="detectors" />
 
       <div className="lab-det">
@@ -50,6 +51,8 @@ export default function Detectors({ engine, onServiced }) {
           <span className="muted">advisory only</span>
         </div>
         <Meter value={dev} max={10} threshold={engine.threshold} label="Deviation from this car's normal" fmt={(v) => v.toFixed(1)} />
+        <WhyToggle panelId="lab-why-panel" />
+        <WhyPanel id="lab-why-panel" context={engine.context} status={engine.status} />
       </div>
 
       <p className="lab-det__note" aria-live="polite">{detectorSentence(engine)}</p>
