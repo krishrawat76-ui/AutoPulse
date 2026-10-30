@@ -27,11 +27,13 @@ export default function Backdrop() {
     <div className="backdrop" aria-hidden ref={(el) => { if (stage) stage.backdrop = el; }} style={{ '--spill': SPILL[mood] }}>
       {colours.map((c, i) => <i key={i} className={`bd-blob b${i}`} style={{ '--blob': c }} />)}
       <div className={`bd-garage ${boot ? 'boot' : ''}`}>
-        <div className="bd-pool" />
-        <div className="bd-spill" />
-        <div className="bd-cone" />
-        <div className="bd-cable" />
-        <div className="bd-fixture"><div className="bd-tube" /></div>
+        <div className="bd-lamp">
+          <div className="bd-pool" />
+          <div className="bd-spill" />
+          <div className="bd-cone" />
+          <div className="bd-cable" />
+          <div className="bd-fixture"><div className="bd-tube" /></div>
+        </div>
         <div className="bd-vignette" />
       </div>
     </div>

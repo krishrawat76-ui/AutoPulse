@@ -135,6 +135,8 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 :root[data-page="evidence"] .bd-blob.b2 { --bx: 60vw; --by: 92vh; width: 420px; height: 420px; }
 .bd-garage { position: absolute; inset: 0; display: none; }
 :root:not([data-theme="light"]) .bd-garage { display: block; }
+/* the lamp belongs to the top of the page: the stage writes --lamp (1 at the top, 0 once the page has scrolled past the car) */
+.bd-lamp { opacity: var(--lamp, 1); }
 .bd-cable { position: absolute; top: 0; width: 1px; height: 46px; left: var(--car-x, 62%); background: #2A2826; transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s; }
 .bd-fixture { position: absolute; top: 46px; left: var(--car-x, 62%); width: 306px; height: 10px; margin-left: -153px; border-radius: 3px; background: #1B1A19;
   transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s, opacity .7s ease; }
