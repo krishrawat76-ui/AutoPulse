@@ -771,7 +771,11 @@ function writeBackdrop(store, director, ctx) {
   if ((root.dataset.car === 'on') !== on) root.dataset.car = on ? 'on' : 'off';
   if (!el || !on || !spec.rect) return;
   const x = Math.round(spec.rect.x + spec.rect.w * (spec.anchor ?? 0.5));
-  const y = Math.round(spec.rect.y + spec.rect.h * 0.62);
+  // the strip light, its cone and the pool under the car hang from the top of the page as one piece: they scroll away
+  // with it (--page-scroll), so the lamp only shows at the top. The pool's place is measured from the unscrolled page.
+  const scrolled = Math.round(document.querySelector('.main')?.scrollTop ?? 0);
+  const y = Math.round(spec.rect.y + spec.rect.h * 0.62 + scrolled);
+  if (scrolled !== store.pageScroll) { store.pageScroll = scrolled; el.style.setProperty('--page-scroll', scrolled); }
   if (x !== store.carX || y !== store.carY) {
     store.carX = x; store.carY = y;
     el.style.setProperty('--car-x', `${x}px`);

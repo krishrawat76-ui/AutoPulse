@@ -5,6 +5,7 @@ import { Wrench } from 'lucide-react';
 import { Hint, Term } from '../../components/Term.jsx';
 import { useDetailVars } from '../../components/details.jsx';
 import CardHead from './CardHead.jsx';
+import { GButton } from './Glass.jsx';
 import { detectorSentence } from '../../copy/detectors.js';
 import { contextWords, faultShare } from './derive.js';
 import { modelsOf } from '../../copy/ladder.js';
@@ -53,7 +54,7 @@ export default function Detectors({ engine, onServiced }) {
 
       <p className="lab-det__note" aria-live="polite">{detectorSentence(engine)}</p>
       <Hint id="markServiced">
-        <button className="btn ghost" onClick={onServiced}><Wrench size={15} />Mark serviced</button>
+        <GButton variant="clear" icon={<Wrench size={15} />} onClick={onServiced}>Mark serviced</GButton>
       </Hint>
     </section>
   );

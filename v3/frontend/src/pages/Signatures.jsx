@@ -19,6 +19,7 @@ import Evidence, { chooseEvidence } from './lab/Evidence.jsx';
 import Cycle from './lab/Cycle.jsx';
 import WhyWhere from './lab/WhyWhere.jsx';
 import Recorder from './lab/Recorder.jsx';
+import { GButton, GChip, GlassTabs } from './lab/Glass.jsx';
 import { describeCycle, foldCycle } from './lab/cycle.js';
 import Timeline from './lab/Timeline.jsx';
 import CardHead from './lab/CardHead.jsx';
@@ -50,7 +51,7 @@ export default function Signatures() {
   const [picked, setPicked] = useState(null);
   useNavTarget('signatures', 'mode', setPicked);
   const mode = picked || (latest ? 'live' : 'real');
-  const tabs = <Tabs items={MODES} value={mode} onChange={setPicked} />;
+  const tabs = <GlassTabs items={MODES} value={mode} onChange={setPicked} label="Signature lab mode" />;
   if (mode === 'live' && latest) return <Lab modeTabs={tabs} />;
   return (
     <div className="stack tl-auto">
@@ -215,15 +216,15 @@ function Lab({ modeTabs }) {
           <div className="lh-head tl" style={{ '--i': 1 }} data-spot="sig-verdict">
             <Verdict latest={latest} frames={frames} />
           </div>
-          <span className="car-chip tl" ref={chips.mic} style={{ '--i': 2, right: '4%', top: '10%' }}>
+          <GChip className="tl" ref={chips.mic} style={{ '--i': 2, right: '4%', top: '10%' }}>
             <span className={`sdot s-${zones.engine ?? 'ok'}`} /><Term id="mic" />
-          </span>
-          <span className="car-chip tl" ref={chips.accel} style={{ '--i': 3, right: '2%', top: '46%' }}>
+          </GChip>
+          <GChip className="tl" ref={chips.accel} style={{ '--i': 3, right: '2%', top: '46%' }}>
             <span className={`sdot s-${zones.engine ?? 'ok'}`} /><Term id="accel" />
-          </span>
-          <span className="car-chip tl" ref={chips.crank} style={{ '--i': 4, left: '52%', bottom: '8%' }}>
+          </GChip>
+          <GChip className="tl" ref={chips.crank} style={{ '--i': 4, left: '52%', bottom: '8%' }}>
             <span className={`sdot s-${zones.engine ?? 'ok'}`} /><Term id={beltish ? 'belt' : 'crank'} />
-          </span>
+          </GChip>
           <CarPins items={pinItems} />
         </div>
 
@@ -236,9 +237,9 @@ function Lab({ modeTabs }) {
           <section className="lh-votes glass tl" style={{ '--i': 7 }} aria-label="Model votes">
             <div className="row"><h2 className="lab-eyebrow"><Term id="modelVotes" /></h2><span className="spacer" />
               {(engine.classes?.length ?? 0) > 5 && (
-                <button className="link-btn" onClick={() => setAllVotes((a) => !a)} aria-expanded={allVotes}>
+                <GButton variant="clear" onClick={() => setAllVotes((a) => !a)} aria-expanded={allVotes}>
                   {allVotes ? 'Fewer' : `${engine.classes.length - 4} more`}
-                </button>
+                </GButton>
               )}</div>
             <Votes engine={engine} all={allVotes} />
           </section>
@@ -249,7 +250,7 @@ function Lab({ modeTabs }) {
         {past && (
           <div className="lab-inspect" role="status">
             <span>Viewing <b className="num">−{latest.row.clock - inspect} s</b>. The diagnosis stays live.</span>
-            <button className="btn" onClick={() => setInspect(null)}>Back to live</button>
+            <GButton variant="glass" onClick={() => setInspect(null)}>Back to live</GButton>
           </div>
         )}
         <div className="lab-l2">
@@ -265,7 +266,7 @@ function Lab({ modeTabs }) {
 
         <section id="lab-signals" className="panel panel-pad" aria-labelledby="lab-signals-title" data-spot="sig-plot">
           <CardHead id="lab-signals-title" title="Signals" section="signals">
-            <Tabs items={VIEWS} value={view} onChange={setView} />
+            <GlassTabs items={VIEWS} value={view} onChange={setView} label="Signal view" />
           </CardHead>
           <Plot view={view} d={shownSig} />
           <div className="chart-caption">{glossaryText(VIEW_TERM[view]).hover}</div>
