@@ -5,7 +5,7 @@ import { Wrench } from 'lucide-react';
 import { Hint, Term } from '../../components/Term.jsx';
 import { useDetailVars } from '../../components/details.jsx';
 import CardHead from './CardHead.jsx';
-import { GButton, GCard } from './Glass.jsx';
+import { GButton } from './Glass.jsx';
 import { detectorSentence } from '../../copy/detectors.js';
 import { contextWords, faultShare } from './derive.js';
 import { modelsOf } from '../../copy/ladder.js';
@@ -33,7 +33,7 @@ export default function Detectors({ engine, onServiced }) {
   useDetailVars('deviation', { context: contextWords(engine.context).toLowerCase() });
 
   return (
-    <GCard className="lab-detectors" aria-labelledby="lab-detectors-title">
+    <section className="panel panel-pad lab-detectors" aria-labelledby="lab-detectors-title">
       <CardHead id="lab-detectors-title" title="Detectors" section="detectors" />
 
       <div className="lab-det">
@@ -56,6 +56,6 @@ export default function Detectors({ engine, onServiced }) {
       <Hint id="markServiced">
         <GButton variant="clear" icon={<Wrench size={15} />} onClick={onServiced}>Mark serviced</GButton>
       </Hint>
-    </GCard>
+    </section>
   );
 }
