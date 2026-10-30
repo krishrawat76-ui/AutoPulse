@@ -196,3 +196,12 @@
 @media (prefers-reduced-motion: reduce) { .why, .why__dot { transition: none; } }
 .doorway .door-answer { flex: none; font: 500 12.5px var(--sans); white-space: nowrap; color: var(--text-dim); }
 .doorway .door-answer.above { font-weight: 600; }
+
+/* Chart 3 (5G): the Speed map. */
+.sm { position: relative; }
+.sm-note { margin: 0 0 6px; font: 400 12.5px/1.45 var(--sans); color: var(--lab-caption); }
+.sm-orderlab { position: absolute; font: 400 11px var(--mono); color: var(--text-1); line-height: 18px; }
+.sm-orderlab .term { font: inherit; color: inherit; }
+.sm-legend { display: flex; align-items: center; gap: 8px; margin: 4px 0 0 46px; font: 400 11.5px var(--sans); color: var(--muted); }
+.sm-legend i { width: 120px; height: 6px; border-radius: 3px; }
+.sm-legend .spacer { flex: 1; }

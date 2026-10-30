@@ -112,6 +112,7 @@ export const INTENTS = [
   { id: 'spectrogram', words: ['spectrogram', 'stft', 'heatmap', 'image'], answer: () => ({ text: 'The spectrum through one second, the image the CNN reads.', status: 'ok', nav: { page: 'signatures', tab: 'spectrogram', spot: 'sig-plot' } }) },
   { id: 'orders', words: ['order', 'orders', 'harmonic', 'harmonics'], answer: () => ({ text: 'Energy at multiples of crank speed: 0.5× misfire, 1× imbalance.', status: 'ok', nav: { page: 'signatures', tab: 'orders', spot: 'sig-plot' } }) },
   { id: 'crank', words: ['crank', 'crankshaft', 'cylinder', 'firing'], answer: () => ({ text: 'Crank speed at every firing; a misfiring cylinder shows as a dip.', status: 'ok', nav: { page: 'signatures', tab: 'crank', spot: 'sig-plot' } }) },
+  { id: 'speedmap', words: ['speed map', 'campbell', 'sound by speed', 'rpm map'], answer: () => ({ text: 'The engine\'s sound by engine speed and pitch; bright patches off the lines are not following the engine.', status: 'ok', nav: { page: 'signatures', tab: 'speedmap', spot: 'sig-plot' } }) },
   { id: 'envelope', words: ['envelope', 'bpfo', 'impacts'], answer: () => ({ text: 'How often impacts repeat; a bearing defect peaks at its BPFO.', status: 'ok', nav: { page: 'signatures', tab: 'envelope', spot: 'sig-plot' } }) },
   {
     id: 'check', words: ['health check', 'scan', 'check all', 'subsystem', 'subsystems', 'systems', 'diagnose', 'diagnosis'],
