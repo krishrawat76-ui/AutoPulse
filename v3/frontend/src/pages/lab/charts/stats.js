@@ -38,6 +38,16 @@ export function distanceWord(z) {
   return z < 1 ? 'normal' : z <= 2.5 ? 'unusual' : 'far off';
 }
 
+/**
+ * What a row says, with the direction: "a bit higher" / "a bit lower" from 1 to 2.5 spreads, "much higher" / "much lower"
+ * beyond (side: +1 above this car's normal, -1 below). null inside normal.
+ */
+export function directionWord(z, side) {
+  if (!Number.isFinite(z) || z < 1 || !side) return null;
+  const dir = side > 0 ? 'higher' : 'lower';
+  return z > 2.5 ? `much ${dir}` : `a bit ${dir}`;
+}
+
 // With ~22 signals, about a third of them are beyond one spread at any moment even on a healthy engine (measured: ~7 rows
 // a second), so listing from "unusual" would never say "within normal". A signal is listed only when it is beyond
 // LIST_MIN_Z spreads on two seconds running; the words still use the spec's cut-offs (1 and 2.5).

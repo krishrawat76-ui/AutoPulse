@@ -10,6 +10,7 @@ import { useSize } from './charts/useWidth.js';
 import { Term } from './Term.jsx';
 import NormalSpectrum from '../pages/lab/charts/NormalSpectrum.jsx';
 import { baselineFor, useLabStore } from '../pages/lab/labStore.js';
+import { answerFor, toneOf } from '../pages/lab/charts/normalSpectrum.js';
 
 const kHz = (v) => `${(v / 1000).toFixed(0)}k`;
 
@@ -71,6 +72,9 @@ export default function Doorway({ page, go, mainRef }) {
   const sig = latest?.sig;
   const show = !!(at && place === at && rect && sig);
   const lab = at === 'lab';
+  // the lab's one-line answer beside the question: "Normal", or where the line leaves this car's normal (nothing while learning)
+  const base = lab && sig ? baselineFor(store, latest.engine?.context, 'spectrum') : null;
+  const answer = base ? answerFor(sig.spectrum.f, sig.spectrum.db, base.mean, base.std) : null;
   return (
     <section className={`doorway glass ${show ? '' : 'hidden'} ${first.current ? 'instant' : ''}`} aria-label={lab ? 'Is this sound normal for this speed?' : 'Signature lab'}
       style={rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : { left: 0, top: 0, width: 0, height: 0 }}>
@@ -78,10 +82,13 @@ export default function Doorway({ page, go, mainRef }) {
         <h2 className={`swap ${lab ? 'off' : ''}`}>Signature lab</h2>
         <h2 className={`swap ${lab ? '' : 'off'}`}>{lab ? <Term id="normalSpeed" /> : 'Spectrum'}</h2>
         {!lab && <span className="row muted t-secondary" style={{ gap: 4 }}>Open<ArrowRight size={14} /></span>}
+        {answer?.text && (
+          <span className={`door-answer ${answer.kind}`} style={answer.kind === 'above' ? { color: toneOf(latest.engine?.status) } : undefined}>{answer.text}</span>
+        )}
       </div>
       <div className="door-chart" ref={body}>
         {sig && h > 40 && lab && (
-          <NormalSpectrum spectrum={sig.spectrum} base={baselineFor(store, latest.engine?.context, 'spectrum')} status={latest.engine?.status} height={h} />
+          <NormalSpectrum spectrum={sig.spectrum} base={base} status={latest.engine?.status} height={h} />
         )}
         {sig && h > 40 && !lab && (
           <LineChart height={h} xDomain={[0, 10000]} fmtX={kHz} legend={false} fmtY={(v) => v.toFixed(0)}

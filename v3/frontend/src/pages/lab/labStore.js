@@ -131,7 +131,8 @@ function push(m) {
   });
   const classes = engine.classes ?? null;
   const sameClasses = base.classes && classes && base.classes.length === classes.length;
-  const prior = sameClasses || !base.classes ? base.series : [];          // other models, other classes: start the shares over
+  let prior = sameClasses || !base.classes ? base.series : [];            // other models, other classes: start the shares over
+  if (prior.length && row.clock < prior[prior.length - 1].c) prior = [];  // the vehicle restarted (its clock began again): older seconds don't belong
   const fused = fusedOf(engine.votes);
   const series = [...(prior.length >= SERIES_KEEP ? prior.slice(prior.length - SERIES_KEEP + 1) : prior), { c: row.clock, p: fused ?? [], v: feat }];
   const axes = base.axes ?? {

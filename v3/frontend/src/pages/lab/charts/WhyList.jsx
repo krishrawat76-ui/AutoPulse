@@ -8,7 +8,7 @@ import { Hint, Term } from '../../../components/Term.jsx';
 import { glossaryText } from '../../../copy/glossary.js';
 import { BASELINE_MIN, useLabStore } from '../labStore.js';
 import { FEATURE_IDS } from './features.js';
-import { distanceWord, distances, furthest, risingFor, trackOf } from './stats.js';
+import { directionWord, distances, furthest, risingFor, trackOf } from './stats.js';
 import { GAP_S } from './stack.js';
 import { GButton } from '../Glass.jsx';
 import { useFlag } from './remembered.js';
@@ -17,8 +17,8 @@ import { learningLine } from './normalSpectrum.js';
 export const WHY_KEY = 'ap-lab-why-open';
 const TONE = { critical: 'var(--p1)', warning: 'var(--p2)', info: 'var(--p4)' };
 export const TITLE = 'What\'s furthest from normal right now';
-export const CAPTION = 'The signals furthest from this car\'s normal right now.';
-const SHOWN = 5;
+const SHOWN = 5;          // rows kept
+const firstRows = 3;          // rows shown until "N more" is pressed
 
 /** The rows for one second: [{ id, z, side, word, track, hover }] (empty when everything is within normal). */
 export function rowsFor(store, context) {
@@ -38,7 +38,7 @@ export function rowsFor(store, context) {
     const held = risingFor(store.series, i, stats, BASELINE_MIN);
     const tail = held >= 3 ? ` · ${side > 0 ? 'above' : 'below'} normal for ${held} s` : '';
     return {
-      id: FEATURE_IDS[i], name, z, side, word: distanceWord(z), track: trackOf(stats.mean[i], Math.max(sd, 1e-6), vec[i]),
+      id: FEATURE_IDS[i], name, z, side, word: directionWord(z, side), track: trackOf(stats.mean[i], Math.max(sd, 1e-6), vec[i]),
       hover: `${name} · ${z.toFixed(1)}× further from normal than usual${tail}`,
     };
   });
@@ -63,7 +63,9 @@ export default function WhyPanel({ id, context, status }) {
     const t = setTimeout(() => setMounted(false), reduce ? 0 : 260);
     return () => clearTimeout(t);
   }, [open]);
+  const [all, setAll] = useState(false);
   const { state, n, rows } = rowsFor(store, context);
+  const shown = all ? rows : rows.slice(0, firstRows);
   const tone = TONE[status] ?? 'var(--lab-excess)';
   const head = useId();
   return (
@@ -76,7 +78,7 @@ export default function WhyPanel({ id, context, status }) {
         {mounted && state === 'normal' && <p className="why__note">Every signal is within this car's normal.</p>}
         {mounted && state === 'rows' && (
           <ul className="why__rows">
-            {rows.map((r) => (
+            {shown.map((r) => (
               <li key={r.id}>
                 <Hint id={`why.${r.id}`} hover={r.hover}>
                   <div className="why__row" tabIndex={0}>
@@ -85,14 +87,16 @@ export default function WhyPanel({ id, context, status }) {
                       <i className="why__range" style={{ left: `${r.track.lo}%`, width: `${r.track.hi - r.track.lo}%` }} />
                       <i className="why__dot" style={{ left: `${r.track.dot}%`, background: tone }} />
                     </span>
-                    <span className={`why__word ${r.word === 'far off' ? 'far' : ''}`}>{r.word}</span>
+                    <span className={`why__word ${r.word.startsWith('much') ? 'far' : ''}`}>{r.word}</span>
                   </div>
                 </Hint>
               </li>
             ))}
           </ul>
         )}
-        {mounted && state === 'rows' && <p className="why__cap">{CAPTION}</p>}
+        {mounted && state === 'rows' && rows.length > firstRows && (
+          <GButton variant="clear" aria-expanded={all} onClick={() => setAll((a) => !a)}>{all ? 'Fewer' : `${rows.length - firstRows} more`}</GButton>
+        )}
       </div>
     </div>
   );
