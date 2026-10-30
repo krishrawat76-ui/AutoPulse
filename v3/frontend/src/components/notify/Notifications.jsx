@@ -1,0 +1,226 @@
+// The bell and the notification card that grows out of it (spec 5C §5, with 5H's peek rules; the rules live in
+// lib/notify.js, the motion in ./motion.js). It replaces the full-width alarm banner: the card is an overlay at the top
+// centre of the page, under the bar, so nothing in the layout moves.
+//
+//   enter  450 ms  from the bell (scale .12, blurred) along a curve to its place; the blur clears, the text sharpens last
+//   exit   250 ms  back along the same curve into the bell, which then pulses its badge once
+//   sizes  compact (one line) and expanded (action line + Acknowledge / Guidance); the surface scales, text is not stretched
+//   focus  the card never takes focus when it appears: only a click on the bell, or Tab, moves focus into it; Esc (or any
+//          close) puts focus back on the bell
+// Reduced motion: a 120 ms fade. ?nonotif: no animation. Dev: window.__notify(severity, title, action), __notifySeek(ms).
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { AlarmShape, PRIORITY, prio } from '../hmi.jsx';
+import { Hint } from '../Term.jsx';
+import { acknowledge } from '../../lib/acks.js';
+import { notifier } from '../../lib/notify.js';
+import { KILL } from '../../lib/killSwitch.js';
+import { DEBUG } from '../../lib/debugFlags.js';
+import Bell from './Bell.jsx';
+import { clearAlarms, injectAlarm, useAlarms, useCard } from './alarms.js';
+import { bodyIn, enterFrames, exitFrames, sizeFrames, SIZE_MS } from './motion.js';
+
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const typing = (el) => el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+const colorOf = (a) => PRIORITY[prio(a.status)]?.color;
+const HOVER_EXPAND = 120;   // ms of hover before a compact card opens up
+
+const centre = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+
+export default function Notifications({ held = false, onGuidance }) {
+  const { all, open } = useAlarms();
+  const s = useCard();
+  const bell = useRef(null);
+  const cardId = `nt-${useId().replace(/[^a-z0-9]/gi, '')}`;
+
+  // the controller decides when to announce; it hears of the alarms once the intro has handed over
+  useEffect(() => { if (!held) notifier.update(open, all.map((a) => a.raw)); }, [open, all, held]);
+
+  useEffect(() => {
+    if (!DEBUG) return undefined;
+    const fn = (severity, title, action) => injectAlarm(severity, title, action);
+    window.__notify = Object.assign(fn, {
+      clear: clearAlarms, close: () => notifier.close('dev'), state: notifier.getState, remaining: notifier.remaining,
+      reset: () => { clearAlarms(); notifier.reset(); },
+    });
+    return () => { delete window.__notify; delete window.__notifySeek; };
+  }, []);
+
+  return (
+    <>
+      <Bell open={open} expanded={s.open} controls={s.open ? cardId : undefined} innerRef={bell} onClick={() => notifier.toggleBell()} />
+      <NotifyCard id={cardId} bell={bell} onGuidance={onGuidance} />
+    </>
+  );
+}
+
+function NotifyCard({ id, bell, onGuidance }) {
+  const s = useCard();
+  const [mounted, setMounted] = useState(false);
+  const snap = useRef(s);                       // what it shows: the live state while open, frozen while it folds away
+  if (s.open) snap.current = s;
+  const v = snap.current;
+  const present = mounted || s.open;
+
+  const card = useRef(null), bg = useRef(null), body = useRef(null), head = useRef(null);
+  const anims = useRef([]);
+  const entered = useRef(0);
+  const last = useRef(null);
+  const hoverTimer = useRef(0);
+
+  const stop = () => { anims.current.forEach((a) => a.cancel()); anims.current = []; };
+  const run = (el, frames, opts) => { if (!el) return null; const a = el.animate(frames, opts); anims.current.push(a); return a; };
+
+  const geometry = () => {
+    const r = card.current.getBoundingClientRect();
+    return { a: centre(bell.current), b: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, h: r.height };
+  };
+  const pulse = () => {
+    if (KILL.notif || reduced() || !bell.current) return;
+    (bell.current.querySelector('.bell-badge') ?? bell.current).animate(
+      [{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 200, easing: 'ease-out' });
+  };
+
+  // ---- enter: once per announcement (a re-announcement replays it)
+  useLayoutEffect(() => { if (s.open) setMounted(true); }, [s.open]);
+  useLayoutEffect(() => {
+    if (!s.open || !card.current || entered.current === s.tick) return;
+    entered.current = s.tick;
+    stop();
+    if (KILL.notif) return;
+    if (reduced()) { run(card.current, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' }); return; }
+    const { card: cf, bg: bf, duration } = enterFrames(geometry());
+    run(card.current, cf, { duration, easing: 'linear' });
+    run(bg.current, bf, { duration, easing: 'linear' });
+    const b = bodyIn();
+    run(body.current, b.frames, b.options);
+  }, [s.open, s.tick, mounted]);
+
+  // focus moves in only when the bell was clicked
+  useEffect(() => {
+    if (s.open && s.via === 'bell' && card.current) card.current.focus({ preventScroll: true });
+  }, [s.open, s.via, s.tick]);
+
+  // ---- exit: back along the curve into the bell, then the badge pulses
+  useLayoutEffect(() => {
+    if (s.open || !mounted || !card.current) return;
+    if (card.current.contains(document.activeElement)) bell.current?.focus({ preventScroll: true });
+    stop();
+    const done = () => { setMounted(false); last.current = null; pulse(); };
+    if (KILL.notif) { done(); return; }
+    if (reduced()) { run(card.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).onfinish = done; return; }
+    const { card: cf, bg: bf, duration } = exitFrames(geometry());
+    const a = run(card.current, cf, { duration, easing: 'linear', fill: 'forwards' });
+    run(bg.current, bf, { duration, easing: 'linear', fill: 'forwards' });
+    a.onfinish = done;
+  }, [s.open, mounted]);
+
+  // ---- compact <-> expanded, and the list opening: the surface scales from its old box to the new one
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!el || !s.open) { last.current = null; return; }
+    const now = { w: el.offsetWidth, h: el.offsetHeight, left: el.offsetLeft, headX: el.offsetLeft + (head.current?.offsetLeft ?? 0),
+      tick: s.tick, more: v.expanded, list: v.list };
+    const prev = last.current;
+    last.current = now;
+    if (!prev || prev.tick !== now.tick || (prev.w === now.w && prev.h === now.h) || KILL.notif) return;
+    if (reduced()) return;
+    run(bg.current, sizeFrames(prev, now), { duration: SIZE_MS, easing: 'linear' });
+    if (head.current && prev.headX !== now.headX) {
+      run(head.current, [{ transform: `translateX(${prev.headX - now.headX}px)` }, { transform: 'none' }], { duration: SIZE_MS, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    }
+    el.querySelectorAll('[data-in]').forEach((n) => {
+      if ((n.dataset.in === 'more' && prev.more) || (n.dataset.in === 'list' && prev.list)) return;
+      n.animate([{ opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)' }], { duration: SIZE_MS, delay: 40, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'backwards' });
+    });
+  });
+
+  // ---- dev: pause and seek the enter / exit animation
+  useEffect(() => {
+    if (!DEBUG) return undefined;
+    window.__notifySeek = (t) => {
+      if (t == null) { notifier.release('seek'); anims.current.forEach((a) => a.play()); return; }
+      notifier.hold('seek');
+      anims.current.forEach((a) => { a.pause(); a.currentTime = t; });
+    };
+    return () => { delete window.__notifySeek; };
+  }, []);
+
+  // ---- Esc folds it; a click away folds a pinned one
+  useEffect(() => {
+    if (!s.open) return undefined;
+    const key = (e) => { if (e.key === 'Escape' && !typing(document.activeElement)) notifier.close('esc'); };
+    const down = (e) => {
+      if (notifier.getState().pinned && !card.current?.contains(e.target) && !bell.current?.contains(e.target)) notifier.close('away');
+    };
+    addEventListener('keydown', key);
+    addEventListener('pointerdown', down, true);
+    return () => { removeEventListener('keydown', key); removeEventListener('pointerdown', down, true); };
+  }, [s.open, bell]);
+  useEffect(() => () => { clearTimeout(hoverTimer.current); notifier.release('hover'); notifier.release('focus'); }, []);
+
+  const toggle = useCallback(() => {
+    const st = notifier.getState();
+    if (!st.expanded) { notifier.pin(); notifier.setExpanded(true); }
+    else if (!st.pinned) notifier.pin();
+    else notifier.setExpanded(false);
+  }, []);
+
+  if (!present) return null;
+  const [main, ...others] = v.alarms;
+  const critical = main?.rung === 'critical';
+  const c = main ? colorOf(main) : 'var(--text-dim)';
+  return (
+    <div className="nt-anchor">
+      <div ref={card} id={id} className={`nt-card${v.expanded ? ' is-x' : ''}`} style={{ '--c': c }} tabIndex={-1}
+        role={critical ? 'alert' : 'status'} aria-label={main ? `${main.title}. ${main.sub}` : 'No open alarms'}
+        data-rung={main?.rung ?? 'none'}
+        onPointerEnter={() => { notifier.hold('hover'); clearTimeout(hoverTimer.current); hoverTimer.current = setTimeout(() => notifier.setExpanded(true), HOVER_EXPAND); }}
+        onPointerLeave={() => { clearTimeout(hoverTimer.current); notifier.release('hover'); }}
+        onFocus={() => { notifier.hold('focus'); notifier.setExpanded(true); }}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) notifier.release('focus'); }}>
+        <i ref={bg} className="nt-bg" aria-hidden />
+        <div ref={body} className="nt-body">
+          {main ? (
+            <>
+              <div ref={head} className="nt-head" onClick={toggle}>
+                <AlarmShape priority={prio(main.status)} size={18} flash />
+                <b className="nt-title">{main.title}</b>
+                {others.length > 0 && (
+                  <button type="button" className="nt-chip num" aria-expanded={v.list} aria-label={`${others.length} other open alarm${others.length === 1 ? '' : 's'}`}
+                    onClick={(e) => { e.stopPropagation(); notifier.pin(); notifier.toggleList(); }}>+{others.length}</button>
+                )}
+                <button type="button" className="nt-chev" aria-expanded={v.expanded} aria-label={v.expanded ? 'Show less' : 'Show the action'}
+                  onClick={(e) => { e.stopPropagation(); toggle(); }}>
+                  <ChevronDown size={16} />
+                </button>
+              </div>
+              {v.expanded && (
+                <div className="nt-more" data-in="more">
+                  <p className="nt-act">{main.sub}</p>
+                  <div className="nt-btns">
+                    <Hint id="acknowledge"><button type="button" className="btn primary" onClick={() => { acknowledge(main.raw); notifier.close('ack'); }}>Acknowledge</button></Hint>
+                    <Hint id="guidance"><button type="button" className="btn ghost" onClick={onGuidance}>Guidance</button></Hint>
+                  </div>
+                </div>
+              )}
+              {v.list && others.length > 0 && (
+                <ul className="nt-list" data-in="list" aria-label="Other open alarms">
+                  {others.map((a) => (
+                    <li key={a.raw} className="nt-row" style={{ '--c': colorOf(a) }}>
+                      <AlarmShape priority={prio(a.status)} size={15} />
+                      <span className="nt-rowtitle">{a.title}</span>
+                      <button type="button" className="btn ghost" onClick={() => acknowledge(a.raw)}>Acknowledge</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : (
+            <div ref={head} className="nt-head"><b className="nt-title nt-none">No open alarms</b></div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

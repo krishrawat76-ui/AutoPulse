@@ -6,12 +6,11 @@ import { CAR_INFO, carName } from './cars.js';
 import PairDrawer from './components/PairDrawer.jsx';
 import Report from './components/Report.jsx';
 import { RailLink } from './components/LinkPill.jsx';
-import Bell from './components/notify/Bell.jsx';
+import Notifications from './components/notify/Notifications.jsx';
 import TopBlur from './components/TopBlur.jsx';
-import { AlarmShape, PRIORITY, prio } from './components/hmi.jsx';
 import Ask from './assistant/Ask.jsx';
 import { goTo, spotlight } from './assistant/nav.js';
-import { displayZones, ladder } from './copy/ladder.js';
+import { displayZones } from './copy/ladder.js';
 import { CarStageProvider, PageScope, useStage } from './stage/stage.jsx';
 import { transitionFor } from './stage/director.js';
 import Backdrop from './components/Backdrop.jsx';
@@ -20,7 +19,6 @@ import { mark } from './lib/timing.js';
 import Doorway from './components/Doorway.jsx';
 import { DetailsProvider } from './components/details.jsx';
 import { Hint } from './components/Term.jsx';
-import { acknowledge, useAcked } from './lib/acks.js';
 import Credits from './components/Credits.jsx';
 import Intro, { INTRO_MODE, lastCar } from './intro/Intro.jsx';
 import Ignition from './intro/ignition/Ignition.jsx';
@@ -103,20 +101,16 @@ function Shell() {
   const stage = useStage();
   useEffect(() => { document.documentElement.dataset.page = page; }, [page]);   // the backdrop follows the tab
   const [drawer, setDrawer] = useState(false);
-  // spec 5F: while the ignition intro plays, the alarm banner keeps its place (no layout shift at the hand-off) but is
-  // neither shown nor announced; it alerts once the HUD has handed over (or the intro is skipped)
+  // spec 5F: while the ignition intro plays, the notification card is neither shown nor announced; it alerts once the HUD
+  // has handed over (or the intro is skipped)
   const [ignOn, setIgnOn] = useState(INTRO_MODE === 'ignition');
   const [report, setReport] = useState(() => new URLSearchParams(window.location.search).has('report'));
-  const acked = useAcked();
   const [tipsOff, setTipsOff] = useState(false);   // rail tooltips hide on click and after navigation
   const [credits, setCredits] = useState(false);
   const live = useLive();
   const { link, latest, ready } = live;
   const P = PAGES.find((p) => p.id === page);
   const v = latest?.vehicle || link.vehicle;
-  const L = ladder(latest);                 // one severity ladder: banner, headline and score agree
-  const top = L?.top ?? null;
-  const topP = top ? prio(top.status) : null;
   const carRef = useRef(false);
   carRef.current = !!latest;
 
@@ -244,27 +238,13 @@ function Shell() {
             </button>
           </Hint>
           <Ask page={page} />
-          <Bell />
+          <Notifications held={ignOn} onGuidance={() => setPage('drive')} />
           <button className="ask-trigger" onClick={() => setReport(true)} aria-label="Health report" title="Printable health report for this car">
             <Printer size={16} />
           </button>
         </div>
       </header>
       <TopBlur />
-
-      {top && (
-        <div className={`banner${ignOn ? ' is-held' : ''}`} style={{ '--c': PRIORITY[topP].color }} role={ignOn ? undefined : 'alert'}
-          aria-hidden={ignOn || undefined} key={ignOn ? 'held' : 'alert'}>
-          <AlarmShape priority={topP} size={18} flash={!acked.has(top.raw)} />
-          <b>{top.title}</b>
-          <span className="act">{top.sub}</span>
-          <span className="ack row" style={{ gap: 10 }}>
-            {acked.has(top.raw) ? <span className="ack-state">Acknowledged</span>
-              : <Hint id="acknowledge"><button className="btn primary" onClick={() => acknowledge(top.raw)}>Acknowledge</button></Hint>}
-            <Hint id="guidance"><button className="btn ghost" onClick={() => setPage('drive')}>Guidance</button></Hint>
-          </span>
-        </div>
-      )}
 
       {/* B15: any scroll wakes the stage for a frame (cheap insurance against a stale canvas under the glass) */}
       <main className="main" ref={mainRef} onScroll={() => stage?.wake()}>
