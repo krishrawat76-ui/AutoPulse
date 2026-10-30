@@ -360,8 +360,12 @@ function writeBackdrop(store, director, ctx) {
   if ((root.dataset.car === 'on') !== on) root.dataset.car = on ? 'on' : 'off';
   if (!el || !on || !spec.rect) return;
   const x = Math.round(spec.rect.x + spec.rect.w * (spec.anchor ?? 0.5));
-  // the slot scrolls with the page but the lamp doesn't: measure from the page's unscrolled position
-  const y = Math.round(spec.rect.y + spec.rect.h * 0.62 + (document.querySelector('.main')?.scrollTop ?? 0));
+  // the slot scrolls with the page but the lamp doesn't: measure from the page's unscrolled position, and let the light
+  // fade out as the page scrolls past the car, so it only ever shows at the top
+  const scrolled = document.querySelector('.main')?.scrollTop ?? 0;
+  const y = Math.round(spec.rect.y + spec.rect.h * 0.62 + scrolled);
+  const lamp = Math.max(0, 1 - scrolled / Math.max(120, spec.rect.h * 0.5)).toFixed(2);
+  if (lamp !== store.lamp) { store.lamp = lamp; el.style.setProperty('--lamp', lamp); }
   if (x !== store.carX || y !== store.carY) {
     store.carX = x; store.carY = y;
     el.style.setProperty('--car-x', `${x}px`);
