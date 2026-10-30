@@ -1,9 +1,17 @@
 // The Signature lab's memory. The frame only carries the current second of signals, and the page
 // remounts on every tab switch, so the lab keeps its own rolling buffer here, at module level, fed by
 // LiveProvider for every frame whatever tab is open. It also learns a baseline spectrum per engine
-// context (in this browser), for the "this car's normal" band on the evidence charts.
+// context (in this browser), for the "this car's normal" band on the evidence charts. What it learns (the normals, the
+// Speed map's averages, the coverage counts and the per-second model shares) is also remembered per car in localStorage
+// (labPersist.js), so a reload keeps it; a car change starts that car's own, and Mark serviced forgets the learned normal.
 import { useSyncExternalStore } from 'react';
 import { foldCycle } from './cycle.js';
+import { NFEAT, computeFeatures } from './charts/features.js';
+import { addStats, newStats } from './charts/stats.js';
+import { addSpeed } from './charts/speedmap.js';
+import { addCover, newCover } from './charts/coverage.js';
+import { fusedOf } from './charts/stack.js';
+import { loadCar, saveCar } from './labPersist.js';
 
 const KEEP = 180;          // seconds of signals kept
 export const BASELINE_MIN = 10;   // healthy seconds per context before a baseline is shown
@@ -14,9 +22,32 @@ export const BASELINE_MIN = 10;   // healthy seconds per context before a baseli
 const LEARN_HEALTHY_P = 0.6;
 const LEARNED = ['spectrum', 'envelope', 'orders', 'cycle'];   // cycle: energy per 6° after a firing
 
-const empty = () => ({ car: null, frames: [], baselines: {}, axes: null, version: 0 });
+const SERIES_KEEP = 200;   // seconds of model shares and measured signals kept (and remembered)
+const SAVE_MS = 5000;      // how long after a change the learned state is written to storage
+
+const empty = () => ({
+  car: null, frames: [], baselines: {}, axes: null, version: 0,
+  featBase: {},            // measured signals: running normal per engine context
+  speed: null,             // the Speed map: average spectrum per 100 rpm
+  cover: newCover(),       // healthy and fault seconds per rpm x throttle cell
+  series: [],              // [{ c: clock, p: fused share per class, v: measured signals }], oldest first
+  classes: null,           // the class labels of the models that wrote `series`
+});
 let state = empty();
 const listeners = new Set();
+
+let saveTimer = null;
+const save = () => { if (state.car) saveCar(state.car, state); };
+function schedule() {
+  if (saveTimer != null || typeof setTimeout === 'undefined') return;
+  saveTimer = setTimeout(() => { saveTimer = null; save(); }, SAVE_MS);
+}
+/** Write now (a car change, Mark serviced, the page going away). */
+function flush() {
+  if (saveTimer != null) { clearTimeout(saveTimer); saveTimer = null; }
+  save();
+}
+if (typeof addEventListener !== 'undefined') addEventListener('pagehide', flush);
 
 function emit(next) {
   state = { ...next, version: state.version + 1 };
@@ -56,7 +87,8 @@ function learn(baselines, context, f) {
 function push(m) {
   if (!m?.vehicle) return;
   const car = `${m.vehicle.car_type}/${m.vehicle.unit}`;
-  const base = state.car === car ? state : { ...empty(), car };
+  if (state.car !== car && state.car) flush();                  // the car before keeps what it learned
+  const base = state.car === car ? state : { ...empty(), car, ...(loadCar(car, NFEAT) ?? {}) };
   const { sig, engine, row } = m;
   if (!sig || engine.state !== 'running') {
     if (base !== state) emit(base);
@@ -85,17 +117,38 @@ function push(m) {
   const healthy = engine.fault === 'healthy' && engine.healthy_p >= LEARN_HEALTHY_P;
   const fold = healthy ? foldCycle(sig.time.y, sig.rpm) : null;
   const baselines = healthy ? learn(base.baselines, engine.context, { ...f, cycle: fold.ok ? fold.profile : null }) : base.baselines;
+
+  // the measured signals of this second: learned like the other normals, and kept for the "furthest from normal" rows
+  const feat = computeFeatures({ f: sig.spectrum.f, db: sig.spectrum.db, orders: sig.orders.amp, crank: sig.crank.dev, rpm: sig.rpm });
+  let featBase = base.featBase;
+  if (healthy) {
+    const fs = base.featBase[engine.context] ?? newStats(NFEAT);
+    featBase = { ...base.featBase, [engine.context]: addStats(fs, feat) };
+  }
+  const speed = addSpeed(base.speed, sig.rpm, sig.spectrum.db);          // every running second: faults show up in it
+  const cover = addCover(base.cover, sig.rpm, row.throttle_pct, {
+    healthy, fault: engine.fault !== 'healthy' && (engine.status === 'critical' || engine.status === 'warning'),
+  });
+  const classes = engine.classes ?? null;
+  const sameClasses = base.classes && classes && base.classes.length === classes.length;
+  const prior = sameClasses || !base.classes ? base.series : [];          // other models, other classes: start the shares over
+  const fused = fusedOf(engine.votes);
+  const series = [...(prior.length >= SERIES_KEEP ? prior.slice(prior.length - SERIES_KEEP + 1) : prior), { c: row.clock, p: fused ?? [], v: feat }];
   const axes = base.axes ?? {
     spectrum: f32(sig.spectrum.f), envelope: f32(sig.envelope.f),
     spectrogramF: f32(sig.spectrogram.f), spectrogramT: f32(sig.spectrogram.t), time: f32(sig.time.t_ms),
   };
-  emit({ ...base, frames, baselines, axes });
+  emit({ ...base, frames, baselines, axes, featBase, speed, cover, series, classes: classes ?? base.classes });
+  schedule();
 }
 
 export const labStore = {
   push,
   /** "Mark serviced": forget this car's learned normal (the backend forgets its own too). */
-  forgetBaseline: () => emit({ ...state, baselines: {} }),
+  forgetBaseline: () => {
+    emit({ ...state, baselines: {}, featBase: {}, speed: null, cover: newCover() });   // the shares are history, not learning: kept
+    flush();
+  },
   subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
   get: () => state,
 };
