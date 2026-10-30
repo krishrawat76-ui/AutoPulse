@@ -200,7 +200,7 @@ ENTRIES.push(
   {
     id: 'farFromNormal', label: 'how far from normal',
     hover: 'Measured in this car\'s usual spread at this speed (z-score).',
-    detail: 'normal: under 1 spread from this car\'s average. unusual: 1 to 2.5 spreads. far off: more than 2.5. The spread is the standard deviation of the healthy seconds learned in this engine state.',
+    detail: 'a bit higher or lower: 1 to 2.5 spreads from this car\'s average. much higher or lower: more than 2.5. Under 1 is normal and is not listed. The spread is the standard deviation of the healthy seconds learned in this engine state.',
   },
   {
     id: 'speedMap', label: 'Speed map',

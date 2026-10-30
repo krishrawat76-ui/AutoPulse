@@ -6,7 +6,7 @@ import Heatmap from '../components/charts/Heatmap.jsx';
 import { VBars } from '../components/charts/Bars.jsx';
 import { Tabs } from '../components/ui.jsx';
 import BarPills from '../components/BarPills.jsx';
-import { DevIsland, RpmIsland, StateIsland } from '../components/islands.jsx';
+import { RpmIsland, StateIsland } from '../components/islands.jsx';
 import { prio, prioColor } from '../components/hmi.jsx';
 import { Term } from '../components/Term.jsx';
 import { useLive } from '../live.jsx';
@@ -183,7 +183,6 @@ function Lab({ modeTabs }) {
       <BarPills>
         {engine.context && <StateIsland context={engine.context} />}
         <RpmIsland rpm={sig.rpm} />
-        {engine.anomaly != null && <DevIsland engine={engine} />}
         {engine.source === 'simulated' && <span className="hpill quiet"><Term id="illustrative" /></span>}
       </BarPills>
 

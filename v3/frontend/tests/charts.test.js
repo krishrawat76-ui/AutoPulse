@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FEATURE_IDS, NFEAT, computeFeatures } from '../src/pages/lab/charts/features.js';
-import { addStats, distanceWord, distances, furthest, newStats, risingFor, trackOf } from '../src/pages/lab/charts/stats.js';
+import { addStats, directionWord, distanceWord, distances, furthest, newStats, risingFor, trackOf } from '../src/pages/lab/charts/stats.js';
 import { NROWS as SPEED_ROWS, addSpeed, newSpeed, onOrderLine, orderHz, rpmRow, speedCoverage, speedMean } from '../src/pages/lab/charts/speedmap.js';
 import { NCOLS, NROWS, TARGET, addCover, cellOf, cellState, newCover, shade } from '../src/pages/lab/charts/coverage.js';
 import { fusedOf, stackRuns, topClasses } from '../src/pages/lab/charts/stack.js';
@@ -201,15 +201,16 @@ test('remembered state keeps the four most recent cars', () => {
 });
 
 // ---- Chart 1: the normal band
-import { aboveRuns, bandAt, describeBin, learningLine, levelDomain, sentenceFor, spread } from '../src/pages/lab/charts/normalSpectrum.js';
+import { aboveRuns, answerFor, bandAt, describeBin, learningLine, levelDomain, levelTicks, sentenceFor, significantRuns, spread, toneOf } from '../src/pages/lab/charts/normalSpectrum.js';
 
-test('normal band: mean +/- one spread (never under 1 dB), runs above it, and the hover sentence', () => {
+test('normal band: mean +/- 1.5 spreads (spread never under 1 dB), runs above it, and the hover sentence', () => {
   const mean = [-60, -60, -60, -60, -60], std = [3, 3, 0.1, 3, 3];
-  assert.equal(spread(0.1), 1);
-  assert.deepEqual(bandAt(mean, std, 0), { lo: -63, hi: -57 });
-  assert.deepEqual(bandAt(mean, std, 2), { lo: -61, hi: -59 });
-  const db = [-56, -50, -59.5, -70, -40];
-  assert.deepEqual(aboveRuns(db, mean, std), [{ a: 0, b: 1 }, { a: 4, b: 4 }], 'bin 2 is within 1 dB of its steady normal');
+  assert.equal(spread(0.1), 1.5, 'a very steady bin still gets a 1.5 dB half-width');
+  assert.equal(spread(3), 4.5);
+  assert.deepEqual(bandAt(mean, std, 0), { lo: -64.5, hi: -55.5 });
+  assert.deepEqual(bandAt(mean, std, 2), { lo: -61.5, hi: -58.5 });
+  const db = [-54, -50, -59.5, -70, -40];
+  assert.deepEqual(aboveRuns(db, mean, std), [{ a: 0, b: 1 }, { a: 4, b: 4 }], 'bin 2 is inside its steady normal');
   assert.deepEqual(aboveRuns([-61], [NaN], [1]), [], 'no normal learned for the bin: nothing is flagged');
   assert.equal(sentenceFor(describeBin(db, mean, std, 4)), 'now 20 dB above normal');
   assert.equal(sentenceFor(describeBin(db, mean, std, 3)), 'now 10 dB below normal');
@@ -221,6 +222,28 @@ test('normal band: mean +/- one spread (never under 1 dB), runs above it, and th
   assert.ok(lo <= -70 && hi >= -40);
 });
 
+test('the title answer: nothing while learning, "Normal", or the span where the line leaves the band', () => {
+  const f = Array.from({ length: 427 }, (_, i) => i * 23.44);
+  const mean = f.map(() => -60), std = f.map(() => 1);
+  const quiet = f.map(() => -60);
+  assert.deepEqual(answerFor(f, quiet, null, null), { kind: 'learning', text: '' });
+  assert.deepEqual(answerFor(f, quiet, mean, std), { kind: 'normal', text: 'Normal' });
+  const ring = f.map((x) => (x >= 6000 && x <= 8000 ? -45 : -60));
+  assert.deepEqual(answerFor(f, ring, mean, std), { kind: 'above', text: 'Above normal at 6\u20138 kHz' });
+  const blip = f.map((x, i) => (i === 100 || i === 101 ? -40 : -60));
+  assert.equal(answerFor(f, blip, mean, std).kind, 'normal', 'a two-bin blip is not a finding');
+  const narrow = f.map((x, i) => (i >= 100 && i < 106 ? -40 : -60));       // 6 bins, 18 dB over: still too narrow to name
+  assert.equal(answerFor(f, narrow, mean, std).kind, 'normal');
+  const graze = f.map((x) => (x >= 4000 && x <= 4500 ? -58 : -60));      // 500 Hz wide, but only 0.5 dB over the band's edge
+  assert.equal(answerFor(f, graze, mean, std).kind, 'normal', 'grazing the edge of the band is still normal');
+  assert.equal(significantRuns(graze, mean, std).length, 0);
+  assert.equal(significantRuns(ring, mean, std).length, 1);
+  const two = f.map((x) => (x >= 1000 && x <= 1300 ? -45 : x >= 5000 && x <= 8500 ? -45 : -60));
+  assert.equal(answerFor(f, two, mean, std).text, 'Above normal at 5\u20138.5 kHz', 'the widest stretch is the one named');
+  assert.equal(toneOf('critical'), 'var(--p1)');
+  assert.equal(toneOf('ok'), 'var(--lab-excess)');
+});
+
 test('the normal-range track: the range is centred, and the dot always stays on the track', () => {
   const t = trackOf(10, 1, 10);
   close(t.lo, 50 - 50 / 3); close(t.hi, 50 + 50 / 3); close(t.dot, 50);
@@ -229,4 +252,29 @@ test('the normal-range track: the range is centred, and the dot always stays on 
   assert.ok(far.hi - far.lo < 10, 'the normal range shrinks as the track widens');
   const low = trackOf(10, 1, -500);
   assert.ok(low.dot >= 2 && low.dot < 10, 'a very low value sits near the left end, still on the track');
+});
+
+test('a row says which way: a bit higher / lower from 1 to 2.5 spreads, much higher / lower beyond, nothing inside normal', () => {
+  assert.equal(directionWord(1.4, 1), 'a bit higher');
+  assert.equal(directionWord(2.5, -1), 'a bit lower');
+  assert.equal(directionWord(2.6, 1), 'much higher');
+  assert.equal(directionWord(7, -1), 'much lower');
+  assert.equal(directionWord(0.9, 1), null);
+  assert.equal(directionWord(3, 0), null);
+  assert.equal(directionWord(NaN, 1), null);
+});
+
+test('level ticks: at most four, on round steps, covering the data', () => {
+  const a = levelTicks(-72, -37);
+  assert.ok(a.ticks.length <= 4 && a.ticks.length >= 3);
+  assert.ok(a.domain[0] <= -72 && a.domain[1] >= -37);
+  assert.ok(a.ticks.every((v) => v % 5 === 0));
+  assert.deepEqual(levelTicks(-80, -30).ticks.length <= 4, true);
+  const flat = levelTicks(-60, -60);
+  assert.ok(flat.ticks.length >= 3 && flat.domain[1] > flat.domain[0], 'a flat line still gets a scale');
+  for (const [lo, hi] of [[-100, 0], [-45.5, -44.9], [3, 90], [-33, -31]]) {
+    const r = levelTicks(lo, hi);
+    assert.ok(r.ticks.length <= 4, `${lo}..${hi}: ${r.ticks}`);
+    assert.ok(r.domain[0] <= lo && r.domain[1] >= hi);
+  }
 });

@@ -194,3 +194,5 @@
 .why__dot { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg-1);
   transition: left 200ms var(--ease); }
 @media (prefers-reduced-motion: reduce) { .why, .why__dot { transition: none; } }
+.doorway .door-answer { flex: none; font: 500 12.5px var(--sans); white-space: nowrap; color: var(--text-dim); }
+.doorway .door-answer.above { font-weight: 600; }
