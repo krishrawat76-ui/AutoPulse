@@ -31,6 +31,7 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const R_OPEN = 18;              // px: the expanded surface's corner radius
 const SQUEEZE = 60, SQ = 0.96;  // ms and scale of the squeeze before the morph
 const OUT = 120;                // ms: the label blurs out
+const NEIGHBOUR_DELAY = 30;     // ms: the pills beside it start sliding this long after the surface, opening or closing
 const IN_AT = 90, IN = 220;     // ms: the content blurs in, from the start of the morph
 
 /** Keyframes for the surface: squeeze, then the spring from the pill's size to the card's, radius kept round. */
@@ -54,14 +55,22 @@ function surfaceFrames(w0, h0, w1, h1, collapse) {
   return { frames: fr, duration: total };
 }
 
-/** FLIP: everything after `slot` in its row slides from where it was to where it is now. */
+/**
+ * FLIP: everything after `slot` in its row slides from where it was to where it is now. `before` holds where each one
+ * was *on screen* (a slide still running counts), and a running slide is cancelled first, so a pill that is pushed again
+ * mid-slide carries on from where it is instead of jumping. The delay is the same whether the row opens or closes.
+ */
+const sliding = new WeakMap();
 function pushNeighbours(slot, before) {
   if (!before) return;
+  for (const [el] of before) { sliding.get(el)?.cancel(); sliding.delete(el); }
   for (const [el, x] of before) {
     const dx = x - el.getBoundingClientRect().left;
     if (Math.abs(dx) < 0.5) continue;
-    el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }],
-      { duration: NEIGHBOUR.duration, delay: 30, easing: NEIGHBOUR.linear, fill: 'backwards' });
+    const a = el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }],
+      { duration: NEIGHBOUR.duration, delay: NEIGHBOUR_DELAY, easing: NEIGHBOUR.linear, fill: 'backwards' });
+    sliding.set(el, a);
+    a.onfinish = a.oncancel = () => { if (sliding.get(el) === a) sliding.delete(el); };
   }
 }
 const neighbours = (slot) => {
@@ -130,12 +139,9 @@ export function Island({ id, label, children, className = '' }) {
     stop();
     const s = slot.current;
     const done = () => {
-      const before = snapshot(s);
-      s.style.width = '';
       if (lbl.current) lbl.current.style.opacity = '';
       setMounted(false);
       if (!KILL.island && !reduced()) {
-        pushNeighbours(s, before);
         lbl.current?.animate([{ opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)' }], { duration: 160, easing: 'ease-out' });
       }
     };
@@ -143,11 +149,16 @@ export function Island({ id, label, children, className = '' }) {
     if (reduced()) { run(card.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).onfinish = done; return; }
     const w1 = card.current.offsetWidth, h1 = card.current.offsetHeight;
     const w0 = btn.current.offsetWidth, h0 = btn.current.offsetHeight;
+    // the row closes up now, on the same clock as it opened up (not after the surface has shrunk), so a pill opened
+    // straight after this one is never shoved sideways mid-morph
+    const before = snapshot(s);
+    s.style.width = '';
+    pushNeighbours(s, before);
     run(body.current, [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(6px)' }], { duration: OUT, easing: 'ease-in', fill: 'forwards' });
     const { frames } = surfaceFrames(w0, h0, w1, h1, true);
-    const shrink = Math.round(ISLAND.duration * 0.8);
-    const a = run(bg.current, frames, { duration: shrink, delay: 40, easing: 'linear', fill: 'forwards' });
-    run(card.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 90, delay: shrink - 50, fill: 'forwards' });
+    const shrink = SQUEEZE + ISLAND.duration;                  // as long as the open
+    const a = run(bg.current, frames, { duration: shrink, easing: 'linear', fill: 'forwards' });
+    run(card.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 90, delay: shrink - 90, fill: 'forwards' });
     a.onfinish = done;
   }, [openNow]);
 

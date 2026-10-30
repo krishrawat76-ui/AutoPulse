@@ -16,7 +16,6 @@
 .lab-card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .lab-card-head .spacer { flex: 1; }
 .lab-details { color: var(--text-dim); }
-.lab-details:hover { color: var(--text-max); }
 
 /* Detectors */
 .lab-detectors { display: flex; flex-direction: column; gap: 14px; }
@@ -157,3 +156,16 @@
   --lab-excess-fill: rgba(176, 83, 44, 0.20);
   --lab-caption: #4b5462;
 }
+
+/* ---------- refracting glass (pages/lab/Glass.jsx; Chromium only, see lib/refraction.js) ---------- */
+/* the mode switch and the Signals tab row sit in the middle of their cards */
+.glass-tabs { display: flex; justify-content: center; align-self: stretch; }
+.lh-side > .glass-tabs { margin: 0 0 2px; }
+.lab-card-head:has(> .glass-tabs) .spacer { display: none; }
+.lab-card-head > .glass-tabs { flex: 1 1 auto; }
+.lab-detectors .g-btn { align-self: flex-start; }
+/* a chip's content sits above the glass layers (the library's `.lg-glass > *` rule loses to the lab's own `position` rules on some children) */
+.lg-glass.g-chip > * { position: relative; z-index: 1; }
+/* chips over the car: the library's clear glass replaces the chip's own frosted fill */
+.car-chip.g-chip { display: inline-flex; align-items: center; gap: 8px; height: 30px; background: none; box-shadow: none; border: 0; }
+.g-btn { flex: none; }
