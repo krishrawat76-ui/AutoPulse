@@ -25,9 +25,13 @@ export function cubicBezier(x1, y1, x2, y2) {
   };
 }
 
-export const ENTER_MS = 450, EXIT_MS = 250, SIZE_MS = 180;
-export const ENTER_EASE = [0.22, 1, 0.36, 1], EXIT_EASE = [0.4, 0, 1, 1];
-export const enterEase = cubicBezier(...ENTER_EASE), exitEase = cubicBezier(...EXIT_EASE);
+export const ENTER_MS = 450, EXIT_MS = 450, SIZE_MS = 180;
+// a gentle ease-out: it starts at about 1.8x the average speed and its speed falls at every step from then on, smoothly, to a soft
+// landing (the earlier .22/1/.36/1 started at 4.5x the average and was standing still for its last quarter)
+export const ENTER_EASE = [0.25, 0.45, 0.65, 1];
+export const enterEase = cubicBezier(...ENTER_EASE);
+/** The exit is the enter in reverse: q (how far along the curve it still is, 1 at the card, 0 at the bell) at progress p. */
+export const exitProgress = (p) => enterEase(1 - p);
 export const S0 = 0.12;           // the card starts at this scale, at the bell
 export const BLUR0 = 12;          // px: how blurred the little pill is at the bell
 export const R_REST = 22;         // px: the card's corner radius at rest
@@ -94,17 +98,17 @@ export function enterFrames(geom) {
 /** The scale on the way out: .9 first (with the lift), then down to S0 as it follows the path into the bell. */
 export function exitScale(p) {
   if (p <= HOLD_AT) return 1 - (1 - HOLD_SCALE) * smooth(p / HOLD_AT);
-  const q = 1 - exitEase(p), q0 = 1 - exitEase(HOLD_AT);
+  const q = exitProgress(p), q0 = exitProgress(HOLD_AT);
   return S0 + (HOLD_SCALE - S0) * (q / q0);
 }
 
 export function exitFrames(geom) {
   const card = [], bg = [], body = [], walk = arcPath(geom.a, geom.b);
   for (let i = 0; i <= N; i++) {
-    const p = i / N, q = 1 - exitEase(p);
+    const p = i / N, q = exitProgress(p);
     const lift = -LIFT * smooth(p / HOLD_AT) * q;       // up first, then the path takes over
     card.push({ offset: p, transform: place(geom, walk, q, exitScale(p), lift) });
-    bg.push({ offset: p, opacity: +(1 - Math.pow(p, 2.2)).toFixed(3), filter: `blur(${(BLUR0 * (1 - q) ** 2).toFixed(2)}px)`, borderRadius: radiusAt(q, geom.h) });
+    bg.push({ offset: p, opacity: +(1 - Math.pow(p, 3.4)).toFixed(3), filter: `blur(${(BLUR0 * (1 - q) ** 2).toFixed(2)}px)`, borderRadius: radiusAt(q, geom.h) });
     body.push({ offset: p, opacity: +(1 - smooth((p - 0.1) / 0.6)).toFixed(3) });
   }
   return { card, bg, body, duration: EXIT_MS };

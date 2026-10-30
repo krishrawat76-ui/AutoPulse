@@ -3,7 +3,7 @@
 // into the bell, blurring only as it goes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arcPath, cubicBezier, enterEase, enterFrames, exitFrames, exitScale, path, S0, ENTER_MS, EXIT_MS, FADE_IN, HOLD_AT, HOLD_SCALE, R_REST,
+import { ENTER_EASE, arcPath, cubicBezier, enterEase, enterFrames, exitFrames, exitScale, path, S0, ENTER_MS, EXIT_MS, FADE_IN, HOLD_AT, HOLD_SCALE, R_REST,
   sizeFrames, BODY_AT, BODY_MS, bodyIn } from '../src/components/notify/motion.js';
 
 const geom = { a: { x: 1300, y: 26 }, b: { x: 766, y: 118 }, h: 62 };
@@ -13,11 +13,13 @@ const blurOf = (f) => num(f.filter, /blur\(([\d.]+)px\)/);
 const shift = (f) => ({ x: num(f.transform, /translate\((-?[\d.]+)px/), y: num(f.transform, /translate\(-?[\d.]+px, (-?[\d.]+)px/) });
 
 test('the ease-out is strong and never overshoots', () => {
-  const f = cubicBezier(0.22, 1, 0.36, 1);
+  const f = cubicBezier(...ENTER_EASE);
+  assert.deepEqual(ENTER_EASE, [0.25, 0.45, 0.65, 1]);
   assert.equal(f(0), 0); assert.equal(f(1), 1);
   let prev = 0;
   for (let i = 1; i <= 200; i++) { const y = f(i / 200); assert.ok(y >= prev - 1e-9 && y <= 1 + 1e-9, `at ${i / 200}: ${y}`); prev = y; }
-  assert.ok(f(0.25) > 0.6 && f(0.5) > 0.9, 'most of the growth happens early');
+  assert.ok(f(0.25) > 0.35 && f(0.5) > 0.7, 'most of the growth happens early');
+  assert.ok(f(0.5) < 0.85 && 1 - f(0.7) > 0.07, 'but gradual: the last 30 % of the time still covers over 7 % of the way');
   assert.equal(enterEase(0.5), f(0.5));
 });
 
@@ -60,15 +62,15 @@ test('the card travels clearly: well on its way by 120 ms, but still moving afte
   const at = (ms) => shift(card.reduce((b, f) => (Math.abs(f.offset * ENTER_MS - ms) < Math.abs(b.offset * ENTER_MS - ms) ? f : b)));
   const total = Math.hypot(geom.a.x - geom.b.x, geom.a.y - geom.b.y);
   const left = (ms) => Math.hypot(at(ms).x, at(ms).y);
-  assert.ok(left(60) < total * 0.8, 'it has already left the bell at 60 ms');
-  assert.ok(left(120) < total * 0.45, 'and is more than half way at 120 ms');
-  assert.ok(left(200) > 4 && left(200) < total * 0.2, 'still gliding in at 200 ms');
-  assert.ok(left(300) < left(200), 'and settling');
+  assert.ok(left(60) < total * 0.85, 'it has already left the bell at 60 ms');
+  assert.ok(left(120) < total * 0.65, 'and is a third of the way by 120 ms');
+  assert.ok(left(200) > 15 && left(200) < total * 0.4, 'still gliding in at 200 ms');
+  assert.ok(left(300) > 4 && left(300) < left(200), 'and still easing in at 300 ms');
 });
 
-test('exit: 250 ms, shrinks to .9 and lifts while fading, then collapses into the bell; the blur only comes with the collapse', () => {
+test('exit: 450 ms (the enter played backwards), shrinks to .9 and lifts while fading, then collapses into the bell; the blur only comes with the collapse', () => {
   const { card, bg, body, duration } = exitFrames(geom);
-  assert.equal(duration, EXIT_MS); assert.equal(EXIT_MS, 250);
+  assert.equal(duration, EXIT_MS); assert.equal(EXIT_MS, 450);
   assert.deepEqual(shift(card[0]), { x: 0, y: 0 }); assert.equal(scaleOf(card[0]), 1);
   assert.equal(bg[0].opacity, 1); assert.equal(blurOf(bg[0]), 0);
   const last = card.at(-1);
@@ -107,14 +109,16 @@ const steps = (fr) => fr.slice(1).map((f, i) => { const a = shift(fr[i]), b = sh
 test('enter: fast at the bell, then slowing gradually: the speed on screen only ever falls, from the very first step', () => {
   const d = steps(enterFrames(geom).card);
   for (let i = 1; i < d.length; i++) assert.ok(d[i] <= d[i - 1] + 0.05, `step ${i}: ${d[i].toFixed(2)} after ${d[i - 1].toFixed(2)}`);
-  assert.ok(d[0] > d[Math.floor(d.length / 2)] * 4, 'much faster at the start than half way');
-  assert.ok(d[d.length - 1] < 1, 'and it comes to rest gently');
+  assert.ok(d[0] > d[Math.floor(d.length / 2)] * 1.4, 'still clearly faster at the start than half way (a gentle ease-out, not a stop-start)');
+  assert.ok(d[d.length - 1] < 1.5 && d[d.length - 2] < 3, 'and it comes to rest gently');
+  assert.ok(d[Math.floor(d.length * 0.8)] > 2, 'still moving visibly in the last fifth: a gradual slow-down, not a stop');
 });
 
 test('exit: slow at the card, then quickening all the way into the bell: the speed on screen only ever rises', () => {
   const d = steps(exitFrames({ ...geom }).card);
   for (let i = 1; i < d.length; i++) assert.ok(d[i] >= d[i - 1] - 0.5, `step ${i}: ${d[i].toFixed(2)} after ${d[i - 1].toFixed(2)}`);
-  assert.ok(d[d.length - 1] > d[1] * 6, 'far faster going into the bell than leaving the card');
+  assert.ok(d[d.length - 1] > d[1] * 10, 'far quicker going into the bell than leaving the card');
+  assert.ok(Math.max(...d) <= Math.max(...steps(enterFrames(geom).card)) * 1.05, 'but never quicker than the enter was at its start');
 });
 
 test('walking the curve by distance: equal steps are equal lengths', () => {
