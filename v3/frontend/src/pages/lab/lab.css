@@ -16,7 +16,6 @@
 .lab-card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .lab-card-head .spacer { flex: 1; }
 .lab-details { color: var(--text-dim); }
-.lab-details:hover { color: var(--text-max); }
 
 /* Detectors */
 .lab-detectors { display: flex; flex-direction: column; gap: 14px; }
@@ -164,12 +163,9 @@
 .lh-side > .glass-tabs { margin: 0 0 2px; }
 .lab-card-head:has(> .glass-tabs) .spacer { display: none; }
 .lab-card-head > .glass-tabs { flex: 1 1 auto; }
-/* the card keeps its own grid cell, scrolling and layout; the library supplies the material. Its content sits above the
-   glass layers (the library's `.lg-glass > *` rule loses to the lab's own `position` rules on some children) */
-.g-card.lh-votes { box-sizing: border-box; height: 100%; }
-.g-card.lab-detectors { box-sizing: border-box; }
 .lab-detectors .g-btn { align-self: flex-start; }
-.lg-glass.g-card > *, .lg-glass.g-chip > * { position: relative; z-index: 1; }
+/* a chip's content sits above the glass layers (the library's `.lg-glass > *` rule loses to the lab's own `position` rules on some children) */
+.lg-glass.g-chip > * { position: relative; z-index: 1; }
 /* chips over the car: the library's clear glass replaces the chip's own frosted fill */
 .car-chip.g-chip { display: inline-flex; align-items: center; gap: 8px; height: 30px; background: none; box-shadow: none; border: 0; }
 .g-btn { flex: none; }

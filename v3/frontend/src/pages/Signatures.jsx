@@ -19,7 +19,7 @@ import Evidence, { chooseEvidence } from './lab/Evidence.jsx';
 import Cycle from './lab/Cycle.jsx';
 import WhyWhere from './lab/WhyWhere.jsx';
 import Recorder from './lab/Recorder.jsx';
-import { GButton, GCard, GChip, GlassTabs } from './lab/Glass.jsx';
+import { GButton, GChip, GlassTabs } from './lab/Glass.jsx';
 import { describeCycle, foldCycle } from './lab/cycle.js';
 import Timeline from './lab/Timeline.jsx';
 import CardHead from './lab/CardHead.jsx';
@@ -234,7 +234,7 @@ function Lab({ modeTabs }) {
 
         <div className="lh-bottom">
           <div data-doorway="lab" />
-          <GCard panel="glass" padding="14px 16px" className="lh-votes tl" style={{ '--i': 7 }} aria-label="Model votes">
+          <section className="lh-votes glass tl" style={{ '--i': 7 }} aria-label="Model votes">
             <div className="row"><h2 className="lab-eyebrow"><Term id="modelVotes" /></h2><span className="spacer" />
               {(engine.classes?.length ?? 0) > 5 && (
                 <GButton variant="clear" onClick={() => setAllVotes((a) => !a)} aria-expanded={allVotes}>
@@ -242,7 +242,7 @@ function Lab({ modeTabs }) {
                 </GButton>
               )}</div>
             <Votes engine={engine} all={allVotes} />
-          </GCard>
+          </section>
         </div>
       </div>
 

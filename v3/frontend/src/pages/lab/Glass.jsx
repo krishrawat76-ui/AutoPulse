@@ -23,12 +23,6 @@ export const GButton = ({ variant = 'glass', size = 'sm', icon, className = '', 
   return <button type="button" className={`btn ${tone} ${className}`} {...rest}>{icon}{children}</button>;
 };
 
-/** A card: GlassCard on Chromium, a plain section carrying the lab's `.panel` look elsewhere. */
-export function GCard({ ref, className = '', panel = 'panel panel-pad', padding = '16px 18px', radius = '22px', children, ...rest }) {
-  if (!REFRACTS) return <section ref={ref} className={`${panel} ${className}`} {...rest}>{children}</section>;
-  return <GlassCard ref={ref} role="region" padding={padding} radius={radius} className={`g-card ${className}`} {...rest}>{children}</GlassCard>;
-}
-
 /** A pill chip over the car (the sensor chips). `ref` is the chip itself: the pins measure it. */
 export function GChip({ ref, className = '', children, ...rest }) {
   if (!REFRACTS) return <span ref={ref} className={`car-chip ${className}`} {...rest}>{children}</span>;
