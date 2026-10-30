@@ -3,7 +3,7 @@
 //   PW_CHROMIUM=/opt/pw-browsers/chromium timeout 120 node e2e/5c-strips.mjs [--theme dark|light] [--out ../docs/5c]
 // notify-enter-<theme>.png  the notification card at 0, 60, 120, 200, 300, 450 ms (grows out of the bell)
 // notify-compare-<enter|exit>-<theme>.png  the same, over the iPad reference strips
-// notify-exit-<theme>.png   and folding back into it at 0, 80, 160, 250 ms
+// notify-exit-<theme>.png   and folding back into it at 0, 90, 180, 270, 360, 450 ms (the exit is the enter played backwards)
 // island-<id>-<theme>.png   a header pill expanding at 0, 80, 160, 240, 360 ms (the row: the neighbours moving)
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -62,7 +62,7 @@ const NOTIFY_CLIP = { x: 560, y: 0, width: 880, height: 190 };
 // ---- notification card: exit (from a settled card, folding into the bell)
 {
   const tiles = [];
-  for (const t of [0, 80, 160, 250]) {
+  for (const t of [0, 90, 180, 270, 360, 450]) {
     await settle();
     await page.evaluate(() => window.__notify('warning', 'Low tyre · front-left', 'Inflate at the next stop.'));
     await page.waitForSelector('.nt-card');
@@ -73,7 +73,7 @@ const NOTIFY_CLIP = { x: 560, y: 0, width: 880, height: 190 };
     await page.waitForTimeout(120);
     tiles.push(await tile(t, NOTIFY_CLIP));
   }
-  await sheet(`notify-exit-${THEME}.png`, tiles, 2);
+  await sheet(`notify-exit-${THEME}.png`, tiles, 3);
 }
 await settle();
 
