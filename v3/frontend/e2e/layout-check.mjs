@@ -15,6 +15,7 @@ const out = process.argv[2];
 if (!out) { console.error('usage: node e2e/layout-check.mjs <out dir>'); process.exit(2); }
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
 const BASE = arg('base', 'http://localhost:5173');
+const QS = arg('qs', '');                 // e.g. --qs '&nostage': no 3-D stage (for machines without a GPU)
 mkdirSync(out, { recursive: true });
 
 let failures = 0;
@@ -33,7 +34,7 @@ for (const [W, H] of [[1280, 800], [1440, 900]]) {
     const ctx = await browser.newContext({ viewport: { width: W, height: H } });
     await ctx.addInitScript((t) => localStorage.setItem('ap-theme', t), theme);
     const page = await ctx.newPage();
-    await page.goto(`${BASE}/dashboard?page=signatures`);
+    await page.goto(`${BASE}/dashboard?page=signatures${QS}`);
     await page.waitForSelector('.lh-head .headline', { timeout: 30000 });
     await page.waitForTimeout(5000);
     await page.screenshot({ path: join(out, `signatures-${W}x${H}-${theme}.png`) });

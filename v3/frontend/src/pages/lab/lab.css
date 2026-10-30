@@ -169,3 +169,39 @@
 /* chips over the car: the library's clear glass replaces the chip's own frosted fill */
 .car-chip.g-chip { display: inline-flex; align-items: center; gap: 8px; height: 30px; background: none; box-shadow: none; border: 0; }
 .g-btn { flex: none; }
+
+/* Chart 1 (5G): the Spectrum card's normal-band plot. The card stays the same size; its caption shows only when there is room. */
+.ns { display: flex; flex-direction: column; }
+.ns > svg { flex: none; }
+.ns-note { margin-top: 2px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Chart 2 (5G): "Why?" inside Detectors. Closed by default; opens with a grid-rows transition (zero under reduced motion). */
+.lab-det > .g-btn { margin-top: 2px; }
+.why { display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: -6px;
+  transition: grid-template-rows var(--dur-state) var(--ease), opacity var(--dur-state) var(--ease), margin-top var(--dur-state) var(--ease); }
+.why.open { grid-template-rows: 1fr; opacity: 1; margin-top: 4px; }
+.why__in { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.why__title { margin: 0; font: 600 14px/1.3 var(--sans); color: var(--text-max); letter-spacing: -.005em; }
+.why__note, .why__cap { margin: 0; font: 400 12.5px/1.45 var(--sans); color: var(--lab-caption); }
+.why__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.why__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; border-radius: 8px; outline: none; }
+.why__row:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.why__name { grid-column: 1; grid-row: 1; font: 400 13px/1.3 var(--sans); color: var(--text-1); }
+.why__word { grid-column: 2; grid-row: 1; font: 500 12.5px var(--sans); color: var(--text-dim); white-space: nowrap; }
+.why__word.far { color: var(--text-max); }
+.why__track { grid-column: 1 / -1; grid-row: 2; position: relative; height: 6px; border-radius: 3px; background: var(--surface-3); }
+.why__range { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--trace); opacity: .35; }
+.why__dot { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg-1);
+  transition: left 200ms var(--ease); }
+@media (prefers-reduced-motion: reduce) { .why, .why__dot { transition: none; } }
+.doorway .door-answer { flex: none; font: 500 12.5px var(--sans); white-space: nowrap; color: var(--text-dim); }
+.doorway .door-answer.above { font-weight: 600; }
+
+/* Chart 3 (5G): the Speed map. */
+.sm { position: relative; }
+.sm-note { margin: 0 0 6px; font: 400 12.5px/1.45 var(--sans); color: var(--lab-caption); }
+.sm-orderlab { position: absolute; font: 400 11px var(--mono); color: var(--text-1); line-height: 18px; }
+.sm-orderlab .term { font: inherit; color: inherit; }
+.sm-legend { display: flex; align-items: center; gap: 8px; margin: 4px 0 0 46px; font: 400 11.5px var(--sans); color: var(--muted); }
+.sm-legend i { width: 120px; height: 6px; border-radius: 3px; }
+.sm-legend .spacer { flex: 1; }
