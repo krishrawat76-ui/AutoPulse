@@ -15,13 +15,19 @@ iPad notification (`ref-5h-01-ipad-enter.png`, `-02-ipad-exit.png`, `-03-ipad-ho
   time (`now`, then `1 min`…) at the right, with the `+N` chip under it. No buttons. 320–440 px wide, about 60 px high.
 - **Expanded** (hover, focus, click, or opened from the bell): Acknowledge and Guidance appear below, growing only downward in 180 ms (the surface
   scales; the text is never stretched). Critical alarms open expanded.
-- **Enter, 450 ms:** a small blurred pill at the bell (scale .12, blur 12 px) grows and slides down and across to the top centre of the *page*
-  (centred from the page's left edge, not the window's) along one curve (a quadratic Bézier whose control point is straight below the bell, so it
-  leaves going down and arrives going across). `cubic-bezier(.25, .45, .65, 1)`: a gentle ease-out whose speed falls at every step from the first frame and is still moving in the last fifth, no bounce. The glass is opaque after about 65 ms so the movement
-  reads from the first frames; the blur clears faster than the card grows; the text sharpens last (from 120 ms, 6 px blur over 200 ms).
+- **The container morphs between the bell button and the card** (like the Dynamic Island), in both directions. At the bell it is the button's own
+  box and shape (a 34 px circle); on the way in its width and height grow separately into the card's wide rounded rectangle (22 px radius) while it
+  travels; on the way out it shrinks back into that circle. Its corner radius is corrected for the stretch at every frame, so a stretched surface never
+  smears, and the text is clipped to the container's box, so it is revealed by the growing container and never pokes out of it (`morph()` in `motion.js`).
+  Close-ups: `notify-morph-in-*` (0, 20, 40, 60, 90, 120, 160, 200 ms) and `notify-morph-out-*` (240–450 ms).
+- **Enter, 450 ms:** from the button, down and across to the top centre of the *page* (centred from the page's left edge, not the window's) along one
+  curve (a quadratic Bézier whose control point is straight below the bell, so it leaves going down and arrives going across).
+  `cubic-bezier(.25, .45, .65, 1)`: a gentle ease-out whose speed falls at every step from the first frame and is still moving in the last fifth, no
+  bounce. The container is there from the first frame (75 % opaque, 4 px soft, fully opaque and sharp within about 45 ms) so it reads as the button
+  turning into the card; the blur clears faster than it grows; the text sharpens last (from 120 ms, 6 px blur over 200 ms).
 - **Exit, 450 ms: the enter played backwards.** It shrinks to .9 and lifts about 10 px while it starts to fade (first 135 ms, when it has barely moved), then
-  collapses into the bell along the same curve, slowest at the card and quickening gradually, never faster than the enter's first moments; the glass stays
-  mostly opaque until the last stretch and blurs only as it nears the bell (no blur-out in place); then the badge pulses once (1 → 1.15 → 1, 200 ms).
+  morphs back into the bell button along the same curve, slowest at the card and quickening gradually, never faster than the enter's first moments; the
+  glass stays visible until it lands on the button and blurs only as it nears it (no blur-out in place); then the badge pulses once (1 → 1.15 → 1, 200 ms).
   (It was 250 ms. A slower start and a gentler top speed over the same 600 px need more time; the duration is `EXIT_MS` in `motion.js`.)
 - **Speed.** The card is moved by distance along that curve (`arcPath` in `motion.js`), not by Bézier parameter, so its speed on screen is the easing's
   speed. Moving by the Bézier parameter made it pick up speed for the first 60 ms (22 → 60 → 0 px per 15 ms) before slowing, which did not feel like
@@ -90,7 +96,7 @@ by `TopBlur.jsx`. At 1280 × 800 the logo, six nav icons, the two tools and `v4`
 ## What still differs from the iPad strips
 
 - **Direction.** The iPad card enters from the left edge and slides right; ours leaves the bell (top right) and slides left. By design.
-- **Start size.** The iPad's first visible frame is already about .55 scale; ours starts at .12 (the brief) and so shows a small sliver early on.
+- **Start shape.** The iPad's first visible frame is already a wide card at about .55 scale. Ours starts as the bell button's own circle and stretches into the card (the brief).
 - **Pace.** The iPad strip is about 20 fps and lands in 4–5 frames (roughly 250 ms); ours takes 450 ms to settle and glides to rest (the brief).
 - **Exit.** The iPad card shrinks to about .9, drifts slightly and is gone in two frames, with no travel. Ours takes 450 ms, slow then quicker, and ends in the bell (the brief).
 - **Shape.** The iPad card is a taller, almost fully round pill (about 75 px high, 740 wide). Ours is about 60 px high, 320–440 wide, 22 px radius (the brief).

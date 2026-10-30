@@ -4,9 +4,10 @@
 //
 //   look   frosted glass (the page shows through), compact like iOS: icon, bold title, one line of action, "now"; the
 //          buttons (Acknowledge, Guidance) only when it is expanded (hover, focus, click, or the bell)
-//   enter  450 ms  a small blurred pill at the bell grows and slides down and across to its place; the glass is visible
-//                  throughout, the text sharpens last
-//   exit   250 ms  shrinks to .9 and lifts while fading, then collapses into the bell, whose badge pulses once
+//   enter  450 ms  the glass container morphs out of the bell button (its exact box and shape: a small circle) into the card's
+//                  wide rounded rectangle while it slides down and across; fast at first, then easing gradually; text last
+//   exit   450 ms  the enter in reverse: it shrinks to .9 and lifts, then morphs back into the button, slow then quickening;
+//                  the badge pulses once on landing
 //   sizes  expanded grows only downward in 180 ms; the surface scales, text is never stretched
 //   focus  the card never takes focus when it appears: only a click on the bell, or Tab, moves focus into it; Esc (or any
 //          close) puts focus back on the bell
@@ -82,9 +83,11 @@ function NotifyCard({ id, bell, onGuidance }) {
   const stop = () => { anims.current.forEach((a) => a.cancel()); anims.current = []; };
   const run = (el, frames, opts) => { if (!el) return null; const a = el.animate(frames, opts); anims.current.push(a); return a; };
 
+  // where the container morphs from and to: the bell button's own box, and the card's resting box (animations are cancelled
+  // before this is read, so the card is at rest)
   const geometry = () => {
-    const r = card.current.getBoundingClientRect();
-    return { a: centre(bell.current), b: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, h: r.height };
+    const r = card.current.getBoundingClientRect(), bb = bell.current.getBoundingClientRect();
+    return { a: centre(bell.current), b: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, w: r.width, h: r.height, bw: bb.width, bh: bb.height };
   };
   const pulse = () => {
     if (KILL.notif || reduced() || !bell.current) return;
@@ -103,9 +106,10 @@ function NotifyCard({ id, bell, onGuidance }) {
       for (const el of [bg.current, body.current]) run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
       return;
     }
-    const { card: cf, bg: bf, duration } = enterFrames(geometry());
+    const { card: cf, bg: bf, clip, duration } = enterFrames(geometry());
     run(card.current, cf, { duration, easing: 'linear' });
     run(bg.current, bf, { duration, easing: 'linear' });
+    run(body.current, clip, { duration, easing: 'linear' });                  // the text is revealed by the growing container
     const b = bodyIn();
     run(body.current, b.frames, b.options);
   }, [s.open, s.tick, mounted]);
@@ -144,6 +148,7 @@ function NotifyCard({ id, bell, onGuidance }) {
     last.current = now;
     if (!prev || prev.tick !== now.tick || (prev.w === now.w && prev.h === now.h) || KILL.notif) return;
     if (reduced()) return;
+    if (anims.current.some((a) => a.playState === 'running')) return;      // the container is still morphing to or from the bell
     run(bg.current, sizeFrames(prev, now), { duration: SIZE_MS, easing: 'linear' });
     if (head.current && prev.headX !== now.headX) {
       run(head.current, [{ transform: `translateX(${prev.headX - now.headX}px)` }, { transform: 'none' }], { duration: SIZE_MS, easing: 'cubic-bezier(.22, 1, .36, 1)' });
