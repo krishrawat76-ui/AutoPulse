@@ -5,13 +5,13 @@
 
 export const DETAILS = {
   signatures: [
-    { id: 'detectors', title: 'Detectors', terms: ['classifier', 'deviation', 'faultShare', 'fusedModels'] },
+    { id: 'detectors', title: 'Detectors', terms: ['classifier', 'deviation', 'faultShare', 'fusedModels', 'furthest', 'farFromNormal'] },
     { id: 'models', title: 'Model details', terms: [], render: 'models' },
     { id: 'cycle', title: 'Engine cycle', terms: ['engineCycle'] },
-    { id: 'evidence', title: 'Evidence', terms: ['evidence', 'learned'] },
-    { id: 'scatter', title: 'Operating point', terms: ['scatter'] },
-    { id: 'timeline', title: 'Timeline', terms: ['timeline'] },
-    { id: 'signals', title: 'Signals', terms: ['waveform', 'spectrum', 'spectrogram', 'envelope', 'orders', 'crank'] },
+    { id: 'evidence', title: 'Evidence', terms: ['evidence', 'learned', 'normalSpeed'] },
+    { id: 'scatter', title: 'Operating point', terms: ['scatter', 'learnedHere'] },
+    { id: 'timeline', title: 'Timeline', terms: ['timeline', 'whatModelsThink'] },
+    { id: 'signals', title: 'Signals', terms: ['waveform', 'spectrum', 'spectrogram', 'envelope', 'orders', 'crank', 'speedMap'] },
     { id: 'sensors', title: 'Sensors', terms: ['mic', 'accel', 'engineState'] },
   ],
 };

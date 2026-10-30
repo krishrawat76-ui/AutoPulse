@@ -9,6 +9,7 @@ import { launchChromium } from './browser.mjs';
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
 const BASE = arg('base', 'http://localhost:5173');
 const OUT = arg('out', null);
+const QS = arg('qs', '');                 // e.g. --qs '&nostage': no 3-D stage (for machines without a GPU)
 const [W, H] = arg('size', '1440x900').split('x').map(Number);
 const TABS = ['overview', 'check', 'drive', 'signatures', 'insights', 'evidence'];
 
@@ -19,7 +20,7 @@ const browser = await launchChromium();
 const page = await browser.newPage({ viewport: { width: W, height: H } });
 const report = {};
 for (const tab of TABS) {
-  await page.goto(`${BASE}/dashboard?page=${tab}`);
+  await page.goto(`${BASE}/dashboard?page=${tab}${QS}`);
   await page.waitForTimeout(tab === 'signatures' ? 5000 : 3500);
   let text = await page.evaluate(() => {
     const root = document.querySelector('.shell');

@@ -8,6 +8,7 @@
 // This module holds no three.js: the WebGL side (StageCanvas.jsx) is a lazy chunk, so panels paint first.
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { DEBUG } from '../lib/debugFlags.js';
 
 const StageCtx = createContext(null);
 const PageCtx = createContext(true);
@@ -61,9 +62,11 @@ export function CarStageProvider({ type, hint = null, zones, theme, backdrop = n
   return (
     <StageCtx.Provider value={store}>
       {backdrop}
-      <Suspense fallback={null}>
-        <StageCanvas store={store} type={type} hint={hint} zonesKey={zonesKey} theme={theme} />
-      </Suspense>
+      {!DEBUG.nostage && (
+        <Suspense fallback={null}>
+          <StageCanvas store={store} type={type} hint={hint} zonesKey={zonesKey} theme={theme} />
+        </Suspense>
+      )}
       {children}
     </StageCtx.Provider>
   );
