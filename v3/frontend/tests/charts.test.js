@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FEATURE_IDS, NFEAT, computeFeatures } from '../src/pages/lab/charts/features.js';
 import { addStats, directionWord, distanceWord, distances, furthest, newStats, risingFor, trackOf } from '../src/pages/lab/charts/stats.js';
-import { NROWS as SPEED_ROWS, addSpeed, newSpeed, onOrderLine, orderHz, rpmRow, speedCoverage, speedMean } from '../src/pages/lab/charts/speedmap.js';
+import { FREQ_TICKS, NROWS as SPEED_ROWS, addSpeed, clusterBoxes, contextsForRpm, followsEngine, levelWord, logHz, logPos, newSpeed, onOrderLine, orderHz, pixelBins, relativeLevel, rpmRange, rpmRow, speedFill, speedMean, visitedRows } from '../src/pages/lab/charts/speedmap.js';
 import { NCOLS, NROWS, TARGET, addCover, cellOf, cellState, newCover, shade } from '../src/pages/lab/charts/coverage.js';
 import { fusedOf, stackRuns, topClasses } from '../src/pages/lab/charts/stack.js';
 import { VERSION, decode, encode, forgetCar, loadCar, saveCar } from '../src/pages/lab/labPersist.js';
@@ -35,9 +35,6 @@ test('running averages: the speed map averages per rpm row and leaves unvisited 
   assert.equal(addSpeed(sp, 0, [1, 1, 1]), sp, 'engine off adds nothing');
   assert.equal(sp.n[0], 0);
   assert.notEqual(addSpeed(sp, 1000, [1, 2]), sp, 'a different spectrum length starts a new map');
-  const cov = newSpeed(1);
-  for (let r = 6; r <= 30; r += 2) cov.n[r] = 3;
-  assert.ok(speedCoverage(cov) > 0.4 && speedCoverage(cov) < 0.6);
 });
 
 test('engine-order lines: k x rpm / 60 Hz, and what counts as being on one', () => {
@@ -277,4 +274,79 @@ test('level ticks: at most four, on round steps, covering the data', () => {
     assert.ok(r.ticks.length <= 4, `${lo}..${hi}: ${r.ticks}`);
     assert.ok(r.domain[0] <= lo && r.domain[1] >= hi);
   }
+});
+
+// ---- Chart 3: the Speed map
+test('the rpm axis auto-ranges: 500 to the highest visited speed + 500, at least 3,000 and at most 7,000', () => {
+  const sp = newSpeed(4);
+  assert.deepEqual(rpmRange(null), [500, 3000], 'nothing visited: the minimum');
+  assert.deepEqual(rpmRange(sp), [500, 3000]);
+  sp.n[8] = 5;                                        // 800-900 rpm: idle
+  assert.deepEqual(rpmRange(sp), [500, 3000]);
+  sp.n[27] = 2;                                       // up to 2,800 rpm -> 3,300
+  assert.deepEqual(rpmRange(sp), [500, 3300]);
+  sp.n[69] = 1;                                       // 6,900-7,000 rpm -> capped
+  assert.deepEqual(rpmRange(sp), [500, 7000]);
+  assert.deepEqual(visitedRows(sp), [8, 27, 69]);
+  assert.deepEqual(visitedRows(sp, 3), [8]);
+});
+
+test('the "drive through more speeds" note goes once the speeds this car uses are filled', () => {
+  const sp = newSpeed(1);
+  assert.deepEqual(speedFill(sp), { visited: 0, span: 0, share: 0, done: false });
+  sp.n[8] = 9;
+  assert.equal(speedFill(sp).done, false, 'one speed is not a map yet');
+  for (let r = 8; r <= 15; r++) sp.n[r] = 9;           // 800-1,600 rpm all there
+  assert.deepEqual(speedFill(sp), { visited: 8, span: 8, share: 1, done: true });
+  sp.n[12] = 1; sp.n[13] = 0;                          // two thin or empty rows in the span: 6 of 8 = 75 %
+  assert.equal(speedFill(sp).done, false);
+  sp.n[12] = 3; sp.n[13] = 3;
+  assert.equal(speedFill(sp).done, true);
+  sp.n[2] = 9;                                         // a visit far below stretches the span, so it is not filled any more
+  assert.equal(speedFill(sp).done, false);
+});
+
+test('the frequency axis is log from 20 Hz to 10 kHz; each pixel row covers the bins under it', () => {
+  close(logPos(20), 0); close(logPos(10000), 1);
+  close(logHz(0), 20); close(logHz(1), 10000);
+  close(logHz(logPos(1234)), 1234, 1e-6);
+  assert.ok(logPos(300) > logPos(100) && logPos(1000) > logPos(300));
+  assert.deepEqual(FREQ_TICKS, [100, 300, 1000, 3000, 10000]);
+  const rows = pixelBins(200, 427, 23.4375);
+  assert.equal(rows.length, 200);
+  for (const [lo, hi] of rows) assert.ok(lo >= 1 && hi <= 426 && lo <= hi);
+  assert.equal(rows[0][1], 426, 'the top row reaches the last bin');
+  assert.equal(rows[199][0], 1, 'bin 0 (DC) is never drawn');
+  assert.ok(rows[0][1] - rows[0][0] > rows[199][1] - rows[199][0], 'a high pixel row spans many more bins than a low one');
+  assert.equal(levelWord(0.1), 'quiet'); assert.equal(levelWord(0.5), 'moderate'); assert.equal(levelWord(0.9), 'strong');
+  assert.deepEqual(contextsForRpm(800), ['warm_idle', 'cold_idle']);
+  assert.deepEqual(contextsForRpm(2000), ['warm_mid', 'cold_mid']);
+  assert.deepEqual(contextsForRpm(3500), ['warm_high', 'cold_high']);
+});
+
+test('what stands out on the map: off the engine-order lines, merged across neighbouring speeds', () => {
+  const df = 23.4375;
+  assert.equal(followsEngine(2, 8, df, 1800), true, '47-190 Hz holds the 2x line (60 Hz) at 1,800 rpm');
+  assert.equal(followsEngine(256, 300, df, 1800), false, 'a stretch at 6-7 kHz follows no line');
+  const boxes = clusterBoxes([
+    { r: 20, a: 260, b: 300 }, { r: 21, a: 270, b: 310 }, { r: 22, a: 400, b: 420 },   // 22 does not overlap in frequency
+    { r: 30, a: 260, b: 280 },                                                         // not a neighbour of 21
+    { r: 23, a: 395, b: 410 },
+  ]);
+  assert.deepEqual(boxes, [{ r0: 20, r1: 21, a: 260, b: 310 }, { r0: 22, r1: 23, a: 395, b: 420 }, { r0: 30, r1: 30, a: 260, b: 280 }]);
+});
+
+test('a cell is judged against the same pitch at the other speeds, not against the whole map', () => {
+  const sp = newSpeed(3);
+  addSpeed(sp, 1000, [-40, -70, -90]);      // a loud low pitch, a quiet mid pitch, a very quiet high pitch
+  addSpeed(sp, 1500, [-38, -70, -90]);
+  addSpeed(sp, 2000, [-39, -68, -60]);      // knock: the high pitch rings, though it is still far below the low pitch
+  assert.equal(relativeLevel(sp, 20, 2), 1, 'the loudest this pitch gets: strong');
+  assert.equal(relativeLevel(sp, 10, 2), 0);
+  assert.equal(levelWord(relativeLevel(sp, 20, 2)), 'strong');
+  assert.equal(levelWord(relativeLevel(sp, 10, 2)), 'quiet');
+  assert.equal(relativeLevel(sp, 10, 1), 0, 'a quieter row at a middle pitch');
+  const flat = newSpeed(2);
+  addSpeed(flat, 1000, [-50, -50]);
+  assert.equal(relativeLevel(flat, 10, 0), 0.5, 'one speed only: nothing to compare with');
 });

@@ -20,6 +20,7 @@ import Cycle from './lab/Cycle.jsx';
 import WhyWhere from './lab/WhyWhere.jsx';
 import Recorder from './lab/Recorder.jsx';
 import { GButton, GChip, GlassTabs } from './lab/Glass.jsx';
+import SpeedMap, { CAPTION as SPEED_CAPTION } from './lab/charts/SpeedMap.jsx';
 import { describeCycle, foldCycle } from './lab/cycle.js';
 import Timeline from './lab/Timeline.jsx';
 import CardHead from './lab/CardHead.jsx';
@@ -33,10 +34,10 @@ import { voteTable } from '../copy/votes.js';
 
 const VIEWS = [
   ['time', 'Waveform'], ['spectrum', 'Spectrum'], ['spectrogram', 'Spectrogram'],
-  ['envelope', 'Envelope'], ['orders', 'Orders'], ['crank', 'Crank speed'],
+  ['envelope', 'Envelope'], ['orders', 'Orders'], ['crank', 'Crank speed'], ['speedmap', 'Speed map'],
 ];
 // each view's glossary entry: its one-line hover is the caption, its long text is in the Details drawer
-const VIEW_TERM = { time: 'waveform', spectrum: 'spectrum', spectrogram: 'spectrogram', envelope: 'envelope', orders: 'orders', crank: 'crank' };
+const VIEW_TERM = { time: 'waveform', spectrum: 'spectrum', spectrogram: 'spectrogram', envelope: 'envelope', orders: 'orders', crank: 'crank', speedmap: 'speedMap' };
 const SECTIONS = [['lab-cycle', 'Engine cycle'], ['lab-evidence', 'Evidence'], ['lab-why', 'Why · where · what next'], ['lab-timeline', 'Timeline'], ['lab-signals', 'Signals']];
 
 const MODES = [['live', 'Live engine'], ['real', 'Stethoscope']];
@@ -267,8 +268,10 @@ function Lab({ modeTabs }) {
           <CardHead id="lab-signals-title" title="Signals" section="signals">
             <GlassTabs items={VIEWS} value={view} onChange={setView} label="Signal view" />
           </CardHead>
-          <Plot view={view} d={shownSig} />
-          <div className="chart-caption">{glossaryText(VIEW_TERM[view]).hover}</div>
+          {view === 'speedmap'
+            ? <SpeedMap store={store} rpm={sig.rpm} context={engine.context} status={engine.status} />
+            : <Plot view={view} d={shownSig} />}
+          <div className="chart-caption">{view === 'speedmap' ? SPEED_CAPTION : glossaryText(VIEW_TERM[view]).hover}</div>
         </section>
       </div>
 
