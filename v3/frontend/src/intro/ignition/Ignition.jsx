@@ -8,7 +8,7 @@
 //     refuses, or there is no /vapi) says so and keeps waiting for the vehicle laptop to start it;
 //   - an engine already running on arrival wakes the lamps straight away;
 //   - after the roll-in: the HUD (Hud.jsx, spec 5F §2) and the hand-off: focus on the cockpit's heading, "Dashboard
-//     ready" read out, then the shell's alarm banner (onEnd);
+//     ready" read out, then the shell's notification card (onEnd);
 //   - ends on Skip / Esc: the cockpit, the car as it really is (lights off with the engine off).
 // Every state comes from live data: running = the vehicle reports rpm; the colour = the cockpit's severity rung.
 import { useEffect, useRef, useState } from 'react';
@@ -183,7 +183,7 @@ export default function Ignition({ onPair, onEnd }) {
   }, []);
   const finish = () => {
     root().classList.remove('ign', 'ign-rolled');      // the component stays mounted (it renders nothing): hand back now
-    // spec 5F §6: focus lands on the cockpit's heading and the page says it's ready; the shell shows its alarm banner now
+    // spec 5F §6: focus lands on the cockpit's heading and the page says it's ready; the shell announces its notification card now
     const h1 = document.querySelector('h1.ck-title');
     if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
     if (said.current) {

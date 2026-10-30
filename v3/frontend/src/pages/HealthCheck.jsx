@@ -39,7 +39,7 @@ export default function HealthCheck() {
   useNavTarget('check', 'select', (id) => { clearInterval(timer.current); setStep(99); setSel(id); });
 
   const { vehicle: v, engine } = latest;
-  const L = ladder(latest);                       // the same score and headline as the Cockpit and the banner
+  const L = ladder(latest);                       // the same score and headline as the Cockpit and the notification card
   const checks = displaySystems(latest);
   const { names } = modelsOf(engine);
   const howOf = (id) => { const h = EXPLAIN[id]?.how; return typeof h === 'function' ? h(names.length ? names.join(', ') : 'the models') : h; };

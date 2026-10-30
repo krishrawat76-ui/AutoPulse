@@ -27,7 +27,7 @@ table.data th, table.data th.num { font: 500 12.5px var(--sans); color: var(--te
    tiles). Styled as liquid glass rather than frost: a clear tint, the light on the edges (a bright top-left rim, a
    faint bottom-right return, a soft inner glow), a specular sweep across the top, and only a trace of grain.
    Everything that can sit over the car goes solid: the page's cards and pills, the pin labels, the doorway (not
-   Health check's car panel: it is a clear window onto the car). The rail, the banner and the header pills keep their
+   Health check's car panel: it is a clear window onto the car). The rail and the header pills keep their
    blur (the car is never behind them). */
 :root { --glass-solid: rgba(20, 19, 18, .66); --tip-solid: rgba(24, 22, 20, .97);
   --glass-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .025 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -93,10 +93,6 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .hpill .num { font-size: 12.5px; }
 .hpill.quiet { color: var(--text-dim); background: transparent; }
 .pill-btn { background: var(--soft); border-color: var(--softEdge); }
-.banner { grid-column: 2; margin: 8px 16px 0 0; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: 16px;
-  background: color-mix(in srgb, var(--c) 12%, var(--glass)); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); }
-.banner b { font: 600 14px var(--sans); letter-spacing: -.01em; }
-.banner .act { font-size: 13.5px; }
 .pill-btn { font-size: 12.5px; }
 .main { grid-column: 2; }
 .content, .content.fit { padding: 8px 16px 16px 0; }
@@ -357,7 +353,7 @@ html.intro-rise .ck-side { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1)
 html.intro-rise .statusbar { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .12s both; }
 html.intro-rise .ck-status, html.intro-rise .car-chip { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .18s both; }
 html.intro-rise .ck-rec { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .24s both; }
-html.intro-rise .ck-sig, html.intro-rise .doorway, html.intro-rise .banner { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .3s both; }
+html.intro-rise .ck-sig, html.intro-rise .doorway { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .3s both; }
 html.intro-rise .car-pins { animation: intro-fade .4s ease .4s both; }
 .intro-ui { position: fixed; inset: 0; z-index: 9000; pointer-events: none; font-family: var(--sans); }
 .intro-black { position: absolute; inset: 0; background: #000; animation: intro-fade .175s ease both; }
@@ -367,7 +363,7 @@ html.intro-rise .car-pins { animation: intro-fade .4s ease .4s both; }
 .intro-sound { position: absolute; right: 24px; bottom: 56px; pointer-events: auto; color: #FFF6E8; background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .2); }
 @media (prefers-reduced-motion: reduce) {
   html.intro-rise .rail, html.intro-rise .ck-side, html.intro-rise .statusbar, html.intro-rise .ck-status, html.intro-rise .car-chip,
-  html.intro-rise .ck-rec, html.intro-rise .ck-sig, html.intro-rise .doorway, html.intro-rise .banner { animation: intro-fade .4s ease both; }
+  html.intro-rise .ck-rec, html.intro-rise .ck-sig, html.intro-rise .doorway { animation: intro-fade .4s ease both; }
 }
 button.rail-foot { border: 0; background: none; cursor: pointer; color: var(--text-dim); }
 button.rail-foot:hover { color: var(--text-1); }
@@ -403,15 +399,13 @@ button.rail-foot:hover { color: var(--text-1); }
 
 /* ---------- spec 5C §3: the page scrolls under the bar, through a progressive blur ---------- */
 .statusbar { position: relative; z-index: 20; }
-.main { grid-row: 1 / -1; padding-top: var(--chrome-h, var(--topbar-h, 56px)); scroll-padding-top: calc(var(--chrome-h, var(--topbar-h, 56px)) + 8px); }
-.banner { position: relative; z-index: 19; }
+.main { grid-row: 1 / -1; padding-top: var(--topbar-h, 56px); scroll-padding-top: calc(var(--topbar-h, 56px) + 8px); }
 /* the page being left is absolute (inset 0 ignores padding): keep it where it was, under the bar's height */
-.content.leaving, .content.leaving.fit { top: var(--chrome-h, var(--topbar-h, 56px)); height: auto; }
-/* the blur runs 8 px past the bar's bottom edge (the gap above the page's first card) and the bar's row is lifted into its
-   strong top half: 64 px band, 30 px pills centred at 26 px (the bar has no top padding and 4 px under it, where it had 12
-   above). The page still clears only --topbar-h, so nothing is pushed down; what scrolls under the bar dissolves through
-   the whole band. */
-.top-blur { position: fixed; top: 0; left: 92px; right: 0; height: calc(var(--topbar-h, 56px) + 8px); z-index: 15; pointer-events: none; }
+.content.leaving, .content.leaving.fit { top: var(--topbar-h, 56px); height: auto; }
+/* the strip runs from the top of the window to the bar's real bottom edge (--topbar-h) and from the rail's real right edge
+   (--rail-edge), both measured by TopBlur.jsx; the bar's row sits in its strong top half. Content scrolling under the bar
+   dissolves through the whole band. */
+.top-blur { position: fixed; top: 0; left: var(--rail-edge, var(--rail-w)); right: 0; height: var(--topbar-h, 56px); z-index: 15; pointer-events: none; }
 .top-blur > i, .top-blur > b { position: absolute; inset: 0; }
 .top-blur > i { backdrop-filter: blur(var(--r)); -webkit-backdrop-filter: blur(var(--r)); mask-image: var(--m); -webkit-mask-image: var(--m); }
 .top-blur > b { background: linear-gradient(to bottom, rgb(var(--bg-rgb) / .45), rgb(var(--bg-rgb) / 0)); }
@@ -437,3 +431,38 @@ button.rail-foot:hover { color: var(--text-1); }
 .isl-head { font: 500 12px var(--sans); color: var(--text-dim); }
 .isl-big { font: 500 26px/1.1 var(--mono); color: var(--text-max); letter-spacing: -.02em; }
 .isl-big small { font: 400 12px var(--sans); color: var(--text-dim); margin-left: 6px; letter-spacing: 0; }
+
+/* ---------- spec 5C §5 / 5H: the notification card, growing out of the bell ---------- */
+/* An overlay: a fixed box over the page area (from the page's left edge to the window's right edge), just under the bar, so the
+   card is centred over the page and nothing in the layout moves. The bar is z-index 20; the card sits above the blur. */
+.nt-anchor { position: fixed; z-index: 30; top: calc(var(--topbar-h, 56px) + 6px); left: var(--page-left, var(--rail-edge, 92px)); right: 0;
+  display: flex; justify-content: center; pointer-events: none; padding: 0 16px; }
+/* One width in both sizes (it fits the title, 300 to 360 px; the buttons need about 275), so opening it only grows it
+   downward: nothing inside it moves sideways, and the layout-shift counter stays at zero. */
+.nt-card { position: relative; pointer-events: auto; width: max-content; min-width: min(300px, 100%); max-width: min(360px, 100%); outline: none;
+  color: var(--text-1); transform-origin: 50% 50%; }
+.nt-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 18px; }
+.nt-bg { position: absolute; inset: 0; border-radius: 16px; transform-origin: 0 0; border: 1px solid color-mix(in srgb, var(--c) 32%, var(--line-2));
+  border-left: 1px solid var(--c); background: color-mix(in srgb, var(--c) 9%, var(--bg-1)); box-shadow: 0 22px 44px -22px var(--drop); }
+.nt-body { position: relative; }
+.nt-head { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px 0 14px; cursor: pointer; }
+.nt-title { font: 600 13.5px var(--sans); letter-spacing: -.01em; color: var(--text-max); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  min-width: 0; flex: 1 1 auto; }
+.nt-none { color: var(--text-dim); font-weight: 500; }
+.nt-chip { flex: none; height: 22px; padding: 0 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--text-max); font: 600 11.5px var(--mono); cursor: pointer; }
+.nt-chip:hover, .nt-chip[aria-expanded="true"] { background: color-mix(in srgb, var(--c) 32%, transparent); }
+.nt-chev { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent;
+  color: var(--text-dim); cursor: pointer; }
+.nt-chev:hover { background: color-mix(in srgb, var(--text-max) 8%, transparent); color: var(--text-max); }
+.nt-chev svg { transition: transform .18s cubic-bezier(.22, 1, .36, 1); }
+.nt-chev[aria-expanded="true"] svg { transform: rotate(180deg); }
+.nt-chip:focus-visible, .nt-chev:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nt-more { padding: 0 14px 14px 42px; }
+.nt-act { margin: 0 0 10px; font: 400 13px/1.4 var(--sans); color: var(--text-1); }
+.nt-btns { display: flex; gap: 8px; }
+.nt-list { list-style: none; margin: 0; padding: 4px 8px 8px; border-top: 1px solid color-mix(in srgb, var(--c) 22%, var(--line)); max-height: 216px; overflow: auto; }
+.nt-row { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 6px 0 6px; }
+.nt-rowtitle { flex: 1 1 auto; min-width: 0; font: 500 13px var(--sans); color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-row .btn { height: 26px; padding: 0 11px; font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .nt-chev svg { transition: none; } }
