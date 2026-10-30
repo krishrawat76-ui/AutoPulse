@@ -154,6 +154,73 @@ const ENTRIES = [
   { id: 'frontLeft', label: 'FL', hover: 'Front-left: the tyre or wheel at the driver\'s front left.' },
 ];
 
+// ---------------------------------------------------------------------- spec 5G: the five Signature lab charts
+// The plain name of every measured signal the "furthest from normal" chart can show (ids from pages/lab/charts/features.js),
+// with the technical word only in the hover. Lab-wide terms for the charts follow.
+const FEATURE_WORDS = {
+  overall_vibration: ['Overall vibration', 'Average strength of the engine block\'s vibration (RMS), taken from the spectrum\'s total power.'],
+  knock_band_energy: ['Ringing in the knock band', 'Sound energy between 5.5 and 8 kHz, where knock rings (band energy).'],
+  band_20_200: ['Deep rumble', 'The share of the sound below 200 Hz (band energy, 20–200 Hz).'],
+  band_200_500: ['Low hum', 'The share of the sound between 200 and 500 Hz (band energy).'],
+  band_500_1000: ['Low-mid tone', 'The share of the sound between 0.5 and 1 kHz (band energy).'],
+  band_1000_2000: ['Mid tone', 'The share of the sound between 1 and 2 kHz (band energy).'],
+  band_2000_3000: ['Upper-mid tone', 'The share of the sound between 2 and 3 kHz, where belt squeal starts (band energy).'],
+  band_3000_4000: ['High tone', 'The share of the sound between 3 and 4 kHz (band energy).'],
+  band_4000_5000: ['Very high tone', 'The share of the sound between 4 and 5 kHz, where valve ticking rings (band energy).'],
+  band_5000_6000: ['Bright ringing', 'The share of the sound between 5 and 6 kHz (band energy).'],
+  band_6000_7500: ['Sharp ringing', 'The share of the sound between 6 and 7.5 kHz (band energy).'],
+  band_7500_10000: ['Top-end hiss', 'The share of the sound above 7.5 kHz (band energy).'],
+  spectral_centroid_khz: ['Pitch of the engine sound', 'Where the sound\'s energy sits, low to high (spectral centroid).'],
+  spectral_flatness: ['How hissy the sound is', 'High means an even hiss; low means a few strong tones (spectral flatness).'],
+  'order_0.5': ['Beat at half speed', 'Strength of the sound that repeats once every two crank turns (the 0.5× engine order).'],
+  'order_1.0': ['Beat at engine speed', 'Strength of the sound that repeats once per crank turn (the 1× engine order).'],
+  'order_1.5': ['Beat at 1.5× speed', 'Strength of the sound that repeats three times every two crank turns (the 1.5× engine order).'],
+  'order_2.0': ['Beat at twice speed', 'Strength of the sound that repeats twice per crank turn, the firing beat of four cylinders (the 2× engine order).'],
+  'order_3.0': ['Beat at 3× speed', 'Strength of the sound that repeats three times per crank turn (the 3× engine order).'],
+  'order_4.0': ['Beat at 4× speed', 'Strength of the sound that repeats four times per crank turn (the 4× engine order).'],
+  crank_irregularity: ['Unevenness between firings', 'How much the crank speeds up and slows down between firings.'],
+  crank_min_dip: ['Biggest slow-down', 'The deepest dip in crank speed after a firing, in rpm.'],
+};
+for (const [id, [label, hover]] of Object.entries(FEATURE_WORDS)) ENTRIES.push({ id: `feature.${id}`, label, hover });
+export const FEATURE_TERMS = Object.keys(FEATURE_WORDS);
+
+ENTRIES.push(
+  {
+    id: 'normalSpeed', label: 'Is this sound normal for this speed?',
+    hover: 'The sound\'s strength at each pitch (the spectrum) against this car\'s own healthy normal at this engine speed.',
+    detail: 'The line is this second\'s spectrum. The shaded band is the mean ± one spread of the spectra this browser has seen while the models called the car healthy, learned separately for each engine state (cold or warm, idle, low, mid or high rpm). Where the line rises above the band that stretch is coloured. It needs 10 healthy seconds in the engine state before the band is drawn.',
+    see: ['spectrum', 'engineState'],
+  },
+  {
+    id: 'furthest', label: 'What\'s furthest from normal right now',
+    hover: 'The measured signals that sit furthest from this car\'s own normal, learned here from healthy seconds.',
+    detail: 'Twenty-two signals measured from the spectrum, the engine-order amplitudes and the crank speed, each compared with its own normal in this engine state. These are measured in the browser; they are not the alarm\'s own scores, which the backend does not send. Signals that need the raw vibration (kurtosis, crest factor and similar) are not shown.',
+    see: ['farFromNormal', 'deviation'],
+  },
+  {
+    id: 'farFromNormal', label: 'how far from normal',
+    hover: 'Measured in this car\'s usual spread at this speed (z-score).',
+    detail: 'normal: under 1 spread from this car\'s average. unusual: 1 to 2.5 spreads. far off: more than 2.5. The spread is the standard deviation of the healthy seconds learned in this engine state.',
+  },
+  {
+    id: 'speedMap', label: 'Speed map',
+    hover: 'Sound energy by engine speed and pitch (a Campbell diagram).',
+    detail: 'The average spectrum at each engine speed (100 rpm steps) over this session, so each pitch is followed as the engine speeds up. Cells not yet visited stay empty. Pitch is on a log scale so the engine-order lines (1×, 2×, 4×) and the 5.5–8 kHz knock band both stay readable.',
+    see: ['engineOrders', 'knockBand'],
+  },
+  { id: 'engineOrders', label: 'Engine-speed lines', hover: 'Sounds that rise and fall with engine speed, like firing and rotation.' },
+  {
+    id: 'learnedHere', label: 'Learned here',
+    hover: 'Healthy seconds seen at this engine speed and throttle. Ten seconds counts as learned.',
+    detail: 'A count of seconds the models called healthy in each engine-speed (500 rpm) and throttle (10 %) cell, over this car\'s session. Where it is still low, the detectors have little to compare with, so an alarm there is only advisory.',
+  },
+  {
+    id: 'whatModelsThink', label: 'What the models think',
+    hover: 'The share each model gives each possibility, combined (the ensemble probability).',
+    detail: 'Each second, the models\' shares for each fault class are averaged and stacked to 100 %. The class confirmed as a fault is drawn in the status colour. Seconds with no data (engine off, link lost) are gaps: nothing is filled in.',
+  },
+);
+
 // what each fault sounds like (the Signature lab's fault library)
 const SOUND = {
   healthy: 'Even firing, nothing ringing.',

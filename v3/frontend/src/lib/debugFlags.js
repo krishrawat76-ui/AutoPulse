@@ -5,7 +5,8 @@
 //   ?always    the stage renders every frame and never hides its canvas
 //   ?nopins    the 3-D pins, leader lines and label chips
 //   ?nomask    every mask-image             ?noanim   every CSS transition and animation
-export const DEBUG_FLAGS = ['noglass', 'noblobs', 'nofilter', 'nocanvas', 'always', 'nopins', 'nomask', 'noanim'];
+//   ?nostage   don't mount the 3-D stage at all (no WebGL: for screenshots and tests on machines without a GPU)
+export const DEBUG_FLAGS = ['noglass', 'noblobs', 'nofilter', 'nocanvas', 'always', 'nopins', 'nomask', 'noanim', 'nostage'];
 
 export const DEBUG = (() => {
   const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);

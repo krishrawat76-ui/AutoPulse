@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FEATURE_IDS, NFEAT, computeFeatures } from '../src/pages/lab/charts/features.js';
-import { addStats, distanceWord, distances, furthest, newStats, risingFor } from '../src/pages/lab/charts/stats.js';
+import { addStats, distanceWord, distances, furthest, newStats, risingFor, trackOf } from '../src/pages/lab/charts/stats.js';
 import { NROWS as SPEED_ROWS, addSpeed, newSpeed, onOrderLine, orderHz, rpmRow, speedCoverage, speedMean } from '../src/pages/lab/charts/speedmap.js';
 import { NCOLS, NROWS, TARGET, addCover, cellOf, cellState, newCover, shade } from '../src/pages/lab/charts/coverage.js';
 import { fusedOf, stackRuns, topClasses } from '../src/pages/lab/charts/stack.js';
@@ -93,6 +93,12 @@ test('normal / unusual / far off: under 1 spread, up to 2.5, beyond; the furthes
   const rows = furthest([{ z: 0.4, side: 1 }, { z: 3, side: 1 }, { z: 1.2, side: -1 }, { z: NaN, side: 0 }, { z: 6, side: -1 }], 2);
   assert.deepEqual(rows.map((r) => r.i), [4, 1]);
   assert.deepEqual(furthest([{ z: 0.2, side: 1 }]), [], 'nothing unusual: no rows');
+  // listed from 2 spreads, on two seconds running (22 signals: one beyond a single spread is routine)
+  const now = [{ z: 1.4, side: 1 }, { z: 2.2, side: 1 }, { z: 3.0, side: -1 }, { z: 2.4, side: 1 }];
+  assert.deepEqual(furthest(now).map((r) => r.i), [2, 3, 1], 'from 2 spreads up, furthest first');
+  const before = [{ z: 2.1, side: 1 }, { z: 1.2, side: 1 }, { z: 2.6, side: -1 }, { z: NaN, side: 0 }];
+  assert.deepEqual(furthest(now, 5, { prev: before }).map((r) => r.i), [2], 'a signal that was normal a second ago is not a finding yet');
+  assert.deepEqual(furthest(now, 2).map((r) => r.i), [2, 3], 'at most `max` rows');
 });
 
 test('a feature needs 10 seconds before it is scored, and a run of unusual seconds is counted up to now', () => {
@@ -150,6 +156,12 @@ test('remembered state: a reload gets back what was learned (normals, speed map,
   close(back.baselines.warm_mid.spectrum.mean[0], -50.1234, 1e-4);
   assert.equal(back.featBase.warm_mid.n[0], 1);
   assert.equal(back.featBase.warm_mid.n[3], 0, 'a signal that was never measured stays unmeasured');
+  // a steady signal has a tiny variance: it must come back as itself, not rounded to zero
+  const steady = newStats(NFEAT);
+  for (const y of [0.123456, 0.123457, 0.123455, 0.123456]) addStats(steady, FEATURE_IDS.map(() => y));
+  const tiny = decode(JSON.parse(JSON.stringify(encode({ ...sample(), featBase: { warm_mid: steady } }))), NFEAT).featBase.warm_mid;
+  assert.ok(steady.m2[0] > 0 && steady.m2[0] < 1e-8);
+  close(tiny.m2[0] / steady.m2[0], 1, 1e-5);
   assert.equal(back.speed.nf, 4);
   assert.equal(speedMean(back.speed, 15, 0), 2);
   assert.equal(back.speed.n[15], 2);
@@ -186,4 +198,35 @@ test('remembered state keeps the four most recent cars', () => {
   assert.equal(loadCar('a/1', NFEAT, st), null);
   assert.ok(loadCar('e/1', NFEAT, st));
   assert.ok(loadCar('b/1', NFEAT, st));
+});
+
+// ---- Chart 1: the normal band
+import { aboveRuns, bandAt, describeBin, learningLine, levelDomain, sentenceFor, spread } from '../src/pages/lab/charts/normalSpectrum.js';
+
+test('normal band: mean +/- one spread (never under 1 dB), runs above it, and the hover sentence', () => {
+  const mean = [-60, -60, -60, -60, -60], std = [3, 3, 0.1, 3, 3];
+  assert.equal(spread(0.1), 1);
+  assert.deepEqual(bandAt(mean, std, 0), { lo: -63, hi: -57 });
+  assert.deepEqual(bandAt(mean, std, 2), { lo: -61, hi: -59 });
+  const db = [-56, -50, -59.5, -70, -40];
+  assert.deepEqual(aboveRuns(db, mean, std), [{ a: 0, b: 1 }, { a: 4, b: 4 }], 'bin 2 is within 1 dB of its steady normal');
+  assert.deepEqual(aboveRuns([-61], [NaN], [1]), [], 'no normal learned for the bin: nothing is flagged');
+  assert.equal(sentenceFor(describeBin(db, mean, std, 4)), 'now 20 dB above normal');
+  assert.equal(sentenceFor(describeBin(db, mean, std, 3)), 'now 10 dB below normal');
+  assert.equal(sentenceFor(describeBin(db, mean, std, 2)), 'within normal');
+  assert.equal(sentenceFor(describeBin(db, null, null, 0)), 'normal not learned yet');
+  assert.equal(learningLine(4, 10), "Learning this car's normal at this speed: 4 of 10 s.");
+  assert.equal(learningLine(40, 10), "Learning this car's normal at this speed: 10 of 10 s.");
+  const [lo, hi] = levelDomain(db, mean, std);
+  assert.ok(lo <= -70 && hi >= -40);
+});
+
+test('the normal-range track: the range is centred, and the dot always stays on the track', () => {
+  const t = trackOf(10, 1, 10);
+  close(t.lo, 50 - 50 / 3); close(t.hi, 50 + 50 / 3); close(t.dot, 50);
+  const far = trackOf(10, 1, 40);                      // 30 spreads away: the track widens to fit, the dot sits near the end
+  assert.ok(far.dot > 85 && far.dot <= 98);
+  assert.ok(far.hi - far.lo < 10, 'the normal range shrinks as the track widens');
+  const low = trackOf(10, 1, -500);
+  assert.ok(low.dot >= 2 && low.dot < 10, 'a very low value sits near the left end, still on the track');
 });
