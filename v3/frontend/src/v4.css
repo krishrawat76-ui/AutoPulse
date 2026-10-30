@@ -80,7 +80,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .rail nav button .tip { left: calc(100% + 14px); border-radius: 10px; font: 500 12.5px var(--sans); text-transform: none; letter-spacing: 0;
   background: var(--pop); border-color: var(--line-2); }
 .rail-foot { font: 500 10.5px var(--mono); }
-.statusbar { grid-column: 2; background: transparent; border: 0; padding: 12px 16px 0 0; gap: 12px; }
+.statusbar { grid-column: 2; background: transparent; border: 0; padding: 8px 16px 0 0; gap: 12px; }
 .statusbar .brandmark { font: 600 14px var(--sans); letter-spacing: -.01em; text-transform: none; color: var(--text-max); }
 .statusbar .crumb { margin: 0 -6px; }
 .statusbar .sep { display: none; }
@@ -404,7 +404,10 @@ button.rail-foot:hover { color: var(--text-1); }
 .banner { position: relative; z-index: 19; }
 /* the page being left is absolute (inset 0 ignores padding): keep it where it was, under the bar's height */
 .content.leaving, .content.leaving.fit { top: var(--chrome-h, var(--topbar-h, 56px)); height: auto; }
-.top-blur { position: fixed; top: 0; left: 92px; right: 0; height: var(--topbar-h, 56px); z-index: 15; pointer-events: none; }
+/* the blur runs 8 px past the bar's bottom edge (the gap above the page's first card), and the bar's row sits in the middle
+   of that height: 64 px band, 30 px pills centred at 32 px (the bar's top padding is 8 px, not 12). The page still clears
+   only --topbar-h, so nothing is pushed down; what scrolls under the bar dissolves through the whole band. */
+.top-blur { position: fixed; top: 0; left: 92px; right: 0; height: calc(var(--topbar-h, 56px) + 8px); z-index: 15; pointer-events: none; }
 .top-blur > i, .top-blur > b { position: absolute; inset: 0; }
 .top-blur > i { backdrop-filter: blur(var(--r)); -webkit-backdrop-filter: blur(var(--r)); mask-image: var(--m); -webkit-mask-image: var(--m); }
 .top-blur > b { background: linear-gradient(to bottom, rgb(var(--bg-rgb) / .45), rgb(var(--bg-rgb) / 0)); }
