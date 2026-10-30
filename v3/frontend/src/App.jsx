@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AudioWaveform, ChevronRight, Ear, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Sun, TrendingUp, Volume2, VolumeX } from 'lucide-react';
+import { AudioWaveform, ChevronRight, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Stethoscope, Sun, TrendingUp } from 'lucide-react';
 import { setTheme, useTheme } from './theme.js';
 import { LiveProvider, useLive } from './live.jsx';
 import { CAR_INFO, carName } from './cars.js';
 import PairDrawer from './components/PairDrawer.jsx';
 import Report from './components/Report.jsx';
-import { LinkButton } from './components/LinkPill.jsx';
+import { RailLink } from './components/LinkPill.jsx';
+import Bell from './components/notify/Bell.jsx';
+import TopBlur from './components/TopBlur.jsx';
 import { AlarmShape, PRIORITY, prio } from './components/hmi.jsx';
 import Ask from './assistant/Ask.jsx';
 import { goTo, spotlight } from './assistant/nav.js';
@@ -16,10 +18,12 @@ import Backdrop from './components/Backdrop.jsx';
 import { createScrollMemory } from './lib/scrollMemory.js';
 import { mark } from './lib/timing.js';
 import Doorway from './components/Doorway.jsx';
+import { DetailsProvider } from './components/details.jsx';
+import { Hint } from './components/Term.jsx';
+import { acknowledge, useAcked } from './lib/acks.js';
 import Credits from './components/Credits.jsx';
 import Intro, { INTRO_MODE, lastCar } from './intro/Intro.jsx';
 import Ignition from './intro/ignition/Ignition.jsx';
-import { onSoundChange, setSoundOn, soundOn } from './intro/sound.js';
 import Overview from './pages/Overview.jsx';
 import HealthCheck from './pages/HealthCheck.jsx';
 import LiveDrive from './pages/LiveDrive.jsx';
@@ -36,27 +40,15 @@ const PAGES = [
   { id: 'evidence', name: 'Evidence', icon: FlaskConical },
 ];
 
-/** The launch intro's sound, on or off (remembered in this browser, 'ap-sound'). */
-function SoundToggle() {
-  const [on, setOn] = useState(soundOn);
-  useEffect(() => onSoundChange(setOn), []);
-  return (
-    <button className="ask-trigger" aria-pressed={on} onClick={() => setSoundOn(!on)} aria-label="Sound"
-      title={on ? 'Sound on: the launch intro plays the engine. Click to mute.' : 'Sound off. Click to turn it on.'}>
-      {on ? <Volume2 size={16} /> : <VolumeX size={16} />}
-    </button>
-  );
-}
-
-/** Light for bright rooms and projectors, dark for screens. Remembered in this browser. */
+/** Light for bright rooms and projectors, dark for screens. Remembered in this browser. In the rail (spec 5C §1b): the
+ *  hover label names the theme it switches to. */
 function ThemeToggle() {
   const theme = useTheme();
   const light = theme === 'light';
   return (
-    <button className="ask-trigger" aria-pressed={light} onClick={() => setTheme(light ? 'dark' : 'light')}
-      title={light ? 'Switch to the dark theme' : 'Switch to the light theme (bright rooms, projectors)'}
-      aria-label={light ? 'Dark theme' : 'Light theme'}>
-      {light ? <Moon size={16} /> : <Sun size={16} />}
+    <button aria-pressed={light} onClick={() => setTheme(light ? 'dark' : 'light')} aria-label={light ? 'Dark theme' : 'Light theme'}>
+      {light ? <Moon size={19} strokeWidth={1.6} /> : <Sun size={19} strokeWidth={1.6} />}
+      <span className="tip">{light ? 'Dark' : 'Light'}</span>
     </button>
   );
 }
@@ -111,8 +103,11 @@ function Shell() {
   const stage = useStage();
   useEffect(() => { document.documentElement.dataset.page = page; }, [page]);   // the backdrop follows the tab
   const [drawer, setDrawer] = useState(false);
+  // spec 5F: while the ignition intro plays, the alarm banner keeps its place (no layout shift at the hand-off) but is
+  // neither shown nor announced; it alerts once the HUD has handed over (or the intro is skipped)
+  const [ignOn, setIgnOn] = useState(INTRO_MODE === 'ignition');
   const [report, setReport] = useState(() => new URLSearchParams(window.location.search).has('report'));
-  const [acked, setAcked] = useState(() => new Set());
+  const acked = useAcked();
   const [tipsOff, setTipsOff] = useState(false);   // rail tooltips hide on click and after navigation
   const [credits, setCredits] = useState(false);
   const live = useLive();
@@ -163,12 +158,6 @@ function Shell() {
     const id = setTimeout(() => setLeaving(null), ((trans?.panelLeave ?? 0) + 0.2) * 1000);
     return () => clearTimeout(id);
   }, [leaving, page, trans]);
-
-  useEffect(() => {                       // Acknowledge from the Signature lab's diagnosis
-    const on = (e) => setAcked((s) => new Set(s).add(e.detail));
-    window.addEventListener('autopulse:ack', on);
-    return () => window.removeEventListener('autopulse:ack', on);
-  }, []);
 
   useEffect(() => {                       // number keys 1-6 switch tabs, through the same transitions
     const on = (e) => {
@@ -230,6 +219,11 @@ function Shell() {
             </button>
           ))}
         </nav>
+        {/* spec 5C §1b: the vehicle link and the theme live at the foot of the rail, above the version */}
+        <div className="rail-tools">
+          <RailLink onClick={() => setDrawer(true)} />
+          <ThemeToggle />
+        </div>
         <button className="rail-foot" onClick={() => setCredits(true)} title="Credits: car models, sound, fonts" aria-label="Credits">v4</button>
       </aside>
 
@@ -244,29 +238,30 @@ function Shell() {
             {latest && <> · {latest.row.ignition ? <span className="num">{mmss(latest.row.t)}</span> : 'engine off'}</>}</span>
         )}
         <div className="right">
-          <button className="pill-btn sixth" onClick={() => goTo({ page: 'signatures', mode: 'real', audio: 'mic', arm: true })}
-            title="Open Signature lab › Sixth sense and start listening">
-            <Ear size={15} aria-hidden />Activate sixth sense
-          </button>
+          <Hint id="stethoscope">
+            <button className="pill-btn stethoscope" onClick={() => goTo({ page: 'signatures', mode: 'real', audio: 'mic', arm: true })}>
+              <Stethoscope size={15} aria-hidden />Stethoscope
+            </button>
+          </Hint>
           <Ask page={page} />
-          <SoundToggle />
-          <ThemeToggle />
+          <Bell />
           <button className="ask-trigger" onClick={() => setReport(true)} aria-label="Health report" title="Printable health report for this car">
             <Printer size={16} />
           </button>
-          <LinkButton onClick={() => setDrawer(true)} />
         </div>
       </header>
+      <TopBlur />
 
       {top && (
-        <div className="banner" style={{ '--c': PRIORITY[topP].color }} role="alert">
+        <div className={`banner${ignOn ? ' is-held' : ''}`} style={{ '--c': PRIORITY[topP].color }} role={ignOn ? undefined : 'alert'}
+          aria-hidden={ignOn || undefined} key={ignOn ? 'held' : 'alert'}>
           <AlarmShape priority={topP} size={18} flash={!acked.has(top.raw)} />
           <b>{top.title}</b>
           <span className="act">{top.sub}</span>
           <span className="ack row" style={{ gap: 10 }}>
-            <span className="ack-state">{acked.has(top.raw) ? 'Acknowledged' : 'Unacknowledged'}</span>
-            {!acked.has(top.raw) && <button className="btn primary" onClick={() => setAcked((s) => new Set(s).add(top.raw))}>Acknowledge</button>}
-            <button className="btn ghost" onClick={() => setPage('drive')}>Guidance</button>
+            {acked.has(top.raw) ? <span className="ack-state">Acknowledged</span>
+              : <Hint id="acknowledge"><button className="btn primary" onClick={() => acknowledge(top.raw)}>Acknowledge</button></Hint>}
+            <Hint id="guidance"><button className="btn ghost" onClick={() => setPage('drive')}>Guidance</button></Hint>
           </span>
         </div>
       )}
@@ -289,7 +284,7 @@ function Shell() {
               style={timing} aria-hidden={on ? undefined : true}>
               <PageScope active={on}>
                 <div className="page" style={FIT.has(id) ? { height: '100%' } : undefined}>
-                  {renderPage(id)}
+                  <DetailsProvider page={id}>{renderPage(id)}</DetailsProvider>
                 </div>
               </PageScope>
             </div>
@@ -297,7 +292,7 @@ function Shell() {
         })}
         <Doorway page={page} go={setPage} mainRef={mainRef} />
       </main>
-      {INTRO_MODE === 'ignition' ? <Ignition onPair={() => setDrawer(true)} /> : INTRO_MODE && <Intro mode={INTRO_MODE} />}
+      {INTRO_MODE === 'ignition' ? <Ignition onPair={() => setDrawer(true)} onEnd={() => setIgnOn(false)} /> : INTRO_MODE && <Intro mode={INTRO_MODE} />}
       {drawer && <PairDrawer onClose={() => setDrawer(false)} />}
       {credits && <Credits onClose={() => setCredits(false)} />}
       {report && <Report onClose={() => setReport(false)} />}

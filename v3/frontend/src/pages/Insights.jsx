@@ -7,6 +7,7 @@ import LineChart from '../components/charts/LineChart.jsx';
 import { HBars } from '../components/charts/Bars.jsx';
 import { useSize } from '../components/charts/useWidth.js';
 import { Tabs } from '../components/ui.jsx';
+import { Caption } from '../components/details.jsx';
 import VibrationTab from './VibrationTab.jsx';
 
 export default function Insights() {
@@ -50,7 +51,7 @@ function Num({ label, value, unit, sub }) {
 function Baseline() {
   const { data } = useApi('/baseline');
   if (!data) return <div className="muted">Simulating 8 months of one car…</div>;
-  const band = [{ x0: data.fault_day, x1: 239, label: 'valve wear begins' }];
+  const band = [{ x0: data.fault_day, x1: 239, label: 'valve wear begins', tip: 'valve wear under way' }];
   const chart = (ctx, title) => {
     const c = data.contexts[ctx];
     return (
@@ -77,8 +78,8 @@ function Baseline() {
       <Sect title="Ambient temperature · summer → winter" className="ins-amb">
         <FillChart xDomain={[0, 239]} fmtX={(v) => `d${v}`} fmtY={(v) => `${v.toFixed(0)}°`} legend={false}
           series={[{ id: 't', label: 'Ambient °C', color: 'var(--s2)', x: amb.day, y: amb.ambient }]} />
-        <div className="chart-caption">One simulated car over 240 days. The fixed baseline false-alarms as winter cold starts get noisier;
-          the adaptive one stays quiet until valve wear begins on day {data.fault_day}, then rises in both contexts.</div>
+        <Caption id="ins.baseline" title="Adaptive baseline" short="One simulated car over 240 days."
+          long={`One simulated car over 240 days. The fixed baseline false-alarms as winter cold starts get noisier; the adaptive one stays quiet until valve wear begins on day ${data.fault_day}, then rises in both contexts.`} />
       </Sect>
     </div>
   );
@@ -96,7 +97,7 @@ function Wear() {
             <HBars max={100} fmt={(v) => `${Math.round(v)}%`} items={data.components.map((c) => ({ label: c.name, value: c.health,
               color: c.health > 50 ? 'var(--good)' : c.health > 25 ? 'var(--warning)' : 'var(--critical)' }))} />
           </div>
-          <div className="chart-caption">Like a phone's battery health: slow, expected decline. A sudden step would raise an alert instead.</div>
+          <div className="chart-caption">Slow, expected decline. A sudden step raises an alert instead.</div>
         </Sect>
         {b.months_left && (
           <Sect title="Battery replacement">

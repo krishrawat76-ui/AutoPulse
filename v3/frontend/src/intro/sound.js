@@ -1,13 +1,14 @@
 // The launch intro's sound (TorqueTwin v4, spec 02 §6): the starter cranks in the dark, the engine catches and
 // idles under the reveal, then fades out as the cockpit assembles. Web Audio, master gain 0.6.
 // A new page load is not a user gesture, so the context may start suspended: then the intro runs silent and
-// the page offers a "Sound" button. Muted (localStorage 'ap-sound' = 'off') means no audio at all.
+// the page offers a "Sound" button. Off unless localStorage 'ap-sound' = 'on' (spec 5C: no sound toggle in the bar).
 const KEY = 'ap-sound';
 const IDLE_LOOP = 4.05;                   // s: 27 whole engine cycles at 800 rpm (scripts/synth-audio.py)
 const LAME_DELAY = 1105 / 44100;          // s of encoder delay at the start of an MP3 the browser did not trim
 
 const listeners = new Set();
-export const soundOn = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
+// spec 5C §1a: the bar's sound toggle is gone, so the intro is silent unless 'ap-sound' was set to 'on'
+export const soundOn = () => { try { return localStorage.getItem(KEY) === 'on'; } catch { return false; } };
 export function setSoundOn(on) {
   try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* this visit only */ }
   if (!on) stopAll(0.2);

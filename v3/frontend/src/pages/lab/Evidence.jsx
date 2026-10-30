@@ -1,9 +1,12 @@
-// 03 / Evidence: one chart, chosen to prove the current verdict, against this car's normal, with the
-// number that matters as a readout. The choice follows engine.fault (what the classifier confirmed),
+// Evidence: one chart, chosen to prove the current verdict, against this car's normal, with the
+// number that matters as a readout. How each chart is computed is in the Details drawer (spec 5B). The choice follows engine.fault (what the classifier confirmed),
 // or the status when no fault is confirmed. SIGNATURE_LAB_PLAN.md §4 Phase 2.
 import { VBars } from '../../components/charts/Bars.jsx';
 import { sentence } from '../../copy/sentence.js';
 import EvidenceChart from './EvidenceChart.jsx';
+import CardHead from './CardHead.jsx';
+import { Term } from '../../components/Term.jsx';
+import { useDetailVars } from '../../components/details.jsx';
 import { BASELINE_MIN, baselineFor } from './labStore.js';
 import {
   bearingOutOfView, contextWords, excessInBand, firingHarmonics, insideShare, largestExcess, nonOrderPeak, peakIn, weakFiring,
@@ -29,15 +32,8 @@ export function chooseEvidence(sig, engine, store) {
   const ord = baselineFor(store, ctx, 'orders');
   const rpm = sig.rpm;
   const f = sig.spectrum.f, db = sig.spectrum.db;
-  // the baseline is learned per engine state (temperature x rpm band): name the band that has none yet
-  const band = contextWords(ctx).split(' · ')[1] ?? contextWords(ctx);
-  const pending = (b, key = 'spectrum') => {
-    const others = Object.entries(store.baselines).filter(([c, v]) => c !== ctx && (v[key]?.n ?? 0) >= BASELINE_MIN).length;
-    return {
-      pending: `No normal yet for ${band} (${b.n} / ${BASELINE_MIN} healthy s).${others ? ` Normal exists for ${others} other band${others === 1 ? '' : 's'}.` : ''}`,
-      band,
-    };
-  };
+  // the baseline is learned per engine state (temperature x rpm band): say so once, in plain words
+  const pending = (b) => ({ pending: `Still learning normal at this speed (${b.n} of ${BASELINE_MIN} s).` });
   const spectrumChart = (extra) => ({
     kind: 'chart', caption: CAPTION.spectrum, base: spec.mean ? spec : null, learnN: spec.n,
     props: { f, live: db, xDomain: [0, 10000], xFmt: kHz, yUnit: 'dB, arbitrary ref.', markers: firingHarmonics(rpm, 10000), ...extra },
@@ -130,50 +126,40 @@ export function chooseEvidence(sig, engine, store) {
   };
 }
 
-/** The pending sentence with the rpm band in bold. */
-function PendingText({ text, band }) {
-  const i = text.indexOf(band);
-  if (i < 0) return text;
-  return <>{text.slice(0, i)}<b>{band}</b>{text.slice(i + band.length)}</>;
-}
-
 export default function Evidence({ sig, engine, store }) {
   const ev = chooseEvidence(sig, engine, store);
   const ctx = contextWords(engine.context).toLowerCase();
   const normal = ev.base
     ? `Normal = mean ± 2σ of ${ev.base.n} s the models called healthy (${ctx}), learned in this browser.`
     : null;
+  useDetailVars('evidence', { caption: ev.caption, normal });
   const summary = `${sentence(ev.title)} ${sentence(ev.readout.value ? `${ev.readout.value} ${ev.readout.text}` : ev.readout.pending)}`;
 
   return (
     <section id="lab-evidence" tabIndex={-1} className="panel panel-pad lab-evidence" data-view={ev.view} data-fault={engine.fault} data-normal-n={ev.base?.n ?? ev.learnN ?? ''}
       aria-labelledby="lab-ev-title">
-      <div className="lab-evidence__head">
-        <h2 className="eyebrow lab-eyebrow" id="lab-ev-title"><span className="num">04</span> / Evidence · {ev.title}</h2>
+      <CardHead id="lab-ev-title" title={<><Term id="evidence" /> · {ev.title}</>} section="evidence" aside={(
         <div className="lab-readout" aria-live="polite">
           {ev.readout.value ? <><span className="num">{ev.readout.value}</span><span>{ev.readout.text}</span></>
-            : <span className="lab-readout__pending">{ev.readout.band ? <PendingText text={ev.readout.pending} band={ev.readout.band} /> : ev.readout.pending}</span>}
+            : <span className="lab-readout__pending">{ev.readout.pending}</span>}
         </div>
-      </div>
+      )} />
 
-      {ev.kind === 'chart' && !ev.base && (
-        <p className="lab-ev__learning">Learning this car's normal · {ev.learnN} / {BASELINE_MIN} healthy s in {ctx}. The band appears once it has.</p>
-      )}
       {ev.kind === 'chart' && <EvidenceChart {...ev.props} base={ev.base} summary={summary} height={340} />}
       {ev.kind === 'crank' && (
         <div role="img" aria-label={summary}>
-          <VBars labels={Array.from(sig.crank.dev, (_, k) => k + 1)} values={Array.from(sig.crank.dev)} height={340} showEvery={5}
+          <VBars label="Firing" unit="rpm" labels={Array.from(sig.crank.dev, (_, k) => k + 1)} values={Array.from(sig.crank.dev)} height={340} showEvery={5}
             fmt={(v) => minus(v)} colorOf={(_, i) => (i % 4 === ev.weak ? 'var(--lab-excess)' : 'var(--s3)')} />
         </div>
       )}
       {ev.kind === 'orders' && (
         <div role="img" aria-label={summary}>
-          <VBars labels={sig.orders.labels} values={sig.orders.amp} height={340} fmt={(v) => v.toFixed(3)}
+          <VBars label="Order" labels={sig.orders.labels} values={sig.orders.amp} height={340} fmt={(v) => v.toFixed(3)}
             colorOf={(_, i) => (i === 1 ? 'var(--lab-excess)' : 'var(--s3)')} />
         </div>
       )}
 
-      <p className="chart-caption">{ev.caption}{normal && <> {normal}</>}</p>
+      {ev.base && <p className="t-secondary lab-ev__normal"><Term id="learned">Normal from <span className="num">{ev.base.n}</span> healthy s</Term></p>}
     </section>
   );
 }

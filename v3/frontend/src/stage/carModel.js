@@ -14,6 +14,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { dequantize } from '../lib/dequantize.js';
+import { lampPair } from './carGeometry.js';
+import { sideOfBox } from './straighten.js';
+import { patchXray } from './reveal.js';
+import { straightenFront } from './straightenScene.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
@@ -52,9 +56,16 @@ export const xrayUrl = (type) => `/models/${type}.glb`;
 
 /** Drop a model from the cache and free its GPU resources (the painted car, once the intro is over). */
 export function forgetScene(url) {
+  dropScene(url)();
+}
+/**
+ * Out of the cache now (the next loadScene fetches a fresh copy: nothing of this one is shared with it); the returned
+ * function frees this copy's geometry, materials and textures, whenever its user is done with it.
+ */
+export function dropScene(url) {
   const p = cache.get(url);
   cache.delete(url);
-  p?.then((root) => root.traverse((o) => {
+  return () => p?.then((root) => root.traverse((o) => {
     if (!o.isMesh) return;
     o.geometry?.dispose();
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -134,7 +145,8 @@ function fadeWithDepth(material) {
 function lineMat(color, width, opacity, hidden) {
   const m = new LineMaterial({ color, linewidth: width, transparent: true, opacity, depthWrite: false, worldUnits: false, fog: true });
   if (hidden) m.depthFunc = THREE.GreaterDepth;
-  return fadeWithDepth(m);
+  // (spec 5F add-on 2: the launch intro's nano flip reveals the x-ray where its cubes have landed; off on the dashboard)
+  return patchXray(fadeWithDepth(m), true);
 }
 
 // the skin takes clipping planes too (the launch intro's scan reveals the x-ray behind a moving plane)
@@ -156,10 +168,10 @@ const SKIN_FS = `
     float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.6);
     gl_FragColor = vec4(color, (base + rim * f) * k);
   }`;
-const skin = (color, base, rim) => new THREE.ShaderMaterial({
+const skin = (color, base, rim) => patchXray(new THREE.ShaderMaterial({
   uniforms: { color: { value: new THREE.Color(color) }, base: { value: base }, rim: { value: rim }, k: { value: 1 } },
   vertexShader: SKIN_VS, fragmentShader: SKIN_FS, transparent: true, depthWrite: false, clipping: true,
-});
+}));
 /** xyz as a fresh Float32Array (copies; works for indexed, interleaved and quantized attributes). */
 function floatPositions(attr) {
   const f = new Float32Array(attr.count * 3);
@@ -282,7 +294,12 @@ export function styleCar(built, zones, C = palette()) {
  */
 export function buildCar(scene, zones, C = palette()) {
   const root = scene.clone(true);
-  const built = { root, lines: [], fills: [], lightFills: [], skins: [], centers: {}, silhouettes: [], owned: [], clip: null, phase2At: 0 };
+  // the front wheels straight (spec 5F add-on 1: the sedan's are modelled steered 26.5 deg), before any line copies a
+  // part's transform; the clone owns its node transforms, the cached glTF is untouched
+  const bb0 = new THREE.Box3().setFromObject(root);
+  straightenFront(root, sideOfBox(bb0.min.toArray(), bb0.max.toArray()));
+  const built = { root, lines: [], fills: [], lightFills: [], skins: [], centers: {}, silhouettes: [], owned: [], clip: null, phase2At: 0,
+    frontLamps: [] };
   const box = new THREE.Box3();
   const extra = [];
   const shell = [];
@@ -326,18 +343,19 @@ export function buildCar(scene, zones, C = palette()) {
       return;
     }
     if (mat === 'Zone') {
-      o.material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.08, depthWrite: false, depthTest: false });
+      o.material = patchXray(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.08, depthWrite: false, depthTest: false }));
       built.owned.push(o.material);
       built.fills.push({ mesh: o, m: o.material, zone });
       edgeJobs.push({ o, angle: 25, role: 'zone', zone });
     } else if (mat === 'Tyre') {
       tyres.push([o, zone]);
-      o.material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.16, depthWrite: false, depthTest: false });
+      o.material = patchXray(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.16, depthWrite: false, depthTest: false }));
       built.owned.push(o.material);
       built.fills.push({ mesh: o, m: o.material, zone });
     } else if (mat === 'LightFront' || mat === 'LightRear') {
+      if (mat === 'LightFront') lampVertices(o, built.frontLamps);   // (spec 5F: the intro's lamp glows)
       const role = mat === 'LightFront' ? 'lightFront' : 'lightRear';
-      o.material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.18, depthWrite: false });
+      o.material = patchXray(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.18, depthWrite: false }));
       built.owned.push(o.material);
       built.lightFills.push({ m: o.material, role, base: 0.18 });
       edgeJobs.push({ o, angle: 30, role, zone: null });
@@ -424,11 +442,25 @@ export function geometryOf(built) {
     fwd, side, engine: [e.x, e.y, e.z], zones, centerY: 0.7,
     radius: Math.max(1.5, 0.5 * Math.hypot(size.x, size.y, size.z)),
     box: { min: bb.min.toArray(), max: bb.max.toArray() },
+    lamps: lampPair(built.frontLamps, centre.toArray(), size.toArray(), fwd, side),
   };
+}
+
+/** A LightFront mesh's vertices in the car's coordinates (at most ~400 of them), onto `out` (flat xyz). */
+function lampVertices(o, out) {
+  const pos = o.geometry?.attributes?.position;
+  if (!pos) return;
+  const v = new THREE.Vector3();
+  const step = Math.max(1, Math.floor(pos.count / 400));
+  for (let i = 0; i < pos.count; i += step) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+    out.push(v.x, v.y, v.z);
+  }
 }
 
 /** Clip every material of the built car to these planes (null: none). Used by the launch intro's scan. */
 export function clipCar(built, planes) {
+  if (!planes && !built.clip) return;                  // nothing to undo: no material is touched (no program re-resolved)
   built.clip = planes;
   for (const m of built.owned) {
     if (!m.isMaterial) continue;

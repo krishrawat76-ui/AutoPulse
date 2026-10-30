@@ -1,48 +1,58 @@
-// 01 / Diagnosis: the engine verdict, once on the page in large type and in a driver's words, over the
-// car's slot, with why it is believable, numbers first (the evidence readout, model agreement this second,
-// how long it has held), what to do now, and Acknowledge / Guidance.
-import { Status } from '../../components/ui.jsx';
-import { engineWords, modelsOf, plainAlert } from '../../copy/ladder.js';
+// Diagnosis: the engine verdict, once on the page in large type and in a driver's words, over the car's slot.
+// Under it, one line: how many models agree (the hover names them) and how long ago it was confirmed; then what to
+// do now. The card has its own Acknowledge / Guidance only while the banner shows a different alarm (spec 5B C2a).
+import { Nums, Status } from '../../components/ui.jsx';
+import { Hint, Term } from '../../components/Term.jsx';
+import { engineWords, ladder, modelsOf, plainAlert } from '../../copy/ladder.js';
 import { goTo } from '../../assistant/nav.js';
+import { acknowledge, useAcked } from '../../lib/acks.js';
 import { engineAlert } from './labStore.js';
+import { GButton } from './Glass.jsx';
 import { duration, onset, persistence } from './derive.js';
 
 const TONE = { critical: 'var(--p1)', warning: 'var(--p2)', info: 'var(--p4)' };   // colour only for a finding
-const NB = ' ';                                                              // "16 s" never breaks
+const NB = ' ';                                                              // "16 s" never breaks
+const nb = (s) => s.replace(/ (s|min)\b/g, `${NB}$1`);
 
-export default function Verdict({ latest, frames, ev, acked = false }) {
+export default function Verdict({ latest, frames }) {
   const { engine, row, alerts } = latest;
+  const acked = useAcked();
   const fault = engine.fault ?? 'healthy';
   const isFault = fault !== 'healthy' && fault !== 'unsure';
-  const { agree, total } = modelsOf(engine);
+  const { agree, total, names } = modelsOf(engine);
   const { hits, of } = persistence(frames, fault);
   const start = onset(frames, fault);
   const held = start ? row.clock - start.clock + 1 : null;
   const alert = plainAlert(engineAlert(alerts));
   const status = alert?.status ?? (engine.status === 'unsure' ? 'info' : engine.status);
+  // the banner already offers Acknowledge / Guidance for its own alarm: no second pair for the same one
+  const inBanner = alert && ladder(latest)?.top?.raw === alert.raw;
 
-  // numbers first: "+9.4 dB in the knock band · 4/4 models · 16 s"
-  const evidence = [
-    ev?.readout?.value && `${ev.readout.value} ${ev.readout.short ?? ev.readout.text}`,
-    total > 0 && `${agree}/${total} models`,
-    held != null && isFault && `${start.early ? '≥ ' : ''}${duration(held).replace(/ (s|min)\b/g, `${NB}$1`)}`,
-    !isFault && of > 0 && `${hits}/${of}${NB}s ${fault === 'unsure' ? 'unsure' : 'healthy'}`,
-  ].filter(Boolean);
+  const models = total > 0 && (
+    <Term id="fusedModels" hover={`${names.join(', ')}: ${agree} of ${total} pick the same fault this second.`}>
+      {agree} of {total} model{total === 1 ? '' : 's'}
+    </Term>
+  );
+  let since = null;
+  if (held != null && isFault) since = <>confirmed <Nums>{nb(duration(held))}</Nums> ago</>;
+  else if (!isFault && of > 0) since = <><Nums>{`${hits} of ${of}${NB}s`}</Nums> {fault === 'unsure' ? 'unsure' : 'healthy'}</>;
 
   return (
     <section className="lab-verdict" aria-labelledby="lab-verdict-title">
       <div className="eyebrow row" style={{ gap: 8 }}>
-        <h2 className="eyebrow" id="lab-verdict-title" style={{ margin: 0 }}><span className="num">01</span> / Diagnosis</h2>
+        <h2 className="lab-eyebrow" id="lab-verdict-title">Diagnosis</h2>
         <Status status={status} />
       </div>
-      <p className="headline" style={TONE[status] ? { color: TONE[status] } : undefined} aria-live="polite">{engineWords(engine)}</p>
-      <p className="evidence">{evidence.join(' · ')}</p>
-      {alert?.sub && <p className="do"><span className="label">Do now</span>{alert.sub}</p>}
-      {!isFault && engine.status === 'ok' && <p className="do" style={{ color: 'var(--text-2)' }}>Nothing to do. The models and this car's own normal both read healthy.</p>}
-      {alert && (
+      <div className="lab-glow">
+        <p className="headline" style={TONE[status] ? { color: TONE[status] } : undefined} aria-live="polite">{engineWords(engine)}</p>
+        {(models || since) && <p className="evidence">{models}{models && since && ' · '}{since}</p>}
+        {alert?.sub && <p className="do">{alert.sub}</p>}
+        {!isFault && engine.status === 'ok' && <p className="do quiet">Nothing to do.</p>}
+      </div>
+      {alert && !inBanner && (
         <div className="row">
-          {!acked && <button className="btn primary" onClick={() => window.dispatchEvent(new CustomEvent('autopulse:ack', { detail: alert.raw }))}>Acknowledge</button>}
-          <button className="btn ghost" onClick={() => goTo({ page: 'drive' })}>Guidance</button>
+          {!acked.has(alert.raw) && <Hint id="acknowledge"><GButton variant="filled" onClick={() => acknowledge(alert.raw)}>Acknowledge</GButton></Hint>}
+          <Hint id="guidance"><GButton variant="clear" onClick={() => goTo({ page: 'drive' })}>Guidance</GButton></Hint>
         </div>
       )}
     </section>

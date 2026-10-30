@@ -1,6 +1,8 @@
 // Control-room building blocks (ISA-101 / High-Performance HMI, after TorqueTwin's design system):
 // priority shapes, linear gauges with a shaded normal band, band-backed sparklines, KPI and sensor tiles.
 // Grey while healthy; colour appears only with an alarm, and always with its shape and number.
+import { useId, useLayoutEffect, useRef } from 'react';
+import { placeTip, useChartHover } from './charts/useChartHover.js';
 
 export const PRIORITY = {
   1: { name: 'Critical', color: 'var(--p1)', shape: 'diamond' },
@@ -74,23 +76,71 @@ export function LinearGauge({ label, value, range, priority = null, compact = fa
   );
 }
 
-/** Trend with the normal band behind it; the trace takes the alarm colour only while an alarm points at it. */
-export function Sparkline({ values, range, priority = null, height = 40, threshold }) {
+/**
+ * Trend with the normal band behind it; the trace takes the alarm colour only while an alarm points at it.
+ * Hover (spec 5B Part D): a crosshair and dot on the nearest second and a tooltip "92 °C · −12 s"; `ago[i]` is
+ * how many seconds before now value i was read (from the history's clocks). Drawn in HTML over the stretched SVG,
+ * through refs, so a dot stays round and nothing re-renders.
+ */
+/** `hot` (with `threshold`): the stretches above the threshold in that colour (spec 5C: the deviation pill). */
+export function Sparkline({ values, range, priority = null, height = 40, threshold, ago, label = 'Trend', hot }) {
+  const clipId = `spk-hot-${useId().replace(/[^a-z0-9]/gi, '')}`;
   const v = values.filter((x) => x != null && Number.isFinite(x));
   const [lo, hi] = range.scale;
   const W = 200;
   const y = (x) => height - 2 - ((Math.min(hi, Math.max(lo, x)) - lo) / (hi - lo)) * (height - 4);
   const pts = values.map((x, i) => (x == null || !Number.isFinite(x) ? null : `${(i / Math.max(values.length - 1, 1)) * W},${y(x)}`))
     .filter(Boolean).join(' ');
+  const box = useRef(null), cross = useRef(null), dot = useRef(null), tipEl = useRef(null);
+  const n = values.length;
+  const hover = useChartHover({
+    n,
+    label: `${label}, last ${n} s. Arrow keys read the values.`,
+    pick: (px) => {
+      const w = box.current?.offsetWidth ?? 1;
+      return n ? Math.max(0, Math.min(n - 1, Math.round((px / w) * (n - 1)))) : null;
+    },
+    draw: (i) => {
+      const val = values[i];
+      if (i == null || val == null || !Number.isFinite(val)) {
+        [cross.current, dot.current].forEach((el) => el && (el.style.display = 'none'));
+        placeTip(tipEl.current, null);
+        return;
+      }
+      const w = box.current.offsetWidth;
+      const px = (i / Math.max(n - 1, 1)) * w, py = y(val);
+      cross.current.style.display = dot.current.style.display = '';
+      cross.current.style.left = `${px}px`;
+      dot.current.style.left = `${px}px`;
+      dot.current.style.top = `${py}px`;
+      const a = ago?.[i];
+      placeTip(tipEl.current, {
+        head: `${val.toFixed(range.digits ?? 1)} ${range.unit ?? ''} · ${a ? `−${a} s` : 'now'}`.replace('  ', ' '),
+      }, { x: px, y: py }, { w, h: height, side: true });
+    },
+  });
+  useLayoutEffect(() => { hover.redraw(); });
   return (
-    <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" width="100%" height={height} aria-hidden style={{ display: 'block' }}>
-      <rect x="0" y={y(range.normal[1])} width={W} height={Math.max(0, y(range.normal[0]) - y(range.normal[1]))} fill="var(--band)" />
-      {range.normal[1] < hi && <line x1="0" x2={W} y1={y(range.normal[1])} y2={y(range.normal[1])} stroke="var(--band-edge)" vectorEffect="non-scaling-stroke" />}
-      {range.normal[0] > lo && <line x1="0" x2={W} y1={y(range.normal[0])} y2={y(range.normal[0])} stroke="var(--band-edge)" vectorEffect="non-scaling-stroke" />}
-      {threshold !== undefined && <line x1="0" x2={W} y1={y(threshold)} y2={y(threshold)} stroke="var(--text-dim)" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
-      {v.length > 1 && <polyline points={pts} fill="none" stroke={priority ? PRIORITY[priority].color : 'var(--trace)'} strokeWidth="1.25"
-        vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
-    </svg>
+    <div ref={box} className="chart-hover spark" style={{ position: 'relative', height }} {...hover.props}>
+      <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" width="100%" height={height} aria-hidden style={{ display: 'block' }}>
+        <rect x="0" y={y(range.normal[1])} width={W} height={Math.max(0, y(range.normal[0]) - y(range.normal[1]))} fill="var(--band)" />
+        {range.normal[1] < hi && <line x1="0" x2={W} y1={y(range.normal[1])} y2={y(range.normal[1])} stroke="var(--band-edge)" vectorEffect="non-scaling-stroke" />}
+        {range.normal[0] > lo && <line x1="0" x2={W} y1={y(range.normal[0])} y2={y(range.normal[0])} stroke="var(--band-edge)" vectorEffect="non-scaling-stroke" />}
+        {threshold !== undefined && <line x1="0" x2={W} y1={y(threshold)} y2={y(threshold)} stroke="var(--text-dim)" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
+        {v.length > 1 && <polyline points={pts} fill="none" stroke={priority ? PRIORITY[priority].color : 'var(--trace)'} strokeWidth="1.25"
+          vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
+        {hot && threshold !== undefined && v.length > 1 && (
+          <>
+            <clipPath id={clipId}><rect x="0" y="0" width={W} height={Math.max(0, y(threshold))} /></clipPath>
+            <polyline points={pts} fill="none" stroke={hot} strokeWidth="1.75" clipPath={`url(#${clipId})`}
+              vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          </>
+        )}
+      </svg>
+      <i ref={cross} className="spark-cross" style={{ display: 'none' }} />
+      <i ref={dot} className="spark-dot" style={{ display: 'none', background: priority ? PRIORITY[priority].color : 'var(--trace)' }} />
+      <div ref={tipEl} className="chart-tip solid-glass" hidden />
+    </div>
   );
 }
 

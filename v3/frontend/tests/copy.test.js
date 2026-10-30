@@ -35,3 +35,22 @@ test('vote table takes the four clip models when they vote', () => {
   assert.equal(t.rows[0].name, 'Misfire');
   assert.deepEqual(t.rows[0].top, [true, true, true, false]);
 });
+
+import { detectorSentence } from '../src/copy/detectors.js';
+import { contextShort } from '../src/pages/lab/derive.js';
+
+test('spec 5B: the Detectors card says what both detectors mean together, in one live sentence', () => {
+  assert.equal(detectorSentence({ fault: 'knock', status: 'warning', anomaly: 2.2, threshold: 3.5 }),
+    'Knock confirmed. The sound is still within this car\'s normal range.');
+  assert.equal(detectorSentence({ fault: 'misfire', status: 'warning', anomaly: 5, threshold: 3.5 }),
+    'Misfire confirmed. The sound is outside this car\'s normal range too.');
+  assert.equal(detectorSentence({ fault: 'healthy', status: 'info', anomaly: 4.1, threshold: 3.5 }),
+    'Unusual sound for 3 s, but no known fault. That is an advisory.');
+  assert.equal(detectorSentence({ fault: 'healthy', status: 'ok', anomaly: 4.1, threshold: 3.5 }), 'Unusual sound, but no known fault yet.');
+  assert.equal(detectorSentence({ fault: 'healthy', status: 'ok', anomaly: 1, threshold: 3.5 }), 'Both read normal.');
+});
+
+test('spec 5B: the engine state in the header is short', () => {
+  assert.equal(contextShort('warm_mid'), 'Warm engine · 1,800–2,600 rpm');
+  assert.equal(contextShort('cold_idle'), 'Cold engine · under 1,000 rpm');
+});

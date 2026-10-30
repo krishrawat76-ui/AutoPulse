@@ -8,7 +8,7 @@ import LineChart from '../components/charts/LineChart.jsx';
 import { useSize } from '../components/charts/useWidth.js';
 import { AlertCard, Tabs, UnsureBanner } from '../components/ui.jsx';
 import { series, useLive } from '../live.jsx';
-import { plainAlert, plainAlerts } from '../copy/ladder.js';
+import { plainAlerts } from '../copy/ladder.js';
 
 const VIEWS = {
   coolant: { name: 'Coolant', series: [['coolant_c', 'Coolant temperature (°C)', 'var(--s1)']], hlines: [{ y: 112, label: 'Critical 112 °C' }], fmt: (v) => v.toFixed(0) },
@@ -50,8 +50,8 @@ export default function LiveDrive() {
         <div className="ld-big"><span className="label">Speed</span><b>{fmt(row.speed_kph)}</b><small>km/h</small></div>
         <div className="ld-big"><span className="label">Engine</span><b>{fmt(row.rpm)}</b><small>rpm</small></div>
         {hint && (
+          // the alarm's name is in the banner and the alert list: the driving tile is only the action, large
           <div className="ld-hint" style={{ '--c': hintTone }}>
-            <span className="label">{plainAlert(worst).title}</span>
             <b>{hint}</b>
           </div>
         )}
@@ -77,7 +77,7 @@ export default function LiveDrive() {
               series={V.series.map(([k, l, c]) => ({ id: k, label: l, color: c, x, y: series(H, k).map((y) => (y == null ? y : y * (V.scale?.[k] ?? 1))) }))} />
           ) : <div className="muted">Collecting telemetry…</div>}
         </div>
-        <div className="chart-caption">Streamed from the vehicle once a second. Dashed line: the hard limit the safety rules use.</div>
+        <div className="chart-caption">Dashed line: the hard limit the safety rules use.</div>
       </section>
 
       <section className="ld-alerts glass tl" style={{ '--i': 2 }} data-spot="drive-alerts" aria-label="Alerts and guidance">

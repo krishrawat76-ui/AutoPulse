@@ -5,7 +5,7 @@
 //            than 8 levels darker in one frame than in both the frame before and after, where those two agree
 //   hidden   the stage says the car is on screen (shot not away, opacity > 0.5) but the canvas is hidden
 // It also prints the number of composited layers (CDP LayerTree) on Signature lab.
-//   node e2e/glass-check.mjs [--base http://localhost:5173] [--out <dir>] [--inject]
+//   node e2e/glass-check.mjs [--base http://localhost:5173] [--out <dir>] [--flag noblur] [--inject]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -14,6 +14,7 @@ import sharp from 'sharp';
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
 const BASE = arg('base', 'http://localhost:5173');
 const OUT = arg('out', null);
+const FLAG = arg('flag', null);                     // a kill switch to compare against (spec 5C: noblur, noisland, nonotif)
 const INJECT = process.argv.includes('--inject');   // self-test: flash a dark 400 x 300 box once while idling (must be caught)
 const RAIL_NAME = ['Cockpit', 'Health check', 'Live drive', 'Signature lab', 'Insights', 'Evidence'];
 const BW = 180, BH = 112;            // 1440 x 900 in 8 x 8 blocks
@@ -88,7 +89,7 @@ for (const theme of ['dark', 'light']) {
   }, theme);
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
-  await page.goto(`${BASE}/dashboard?page=signatures`);
+  await page.goto(`${BASE}/dashboard?page=signatures${FLAG ? `&${FLAG}` : ''}`);
   await page.waitForTimeout(3500);
   const nLayers = await layers(cdp);
 

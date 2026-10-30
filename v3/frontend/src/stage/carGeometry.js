@@ -114,3 +114,24 @@ export function transferables(result) {
   for (const s of result.sils) t.push(s.P.buffer, s.N.buffer, s.C.buffer, s.ea.buffer, s.eb.buffer, s.f1.buffer, s.f2.buffer);
   return t;
 }
+
+/**
+ * The two front lamps' centres (the car's own coordinates), [nearest-side-first by `side` sign: -, +], each null when
+ * that side has no lamp. `pts`: the LightFront meshes' vertices (flat xyz), so a mesh merged across both lamps (the
+ * pickup's) still splits into two, and a lamp-material strip running the car's length (its blinkers) counts only where
+ * it is at the front. Only vertices in the front 30 % of the car and off the centre line by 15 % of its width count.
+ * No guess for a missing lamp (spec 5F: a glow floated beside the hatchback, which has no lamp meshes): the caller hides it.
+ */
+export function lampPair(pts, centre, size, fwd, side) {
+  const half = 0.5 * (Math.abs(fwd[0]) * size[0] + Math.abs(fwd[1]) * size[2]);
+  const wide = 0.5 * (Math.abs(side[0]) * size[0] + Math.abs(side[1]) * size[2]);
+  const sums = [[0, 0, 0, 0], [0, 0, 0, 0]];
+  for (let i = 0; i + 2 < pts.length; i += 3) {
+    const dx = pts[i] - centre[0], dz = pts[i + 2] - centre[2];
+    const f = dx * fwd[0] + dz * fwd[1], s = dx * side[0] + dz * side[1];
+    if (f < 0.7 * half || Math.abs(s) < 0.15 * wide) continue;
+    const S = sums[s < 0 ? 0 : 1];
+    S[0] += pts[i]; S[1] += pts[i + 1]; S[2] += pts[i + 2]; S[3]++;
+  }
+  return sums.map((S) => (S[3] ? [S[0] / S[3], S[1] / S[3], S[2] / S[3]] : null));
+}

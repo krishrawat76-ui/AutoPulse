@@ -55,6 +55,15 @@ export function contextWords(ctx) {
   return `${temp === 'cold' ? 'Cold engine (under 60 °C)' : 'Warm engine'} · ${BAND[band] ?? band}`;
 }
 
+const RANGE = { idle: 'under 1,000 rpm', low: '1,000–1,800 rpm', mid: '1,800–2,600 rpm', high: '2,600 rpm and up' };
+
+/** 'warm_mid' -> 'Warm engine · 1,800–2,600 rpm' (the header pill; the band's name is in its hover). */
+export function contextShort(ctx) {
+  if (!ctx) return '';
+  const [temp, band] = ctx.split('_');
+  return `${temp === 'cold' ? 'Cold engine' : 'Warm engine'} · ${RANGE[band] ?? band}`;
+}
+
 /** The engine alert's message without the trailing "Model confidence 99%." */
 export const plainMessage = (msg) => msg?.replace(/\s*Model confidence \d+%\.?\s*$/, '') ?? '';
 

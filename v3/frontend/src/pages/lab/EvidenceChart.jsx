@@ -3,10 +3,13 @@
 // rises above the band the gap is filled in the excess tone (a deviation, not an alarm colour).
 // Optional: the landing page's corner bracket around a frequency band, direct labels for harmonics or
 // orders (leader lines, nudged apart so they never overlap), and one callout on a point.
-import { useMemo, useRef } from 'react';
+// Hover (spec 5B Part D): a crosshair on the nearest bin, a dot on the live trace, and the live value against the
+// normal band in a solid-glass tooltip; focus and the arrow keys step bins.
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { scaleLinear } from 'd3-scale';
 import { area, line } from 'd3-shape';
 import { useWidth } from '../../components/charts/useWidth.js';
+import { nearestIndex, placeTip, setAttrs, useChartHover } from '../../components/charts/useChartHover.js';
 
 const M = { l: 52, r: 18, t: 34, b: 34 };
 const CORNER = 10;
@@ -58,9 +61,35 @@ export default function EvidenceChart({
   const xt = x.ticks(Math.max(3, Math.floor(W / 110)));
   const top = M.t, bottom = H - M.b;
 
+  const cross = useRef(null), dot = useRef(null), tipEl = useRef(null);
+  const fs = idx.map((i) => f[i]);
+  const unit = /^dB/.test(yUnit ?? '') ? 'dB' : '';
+  const fx = (v) => (xUnit === 'Hz' && xDomain[1] > 2000 ? `${(v / 1000).toFixed(2)} kHz` : `${Math.round(v)} ${xUnit}`);
+  const hover = useChartHover({
+    n: idx.length,
+    label: summary,
+    pick: (px) => (px < M.l - 4 || px > W - M.r + 4 ? null : nearestIndex(fs, x.invert(px))),
+    draw: (k) => {
+      const i = idx[k];
+      if (i == null) { setAttrs(cross.current, null); setAttrs(dot.current, null); placeTip(tipEl.current, null); return; }
+      const cx = x(f[i]), cy = y(live[i]);
+      setAttrs(cross.current, { x1: cx, x2: cx, y1: top, y2: bottom });
+      setAttrs(dot.current, { cx, cy });
+      const d = unit ? 1 : 2;
+      const over = base ? live[i] - upper(i) : null;
+      placeTip(tipEl.current, {
+        head: fx(f[i]),
+        rows: [{ label: 'This second', value: live[i].toFixed(d), unit },
+          ...(base ? [{ label: 'Normal', value: `${lower(i).toFixed(d)} – ${upper(i).toFixed(d)}`, unit }] : [])],
+        note: over > 0 ? `${over.toFixed(d)}${unit ? ` ${unit}` : ''} above normal` : bracket && f[i] >= bracket.x0 && f[i] <= bracket.x1 ? `inside ${bracket.label}` : undefined,
+      }, { x: cx, y: cy }, { w: W, h: H });
+    },
+  });
+  useLayoutEffect(() => { hover.redraw(); });
+
   return (
-    <div className="chart lab-ev" ref={ref}>
-      <svg width={W} height={H} role="img" aria-label={summary}>
+    <div className="chart chart-hover lab-ev" ref={ref} {...hover.props}>
+      <svg width={W} height={H} aria-hidden>
         {y.ticks(5).map((v) => (
           <g key={v}>
             <line x1={M.l} x2={W - M.r} y1={y(v)} y2={y(v)} stroke="var(--grid)" />
@@ -111,7 +140,10 @@ export default function EvidenceChart({
         {learning && (
           <text className="lab-ev__learning" x={(M.l + W - M.r) / 2} y={top + 14} textAnchor="middle">{learning}</text>
         )}
+        <line ref={cross} className="ch-cross" style={{ display: 'none' }} />
+        <circle ref={dot} r="4" className="ch-dot" fill="var(--trace)" style={{ display: 'none' }} />
       </svg>
+      <div ref={tipEl} className="chart-tip solid-glass" hidden />
     </div>
   );
 }

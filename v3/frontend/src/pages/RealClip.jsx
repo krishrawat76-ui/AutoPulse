@@ -132,7 +132,7 @@ function ClipResult({ res, src, view, setView }) {
   if (!res.n_windows) {
     return (
       <div className="panel panel-pad">
-        <div className="eyebrow">Sixth sense · diagnosis</div>
+        <div className="eyebrow">Stethoscope · diagnosis</div>
         <div style={{ fontSize: 20, fontWeight: 600, margin: '6px 0' }}>No engine sound found</div>
         <div className="note">All {res.n_dropped} windows of {src?.name} were near-silent (below −60 dBFS, or 20 dB under the clip’s own level).</div>
       </div>
@@ -178,7 +178,7 @@ function ClipResult({ res, src, view, setView }) {
 
       <div className="stack">
         <div className="panel panel-pad">
-          <div className="eyebrow">Sixth sense · diagnosis · {src?.name}</div>
+          <div className="eyebrow">Stethoscope · diagnosis · {src?.name}</div>
           <div style={{ fontSize: 22, fontWeight: 600, margin: '6px 0 4px', color: unsure ? 'var(--s4)' : undefined }}>
             {unsure ? 'Sound unclear' : FAULT_WORDS[res.verdict] || NAMES[res.verdict] || res.verdict}
           </div>
@@ -258,12 +258,12 @@ function ClipPlot({ view, d, signal = 'Block vibration' }) {
     return <LineChart height={320} xDomain={[0, 400]} markers={marks} xTitle="Hz" fmtY={(v) => v.toFixed(1)} legend={false}
       series={[{ id: 'e', label: 'Envelope spectrum (normalised)', color: 'var(--s1)', x: d.envelope.f, y: d.envelope.y, width: 1.5 }]} />;
   }
-  if (view === 'orders') return <VBars labels={d.orders.labels} values={d.orders.amp} height={300} fmt={(v) => v.toFixed(3)} />;
+  if (view === 'orders') return <VBars label="Order" labels={d.orders.labels} values={d.orders.amp} height={300} fmt={(v) => v.toFixed(3)} />;
   const dev = d.crank.dev;
   if (!dev.length) {
     return <div className="empty" style={{ minHeight: 300 }}><p className="note">A sound recording has no crank-position sensor,
       so there is no per-firing crank speed here. The misfire shows in the 0.5× order and the envelope instead.</p></div>;
   }
-  return <VBars labels={dev.map((_, k) => k + 1)} values={dev} height={300} showEvery={5} fmt={(v) => `${v.toFixed(1)} rpm`}
+  return <VBars label="Firing" labels={dev.map((_, k) => k + 1)} values={dev} height={300} showEvery={5} fmt={(v) => `${v.toFixed(1)} rpm`}
     colorOf={(v) => (v < -15 ? 'var(--critical)' : 'var(--s1)')} />;
 }

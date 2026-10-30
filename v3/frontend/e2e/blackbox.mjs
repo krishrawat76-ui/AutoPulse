@@ -42,6 +42,7 @@ await ctx.addInitScript((th) => {
         cards: pick('.main > .content:not(.leaving) .glass, .main > .content:not(.leaving) .panel, .rail'),
         chips: pick('.car-chip'),
         side: pick('.main > .content:not(.leaving) .lh-side')[0] ?? null,
+        tips: pick('.chart-tip:not([hidden]), [role="tooltip"]'),
       });
     }
     requestAnimationFrame(tick);
@@ -146,6 +147,11 @@ for (let i = 0; i < frames.length; i++) {
   const R = near(fr.t);
   const row = { i, t: fr.t, phase: phaseOf(fr.t), dark: null, soft: [], pins: null, blob: null };
   if (i > 0 && i < frames.length - 1) row.dark = darkBox(B[i - 1], B[i], B[i + 1]);
+  // a hover tooltip that appears for one frame under a moving pointer is a real dark card, not a compositing box
+  // (any tooltip rect logged within 150 ms: it can show and hide between two samples)
+  const overTip = (d) => rects.some((x) => Math.abs(x.t - fr.t) <= 0.15 && x.tips?.some(([x0, y0, w, h]) =>
+    d[0] < x0 + w + 8 && d[2] > x0 - 8 && d[1] < y0 + h + 8 && d[3] > y0 - 8));
+  if (row.dark && overTip(row.dark)) { row.tip = row.dark; row.dark = null; }
   // pins: inner ring vs outer ring
   if (R?.chips?.length) {
     const d = R.chips.map(([x, y, w, h]) => {

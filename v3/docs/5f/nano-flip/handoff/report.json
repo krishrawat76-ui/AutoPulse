@@ -1,0 +1,112 @@
+[
+ {
+  "car": "coupe",
+  "lockAt": 1.6,
+  "vsDashboard": {
+   "px": 57744,
+   "meanDiff": 0.1,
+   "over16Pct": 0.16,
+   "over32Pct": 0.05,
+   "blurredMeanDiff": 0.09,
+   "blurredOver16Pct": 0
+  },
+  "vsAfterHandoff": {
+   "px": 57744,
+   "meanDiff": 0.1,
+   "over16Pct": 0.16,
+   "over32Pct": 0.05,
+   "blurredMeanDiff": 0.09,
+   "blurredOver16Pct": 0
+  },
+  "stillInHud": true,
+  "errors": 0
+ },
+ {
+  "car": "sedan",
+  "lockAt": 2.199,
+  "vsDashboard": {
+   "px": 54435,
+   "meanDiff": 0.1,
+   "over16Pct": 0.16,
+   "over32Pct": 0.05,
+   "blurredMeanDiff": 0.08,
+   "blurredOver16Pct": 0
+  },
+  "vsAfterHandoff": {
+   "px": 54435,
+   "meanDiff": 0.1,
+   "over16Pct": 0.16,
+   "over32Pct": 0.05,
+   "blurredMeanDiff": 0.08,
+   "blurredOver16Pct": 0
+  },
+  "stillInHud": true,
+  "errors": 0
+ },
+ {
+  "car": "suv",
+  "lockAt": 2.199,
+  "vsDashboard": {
+   "px": 65781,
+   "meanDiff": 0.14,
+   "over16Pct": 0.19,
+   "over32Pct": 0.04,
+   "blurredMeanDiff": 0.1,
+   "blurredOver16Pct": 0
+  },
+  "vsAfterHandoff": {
+   "px": 65781,
+   "meanDiff": 0.14,
+   "over16Pct": 0.19,
+   "over32Pct": 0.04,
+   "blurredMeanDiff": 0.1,
+   "blurredOver16Pct": 0
+  },
+  "stillInHud": true,
+  "errors": 0
+ },
+ {
+  "car": "pickup",
+  "lockAt": 2.199,
+  "vsDashboard": {
+   "px": 50844,
+   "meanDiff": 0.04,
+   "over16Pct": 0.09,
+   "over32Pct": 0.01,
+   "blurredMeanDiff": 0.03,
+   "blurredOver16Pct": 0
+  },
+  "vsAfterHandoff": {
+   "px": 50844,
+   "meanDiff": 0.04,
+   "over16Pct": 0.09,
+   "over32Pct": 0.01,
+   "blurredMeanDiff": 0.03,
+   "blurredOver16Pct": 0
+  },
+  "stillInHud": true,
+  "errors": 0
+ },
+ {
+  "car": "hatchback",
+  "lockAt": 2.199,
+  "vsDashboard": {
+   "px": 46508,
+   "meanDiff": 0.06,
+   "over16Pct": 0.12,
+   "over32Pct": 0.08,
+   "blurredMeanDiff": 0.05,
+   "blurredOver16Pct": 0
+  },
+  "vsAfterHandoff": {
+   "px": 46508,
+   "meanDiff": 0.06,
+   "over16Pct": 0.12,
+   "over32Pct": 0.08,
+   "blurredMeanDiff": 0.05,
+   "blurredOver16Pct": 0
+  },
+  "stillInHud": true,
+  "errors": 0
+ }
+]

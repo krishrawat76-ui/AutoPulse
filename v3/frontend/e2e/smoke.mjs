@@ -96,7 +96,7 @@ await step('Signature lab · Live engine verdict + detectors', async () => {
 
 async function openAudio(which) {
   await go('signatures');
-  await page.getByRole('tab', { name: /engine audio|sixth sense/i }).click();
+  await page.getByRole('tab', { name: /engine audio|stethoscope/i }).click();
   await page.getByRole('tab', { name: which === 'mic' ? /live microphone|listen/i : /clip|upload a clip/i }).first().click();
   await page.waitForTimeout(400);
 }
@@ -132,13 +132,13 @@ await step('Engine audio · live microphone classifies', async () => {
 });
 
 if (process.argv.includes('--v4')) {
-  await step('Activate sixth sense opens Sixth sense and listens', async () => {
+  await step('The Stethoscope pill opens Stethoscope and listens', async () => {
     await go('overview');
     const res = api(page, '/api/live-audio/analyze', 'POST', 30000);
-    await page.getByRole('button', { name: /activate sixth sense/i }).click();
+    await page.getByRole('button', { name: /^stethoscope$/i }).click();
     const r = await res;
     ok(r.ok(), `HTTP ${r.status()}`);
-    ok(await page.getByRole('tab', { name: /sixth sense/i }).getAttribute('aria-selected') === 'true', 'Sixth sense tab not selected');
+    ok(await page.getByRole('tab', { name: /stethoscope/i }).getAttribute('aria-selected') === 'true', 'Stethoscope tab not selected');
     await page.getByRole('button', { name: /stop microphone/i }).click().catch(() => {});
   });
 }
