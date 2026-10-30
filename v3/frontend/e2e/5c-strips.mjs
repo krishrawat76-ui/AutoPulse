@@ -2,6 +2,7 @@
 // running animation at that time, so a strip shows the motion exactly. The live socket is mocked (mock-live.mjs).
 //   PW_CHROMIUM=/opt/pw-browsers/chromium timeout 120 node e2e/5c-strips.mjs [--theme dark|light] [--out ../docs/5c]
 // notify-enter-<theme>.png  the notification card at 0, 60, 120, 200, 300, 450 ms (grows out of the bell)
+// notify-morph-<in|out>-<theme>.png  close-ups around the bell: the container is the button's box at the bell and morphs into the card, and back
 // notify-compare-<enter|exit>-<theme>.png  the same, over the iPad reference strips
 // notify-exit-<theme>.png   and folding back into it at 0, 90, 180, 270, 360, 450 ms (the exit is the enter played backwards)
 // island-<id>-<theme>.png   a header pill expanding at 0, 80, 160, 240, 360 ms (the row: the neighbours moving)
@@ -74,6 +75,34 @@ const NOTIFY_CLIP = { x: 560, y: 0, width: 880, height: 190 };
     tiles.push(await tile(t, NOTIFY_CLIP));
   }
   await sheet(`notify-exit-${THEME}.png`, tiles, 3);
+}
+await settle();
+
+// ---- close-ups of the morph around the bell: the container is the button's box at the bell and grows into the card (and back)
+const MORPH_CLIP = { x: 940, y: 0, width: 500, height: 150 };
+{
+  const tiles = [];
+  for (const t of [0, 20, 40, 60, 90, 120, 160, 200]) {
+    await settle();
+    await page.evaluate(() => window.__notify('warning', 'Low tyre · front-left', 'Inflate at the next stop.'));
+    await hasAnims();
+    await page.evaluate((ms) => window.__notifySeek(ms), t);
+    await page.waitForTimeout(100);
+    tiles.push(await tile(t, MORPH_CLIP));
+  }
+  await sheet(`notify-morph-in-${THEME}.png`, tiles, 2);
+  const out = [];
+  for (const t of [240, 300, 340, 380, 410, 430, 445, 450]) {
+    await settle();
+    await page.evaluate(() => window.__notify('critical', 'Puncture · front-left tyre', 'Slow down. Stop safely.'));
+    await page.waitForSelector('.nt-card'); await page.waitForTimeout(800);
+    await page.evaluate(() => window.__notify.close());
+    await hasAnims();
+    await page.evaluate((ms) => window.__notifySeek(ms), t);
+    await page.waitForTimeout(100);
+    out.push(await tile(t, MORPH_CLIP));
+  }
+  await sheet(`notify-morph-out-${THEME}.png`, out, 2);
 }
 await settle();
 

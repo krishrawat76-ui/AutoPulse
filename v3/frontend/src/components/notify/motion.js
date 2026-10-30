@@ -1,16 +1,21 @@
 // The notification card's motion (spec 5C §5a/b, reshaped in 5H to match the iPad reference), as pure functions that
 // return Web Animations keyframes, so the node tests can check the numbers.
 //
-//   enter  450 ms  a small blurred pill at the bell (scale .12) grows and slides down and across, along one smooth curve, to
-//                  the top centre of the page. Fastest at the bell, then slowing gradually (an ease-out on the distance
-//                  travelled, so the speed on screen falls from the first frame). No bounce. The glass is visible from the first frames; its
-//                  blur clears as it grows; the text sharpens last.
-//   exit   250 ms  it shrinks to .9 and lifts a little while it starts to fade, then collapses into the bell along the same
-//                  curve: slowest at the card, quickening all the way into the bell (an ease-in on the distance). The blur only comes with the collapse (never a blur-out in place).
+// The glass container MORPHS between the bell button and the card (like the Dynamic Island): at the bell it is exactly the
+// button's box and shape (a small circle); on the way in it grows, in width and in height separately, into the card's wide
+// rounded rectangle while it travels along one smooth curve; on the way out it shrinks back into the button. Its corner radius
+// is corrected for the stretch, so a stretched surface never smears.
+//
+//   enter  450 ms  from the button, down and across to the top centre of the page. Fastest at the bell, then slowing gradually
+//                  (an ease-out on the distance travelled, so the speed on screen falls from the first frame, and the last third
+//                  still glides). No bounce. The blur clears as it grows; the text sharpens last.
+//   exit   450 ms  the enter played backwards: the container shrinks to .9 and lifts a little while it starts to fade, then
+//                  collapses into the button along the same curve, slowest at the card and quickening gradually, never faster
+//                  than the enter's first moments.
 //
 // Three layers are animated apart, because an element with a filter or an opacity below 1 stops its descendants'
-// backdrop blur from seeing the page: the card moves (transform only), the glass surface fades and un-blurs itself (its own
-// backdrop-filter keeps working), and the text has its own entrance.
+// backdrop blur from seeing the page: the card moves (translate only), the glass surface changes shape, fades and un-blurs
+// itself (its own backdrop-filter keeps working), and the text has its own entrance.
 
 /** CSS cubic-bezier(x1, y1, x2, y2) as a function of progress x in 0..1 (bisection: slow-start curves need no Newton). */
 export function cubicBezier(x1, y1, x2, y2) {
@@ -32,11 +37,11 @@ export const ENTER_EASE = [0.25, 0.45, 0.65, 1];
 export const enterEase = cubicBezier(...ENTER_EASE);
 /** The exit is the enter in reverse: q (how far along the curve it still is, 1 at the card, 0 at the bell) at progress p. */
 export const exitProgress = (p) => enterEase(1 - p);
-export const S0 = 0.12;           // the card starts at this scale, at the bell
-export const BLUR0 = 12;          // px: how blurred the little pill is at the bell
+export const BLUR0 = 4;           // px: how soft the glass is while it is still the size of the button (the circle must still read)
 export const R_REST = 22;         // px: the card's corner radius at rest
 export const BODY_AT = 120, BODY_MS = 200, BODY_BLUR = 6;   // the text sharpens last
-export const FADE_IN = 0.14;      // the glass is fully opaque after this share of the enter (about 65 ms)
+export const OPACITY0 = 0.75;     // the container is already there, on the button, from the first frame
+export const FADE_IN = 0.1;       // ... and fully opaque after this share of the enter (about 45 ms)
 export const BLUR_CURVE = 1.5;    // the blur clears faster than the card grows, so the moving shape reads early
 export const HOLD_SCALE = 0.9;    // the exit first shrinks to this, and lifts
 export const HOLD_AT = 0.3;       // ... over this share of the exit
@@ -76,40 +81,60 @@ export function arcPath(a, b) {
 const N = 30;   // keyframes: the easing is baked in, the segments are linear
 const smooth = (t) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 
-/** `geom`: { a: bell centre, b: card's resting centre (both viewport px), h: the card's height }. q: 0 = at the bell, 1 = at rest. */
-function place(geom, P, q, scale, lift = 0) {
+/**
+ * `geom`: { a: the bell button's centre, b: the card's resting centre (both viewport px), w, h: the card's size, bw, bh: the bell
+ * button's size }. q: 0 = at the bell, 1 = at rest.
+ */
+function place(geom, P, q, lift = 0) {
   P = P(q);
-  return `translate(${(P.x - geom.b.x).toFixed(2)}px, ${(P.y - geom.b.y + lift).toFixed(2)}px) scale(${scale.toFixed(4)})`;
+  return `translate(${(P.x - geom.b.x).toFixed(2)}px, ${(P.y - geom.b.y + lift).toFixed(2)}px)`;
 }
 
-/** The surface's corner radius in its own (unscaled) pixels: fully round at the bell, R_REST at rest. */
-export const radiusAt = (q, h) => `${(h / 2 + (R_REST - h / 2) * q).toFixed(2)}px`;
+/**
+ * The glass container's box between the button (k = 0) and the card (k = 1), scaled by `cap`: the transform that stretches the
+ * card-sized surface into it (about its centre; the surface's origin is its top-left corner) and the corner radius that is 22 px
+ * on screen at rest and half the button's side (a circle) at the button, corrected per axis for the stretch.
+ */
+export function morph(geom, k, cap = 1) {
+  const fx = geom.bw / geom.w, fy = geom.bh / geom.h;
+  const sx = fx + (cap - fx) * k, sy = fy + (cap - fy) * k;
+  const r = Math.min(geom.bw, geom.bh) / 2, rv = r + (R_REST * cap - r) * k;
+  const tx = (geom.w / 2 * (1 - sx)).toFixed(2), ty = (geom.h / 2 * (1 - sy)).toFixed(2);
+  return {
+    transform: `translate(${tx}px, ${ty}px) scale(${sx.toFixed(5)}, ${sy.toFixed(5)})`,
+    borderRadius: `${(rv / sx).toFixed(2)}px / ${(rv / sy).toFixed(2)}px`,
+    // the same box as a clip for the text (it is full size and is revealed by the container, never poking out of it)
+    clip: `inset(${ty}px ${tx}px ${ty}px ${tx}px round ${rv.toFixed(2)}px)`,
+  };
+}
 
 export function enterFrames(geom) {
-  const card = [], bg = [], walk = arcPath(geom.a, geom.b);
+  const card = [], bg = [], clip = [], walk = arcPath(geom.a, geom.b);
   for (let i = 0; i <= N; i++) {
-    const p = i / N, q = enterEase(p);
-    card.push({ offset: p, transform: place(geom, walk, q, S0 + (1 - S0) * q) });
-    bg.push({ offset: p, opacity: +Math.min(1, p / FADE_IN).toFixed(3), filter: `blur(${(BLUR0 * (1 - q) ** BLUR_CURVE).toFixed(2)}px)`, borderRadius: radiusAt(q, geom.h) });
+    const p = i / N, q = enterEase(p), m = morph(geom, q);
+    card.push({ offset: p, transform: place(geom, walk, q) });
+    bg.push({ offset: p, transform: m.transform, borderRadius: m.borderRadius, opacity: +(OPACITY0 + (1 - OPACITY0) * Math.min(1, p / FADE_IN)).toFixed(3), filter: `blur(${(BLUR0 * (1 - q) ** BLUR_CURVE).toFixed(2)}px)` });
+    clip.push({ offset: p, clipPath: m.clip });
   }
-  return { card, bg, duration: ENTER_MS };
+  return { card, bg, clip, duration: ENTER_MS };
 }
 
-/** The scale on the way out: .9 first (with the lift), then down to S0 as it follows the path into the bell. */
-export function exitScale(p) {
-  if (p <= HOLD_AT) return 1 - (1 - HOLD_SCALE) * smooth(p / HOLD_AT);
-  const q = exitProgress(p), q0 = exitProgress(HOLD_AT);
-  return S0 + (HOLD_SCALE - S0) * (q / q0);
+/** The container's size on the way out: .9 first (with the lift), then from .9 down into the button as it follows the curve. */
+export function exitCap(p) {
+  return p <= HOLD_AT ? 1 - (1 - HOLD_SCALE) * smooth(p / HOLD_AT) : HOLD_SCALE;
 }
 
 export function exitFrames(geom) {
   const card = [], bg = [], body = [], walk = arcPath(geom.a, geom.b);
+  const q0 = exitProgress(HOLD_AT);
   for (let i = 0; i <= N; i++) {
     const p = i / N, q = exitProgress(p);
     const lift = -LIFT * smooth(p / HOLD_AT) * q;       // up first, then the path takes over
-    card.push({ offset: p, transform: place(geom, walk, q, exitScale(p), lift) });
-    bg.push({ offset: p, opacity: +(1 - Math.pow(p, 3.4)).toFixed(3), filter: `blur(${(BLUR0 * (1 - q) ** 2).toFixed(2)}px)`, borderRadius: radiusAt(q, geom.h) });
-    body.push({ offset: p, opacity: +(1 - smooth((p - 0.1) / 0.6)).toFixed(3) });
+    card.push({ offset: p, transform: place(geom, walk, q, lift) });
+    const m = morph(geom, p <= HOLD_AT ? 1 : q / q0, exitCap(p));
+    bg.push({ offset: p, transform: m.transform, borderRadius: m.borderRadius, opacity: +(1 - Math.pow(p, 5)).toFixed(3),            // visible until it lands on the button
+      filter: `blur(${(BLUR0 * (1 - q) ** 2).toFixed(2)}px)` });
+    body.push({ offset: p, opacity: +(1 - smooth((p - 0.1) / 0.6)).toFixed(3), clipPath: m.clip });
   }
   return { card, bg, body, duration: EXIT_MS };
 }
