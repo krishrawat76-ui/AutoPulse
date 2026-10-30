@@ -69,3 +69,13 @@ export function hudParts(latest, zones = {}) {
   }
   return parts.map((p) => ({ ...p, faulty: isFaulty(p.status), text: `${p.name}${p.sep}${p.value}` }));
 }
+
+/**
+ * The short version's two (spec 5F §3: brackets on the faulty part plus one other): the worst faulty part (none: the
+ * engine) and the first of the others in the usual order; kept in that order.
+ */
+export function shortParts(parts) {
+  const worst = parts.reduce((m, p) => (sev(p.status) > sev(m?.status) && p.faulty ? p : m), null) ?? parts[0];
+  const other = parts.find((p) => p !== worst);
+  return parts.filter((p) => p === worst || p === other);
+}

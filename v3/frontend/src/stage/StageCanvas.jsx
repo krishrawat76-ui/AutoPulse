@@ -10,8 +10,9 @@ import { abortScene, applyLayers, buildCar, clipCar, disposeCar, geometryOf, loa
 import { createIntro } from '../intro/introScene.js';
 import { createIgnition } from '../intro/ignition/scene.js';
 import { applyMatch, matchFootprint, poseInCar, poseInWorld } from '../intro/ignition/footprint.js';
-import { DISSOLVE, HUD, HUD_MIDDLE, assembleAt, fogLevel, holdAt as lockHold, hudH, hudW, lampGlow, lockAtOf, lockDrift, orbitAt, scanU,
-  swingAt } from '../intro/ignition/hud.js';
+import { DISSOLVE, HUD, HUD_MIDDLE, HUD_SHORT, SHORT_RATE, assembleAt, fogLevel, holdAt as lockHold, hudH, hudW, lampGlow, lockAtOf,
+  lockDrift, orbitAt, scanU, swingAt } from '../intro/ignition/hud.js';
+import { clearPreload } from '../intro/ignition/nano/preload.js';
 import { BASE_RATE, createClock, targetRate } from '../intro/ignition/nano/clock.js';
 import { DEBUG } from '../lib/debugFlags.js';
 import { MAX_DPR } from '../lib/engine.js';
@@ -22,6 +23,14 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 const NO_CAR_START = /[?&]page=(drive|insights|evidence)(&|$)/.test(location.search);
 const SHOT_KEY = (s) => `${s.shot}:${s.zone ?? ''}`;
 /** The HUD's parts' size (m, the x-ray model's scale): its brackets fit round them (spec 5F §2). */
+/**
+ * Add-on 2 §9, the performance fallback: an average frame over this (ms) for a whole second of the transform drops the
+ * cubes for the rest of the run (the scan line finishes the swap). Dev ?nanoFallbackAt=0.6 forces it at that wave time.
+ */
+const SLOW_FRAME = 22, CAP_FRAME = 50;
+const FALLBACK_AT = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('nanoFallbackAt')) || null : null;
+/** The cross-fades into the cockpit (spec 5F §3): Skip 0.25 s, reduced motion 0.3 s. */
+const FADE_SKIP = 250, FADE_REDUCED = 300;
 /** How much further round the assemble swing takes the camera than the lock-on left it (rad, the turntable's way). */
 const SWING_TURN = 0.25;
 const ZONE_R = { engine: 0.42, cooling: 0.3, fuel: 0.24, battery: 0.2, tyre: 0.36 };
@@ -326,7 +335,9 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     if (floor.current) { const g = floor.current.group; g.position.copy(root.position); g.quaternion.copy(root.quaternion); g.scale.copy(root.scale); }
     xrayPlane.normal.set(F.fwd[0], 0, F.fwd[1]);
     xrayPlane.constant = -1e4;                          // keeps fwd . p >= 1e4: nothing, until the scan moves it
-    clipCar(cur.built, [xrayPlane]);
+    // with a nano plan the x-ray is never clipped (the reveal grid shows it), so it is compiled now as it will be drawn
+    // (unclipping it when the flip starts recompiled every one of its materials mid-flip)
+    clipCar(cur.built, I.ctl.hasNano() ? null : [xrayPlane]);
     // half its length along the car's axis, in the world (the scan has to start ahead of the longer of the two cars)
     const { min, max } = cur.geo.box;
     const len = Math.abs(cur.geo.fwd[0]) * (max[0] - min[0]) + Math.abs(cur.geo.fwd[1]) * (max[2] - min[2]);
@@ -349,9 +360,9 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
   function tickClock(I, S, now) {
     if (S.noHud) return null;
     // look-dev ?state=lock|dissolve|assemble|verdict: the middle of that beat, once the plan says where the lock-on starts
-    if (S.hudBeat && S.hudT == null) S.hudT = hudW(HUD_MIDDLE[S.hudBeat], I.lockAt) / BASE_RATE;
+    if (S.hudBeat && S.hudT == null) S.hudT = hudW(HUD_MIDDLE[S.hudBeat], I.lockAt, I.base) / I.base;
     if (S.hudT != null) {
-      I.clock ??= createClock();
+      I.clock ??= createClock({ base: I.base });
       return I.clock.seek(S.hudT, S.nanoRate ?? 1);
     }
     if (!S.hud) return null;
@@ -363,15 +374,15 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
       const rest = (S.hud.t0 + S.nanoSlow - now) / 1000;
       if (rest > 0) { ready = false; left = Math.max(left, rest); }
     }
-    // (the designed time left is on the wave clock; at the base pace it takes 1 / BASE_RATE as long in real seconds)
+    // (the designed time left is on the wave clock; at the run's pace it takes 1 / I.base as long in real seconds)
     if (!I.clock) {
-      I.clock = createClock({ r: S.nanoRate ?? targetRate(holdAt / BASE_RATE, ready ? 0 : left) });
+      I.clock = createClock({ base: I.base, r: S.nanoRate ?? targetRate(holdAt / I.base, ready ? 0 : left) });
       I.clockLast = now;
     }
     const c = I.clock;
     const dt = Math.min(0.1, Math.max(0, (now - I.clockLast) / 1000));
     I.clockLast = now;
-    c.step(dt, S.nanoRate ?? targetRate((holdAt - c.W) / BASE_RATE, ready ? 0 : left), ready ? null : holdAt);
+    c.step(dt, S.nanoRate ?? targetRate((holdAt - c.W) / I.base, ready ? 0 : left), ready ? null : holdAt);
     // the hold: its time, and how far it has eased in (out again once loading is done)
     if (c.holding) S.holdSince ??= now; else S.holdSince = null;
     S.drift = S.holdSince != null ? (now - S.holdSince) / 1000 : S.drift ?? 0;
@@ -404,15 +415,20 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
       I.ctl.nanoAt(null);
       return;
     }
-    const A = assembleAt(I.lockAt);
-    if (I.ctl.hasNano() && !S.scanFallback) {
+    const A = assembleAt(I.lockAt, I.base, I.T);
+    if (I.ctl.hasNano()) {
       // the cubes turn, the paint goes under them, the x-ray shows through their glass as they land (reveal.js); from the
-      // assemble on they dissolve and the whole x-ray shows (force)
+      // assemble on they dissolve and the whole x-ray shows (force). The performance fallback (S.scanFallback) drops the
+      // cubes: the paint still goes and the x-ray still shows on the plan's times, and the scan line sweeps the rest of the
+      // car from about where the wave was, taking whatever paint is left behind it
       if (!I.nanoOn) { clipCar(built, null); I.ctl.setMaskXray(built.root); I.nanoOn = true; }
-      I.ctl.scan(null);
-      const hold = Math.max(S.driftK ?? 0, h != null ? lockHold(h) : 0);
+      const fb = S.scanFallback;
+      I.ctl.scan(fb ? fb.u0 + (1 - fb.u0) * scanU(ht - fb.at) : null, I.xray.half);
+      I.ctl.nanoCubes(!fb);
+      const hold = fb ? 0 : Math.max(S.driftK ?? 0, h != null ? lockHold(h) : 0);
       I.ctl.nanoDissolve(A, DISSOLVE);
       I.ctl.nanoAt(clk, W, H, S.colors?.tube, faultyZones(), hold, (S.drift ?? 0) + Math.max(0, h ?? 0), ht >= A);
+      I.ctl.hidePaint(ht >= A);
       camera.getWorldPosition(camWorld);
       built.silhouettes.forEach((sil) => sil.update(camWorld));
       applyLayers(built, 0, 1, pulseNow());
@@ -534,6 +550,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     clipCar(cur.built, null);
     unplaceXray(cur);
     resetFloor();
+    clearPreload();
     setIntroOn(false);
     S.emit?.('handed');
   }
@@ -541,14 +558,21 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
   /** One frame of spec 5A's ignition intro. Returns true while it owns the frame. */
   function ignitionFrame(now, W, H, cur, ctx) {
     const S = store.intro;
-    if (S.skip && !S.skipped) { S.skipped = true; finishIntro(now, ctx, cur, true); return false; }
+    // Skip (spec 5F §3): a 0.25 s cross-fade from the frame on screen to the cockpit (straight away once handed over)
+    if (S.skip && !S.skipped && (intro.current?.handed || !intro.current || fadeOut(S, FADE_SKIP))) {
+      S.skipped = true; finishIntro(now, ctx, cur, true); return false;
+    }
     floor.current?.set(0);
     if (!cur) return true;                             // no car known yet (or none paired): the room alone
     let I = intro.current;
     if (!I) {
       // spec 5D: the intro always shows our coupé; the paired car's geometry only frames the room until it's in
       const ctlr = createIgnition({ gl, scene, camera, geo: cur.geo, type: cur.type });
-      I = intro.current = { ctl: ctlr, mode: 'ignition', start: now, ready: false };
+      // the short version (a second visit in the tab, spec 5F §3): the plan at 2x its designed pace, the lock-on and a
+      // quick assemble; else the default pace (Krish's calmer 4 s) and the whole HUD
+      I = intro.current = { ctl: ctlr, mode: 'ignition', start: now, ready: false,
+        base: S.short ? SHORT_RATE : BASE_RATE, T: S.short ? HUD_SHORT : HUD };
+      S.hudPlan = I.T;
       I.compiled = ctlr.ready
         .then(() => {
           // spec 5F: the x-ray car is placed in the coupé's footprint (clipped away) and compiled now, with its clipping
@@ -559,6 +583,15 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
         .then(() => (gl.compileAsync ? gl.compileAsync(scene, camera) : gl.compile(scene, camera)))
         .then(() => ctlr.compileNano())
         .then(() => ctlr.compileDashboard())
+        .then(() => {
+          // first draws and uploads now, not on the flip's first frame or the swing's (scene.js warm)
+          const c = cars.current[cars.current.length - 1];
+          const size = gl.getSize(new THREE.Vector2());
+          ctlr.warm(size.x, size.y, (on) => {
+            if (c) { c.built.root.visible = on; if (on) applyLayers(c.built, 0, 1, 0.5); }
+            floor.current?.set(on ? 1 : 0);
+          });
+        })
         .then(() => { I.ready = true; S.emit?.('ready'); }, (e) => { console.warn('ignition model failed to load', e); I.failed = true; });
       ctlr.setSize(W, H);
       setIntroOn(true);
@@ -566,33 +599,40 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     // after the hand-off the dashboard draws; the HUD's clock runs on for the verdict, then the intro is done
     if (I.handed) {
       const clk = tickClock(I, S, now);
-      S.hudH = clk ? hudH(clk.W, I.lockAt) : HUD.end;
+      S.hudH = clk ? hudH(clk.W, I.lockAt, I.base) : I.T.end;
       writeAnchors(S, cur, null, W, H);
       S.hudTick?.();
-      if (S.hudH >= HUD.end) finishIntro(now, ctx, cur, false);
+      if (S.hudH >= I.T.end) finishIntro(now, ctx, cur, false);
       return false;
     }
+    // reduced motion (spec 5F §3): the eyes fade on where the car stands, then a 0.3 s cross-fade to the cockpit; no
+    // cubes, no camera travel, no HUD
+    if (S.reduced && I.ready && I.ctl.rolled()) {
+      S.reducedAt ??= now;
+      if (now - S.reducedAt > 300 && fadeOut(S, FADE_REDUCED)) { finishIntro(now, ctx, cur, false); return false; }
+    }
     // the HUD starts the moment the roll-in stops; from then on one clock (the nano clock's W) times everything
-    if (!S.noHud && S.hud == null && S.hudT == null && I.ctl.rolled()) { S.hud = { t0: now }; S.emit?.('hud'); }
-    const nano = I.ctl.hasNano() && !S.scanFallback;
+    if (!S.noHud && !S.reduced && S.hud == null && S.hudT == null && I.ctl.rolled()) { S.hud = { t0: now }; S.emit?.('hud'); }
+    const nano = I.ctl.hasNano();
     I.holdAt = I.ctl.nanoHoldAt?.() ?? 1.6;
     I.lockAt = lockAtOf(I.holdAt, nano);                 // the lock-on: after the landings (else after the scan line)
     const clk = I.ready ? tickClock(I, S, now) : null;
     const ht0 = clk ? clk.W : null;
-    const h = ht0 == null ? null : hudH(ht0, I.lockAt);
+    if (nano && ht0 != null && ht0 < I.lockAt) watchFrames(I, S, now, ht0);
+    const h = ht0 == null ? null : hudH(ht0, I.lockAt, I.base);
     S.hudH = h;                                          // the overlay's clock (Hud.jsx)
     S.fog = ht0 == null ? 1 : fogLevel(ht0);            // the fog platform fades away as the flip goes (0 by 1.4 s)
     // the nano flip's orbit: front-on -> three-quarter over 0.10-1.80 s (add-on 2 §8), ease-in-out; through the lock-on
     // a little further round
     S.orbitK = ht0 != null && nano ? orbitAt(ht0) : undefined;
-    S.lockDrift = h != null && nano ? lockDrift(h) : 0;
-    if (h != null && h >= HUD.verdict[0] && I.xray) {
+    S.lockDrift = h != null && nano ? lockDrift(h, I.T) : 0;
+    if (h != null && h >= I.T.verdict[0] && I.xray) {
       handIgnition(I, S, cur, ctx, now, W, H);
       return false;
     }
     const r = I.ctl.update(now, W, H, S);
     S.swingSx = r.sx; S.swingSy = r.sy;
-    const u = h != null && I.xray ? swingAt(h) : 0;
+    const u = h != null && I.xray ? swingAt(h, I.T) : 0;
     if (u > 0) swingFrame(I, S, ctx, W, H, u);
     else {
       camera.position.copy(r.pos);
@@ -612,12 +652,55 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     return true;
   }
 
+  /**
+   * The performance fallback's watch (add-on 2 §9): the frame times over the last second of the transform; their average
+   * over SLOW_FRAME ms drops the cubes for the rest of the run (look-dev seeks never trigger it).
+   */
+  function watchFrames(I, S, now, W) {
+    if (S.scanFallback) return;
+    const fall = () => {
+      // the scan picks up about where the wave had got to (nose -> tail), so the rest of the swap still sweeps
+      S.scanFallback = { at: W, u0: Math.min(0.9, Math.max(0, (W - 0.05) / 1.1)) };
+      S.emit?.('fallback');
+      if (import.meta.env.DEV) console.info('[ignition] slow frames: the scan line finishes the swap', JSON.stringify(S.scanFallback));
+    };
+    if (FALLBACK_AT != null) { if (W >= FALLBACK_AT) fall(); return; }
+    if (S.hudT != null) return;
+    const f = (I.frames ??= { last: now, list: [] });
+    const dt = now - f.last;
+    f.last = now;
+    if (dt <= 0 || dt > 1000) return;                  // a tab that was hidden is not a slow frame
+    // one long frame (the snapshots at the start, a compile, a GC) counts as at most CAP_FRAME: the fallback is for a
+    // device that is slow all through a second, not for a single stall
+    f.list.push([now, Math.min(dt, CAP_FRAME)]);
+    while (f.list.length && now - f.list[0][0] > 1000) f.list.shift();
+    const span = f.list.length ? now - f.list[0][0] + f.list[0][1] : 0;
+    if (span < 1000) return;
+    const avg = f.list.reduce((a, x) => a + x[1], 0) / f.list.length;
+    if (avg > SLOW_FRAME) fall();
+  }
+
+  /**
+   * A cross-fade into the cockpit (spec 5F §3): asks the intro's renderer for a picture of the frame it draws next
+   * (IntroRender); returns true once it has one on screen, fading out over `ms` above everything while the cockpit is cut
+   * in underneath. Without an intro drawing (nothing to fade from) it's true at once.
+   */
+  function fadeOut(S, ms) {
+    const I = intro.current;
+    if (!I || I.disposed || I.start == null) return true;
+    if (S.faded) return true;
+    S.fadeWanted = ms;
+    return false;
+  }
+
   /** An intro out of the scene now; its materials are freed once gl.compileAsync is done with them (disposing them
    *  mid-compile throws inside three: "reading 'isReady'"). I.compiled also settles if the model fails to load. */
   function releaseIntro(I) {
     I.disposed = true;
     I.ctl.detach();
-    I.compiled.finally(() => I.ctl.dispose());
+    // freed when the page is idle (a frame of its own at the hand-off otherwise), within a second at the latest
+    const free = () => I.ctl.dispose();
+    I.compiled.finally(() => (window.requestIdleCallback ? requestIdleCallback(free, { timeout: 1000 }) : setTimeout(free, 0)));
   }
 
   function finishIntro(now, ctx, cur, skipped) {
@@ -626,6 +709,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     if (I && !I.disposed) releaseIntro(I);
     if (cur) { clipCar(cur.built, null); unplaceXray(cur); }
     resetFloor();
+    clearPreload();                                     // the plan and an unused atlas go with the intro
     intro.current = null;
     setIntroOn(false);
     if ((!I || !I.handed) && ctx.geo) {               // skipped (or never started): cut straight to the Cockpit
@@ -640,17 +724,42 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     S.emit(skipped ? 'skipped' : 'done');
   }
 
-  return introOn ? <IntroRender intro={intro} /> : null;
+  return introOn ? <IntroRender intro={intro} store={store} /> : null;
 }
 
 /** While the intro plays, it renders through its own composer (bloom). A priority above 0 replaces r3f's render. */
-function IntroRender({ intro }) {
+function IntroRender({ intro, store }) {
   useFrame((state, dt) => {
     const I = intro.current;
-    if (I && !I.disposed && I.start != null) I.ctl.render(dt);
-    else state.gl.render(state.scene, state.camera);
+    if (I && !I.disposed && I.start != null) {
+      I.ctl.render(dt);
+      // a cross-fade asked for (fadeOut): the frame just drawn, as a picture over everything, fading out
+      const S = store.intro;
+      if (S?.fadeWanted && !S.faded) { fadePicture(state.gl.domElement, S.fadeWanted); S.faded = true; }
+    } else state.gl.render(state.scene, state.camera);
   }, 1);
   return null;
+}
+
+/**
+ * The cross-fade's picture: the canvas as it is right now (read in the same task it was drawn in), on the intro room's
+ * black, fixed over the whole page, fading to nothing over `ms`, then gone.
+ */
+function fadePicture(canvas, ms) {
+  const c = document.createElement('canvas');
+  c.width = canvas.width;
+  c.height = canvas.height;
+  const x = c.getContext('2d');
+  x.fillStyle = '#020203';
+  x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(canvas, 0, 0);
+  c.setAttribute('aria-hidden', 'true');
+  c.className = 'ign-fade';
+  Object.assign(c.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '9600', pointerEvents: 'none',
+    transition: `opacity ${ms}ms ease`, opacity: '1' });
+  document.body.appendChild(c);
+  requestAnimationFrame(() => requestAnimationFrame(() => { c.style.opacity = '0'; }));
+  setTimeout(() => c.remove(), ms + 120);
 }
 
 /** The garage light follows where the car is going to stand (the CSS eases it there), and dims without it. */

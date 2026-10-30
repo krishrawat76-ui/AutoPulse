@@ -351,7 +351,9 @@ export function createNano(plan, atlas = circuitAtlas()) {
     const g = hideGrid[v[0] + dims[0] * (v[1] + dims[1] * v[2])];
     return g === 0xffff ? null : g / 1000;
   };
-  return { scene, root, plan, attach, sync, setClock, setDissolve, setColors, setSnapshots, detach, dispose, hideAt, count: n };
+  /** Its textures, to upload ahead of the flip (scene.js warm). */
+  const textures = () => [atlas, hideTex, revealTex, rmap];
+  return { scene, root, plan, attach, sync, setClock, setDissolve, setColors, textures, setSnapshots, detach, dispose, hideAt, count: n };
 }
 
 export { decodePlan };

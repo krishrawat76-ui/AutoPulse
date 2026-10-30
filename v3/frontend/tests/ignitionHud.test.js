@@ -103,7 +103,7 @@ test('after the transform: lock 0-1.0, assemble 0.8-2.0, verdict 2.0-2.4 (nomina
   assert.equal(H.swingAt(2.0), 1);
   let last = 0;
   for (let h = 0.8; h <= 2.0; h += 0.01) { const u = H.swingAt(h); assert.ok(u >= last - 1e-12 && u <= 1); last = u; }
-  near(H.cubicBezier(0.25, 0.1, 0.25, 1)(0.5), 0.8024, 1e-3);           // CSS 'ease' at 0.5
+  near((await import('../src/intro/ignition/wake.js')).cubicBezier(0.25, 0.1, 0.25, 1)(0.5), 0.8024, 1e-3);   // CSS 'ease'
   // the lock-on drift starts and ends at rest: the swing starts from a still camera
   assert.equal(H.lockDrift(0), 0);
   near(H.lockDrift(0.8), H.LOCK_DRIFT);

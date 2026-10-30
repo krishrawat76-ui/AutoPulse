@@ -85,19 +85,13 @@ html.ign-lookdev, html.ign-lookdev * { cursor: none !important; }
 .ign-lb-v { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12.5px; }
 .ign-verdict { position: fixed; margin: 0; opacity: 0; white-space: pre-wrap; transition: color .25s ease; }
 
-/* the assemble: the cockpit mounted under the intro materialises, panel by panel 60 ms apart (opacity 0 -> 1, scale
-   .98 -> 1, blur 8 px -> 0 on what's inside the glass: a filter on a glass panel would leave its backdrop unblurred),
-   timed by the HUD's clock (--ign-h, nominal seconds; hud.js HUD). k = 1 is the cockpit as it is after the intro.
-   (!important: it also wins over a running entrance animation, .content.entering .tl) */
+/* the assemble: the cockpit mounted under the intro shows (its panels materialise one by one: Hud.jsx PANELS, styled
+   directly; !important there and here wins over a running entrance animation, .content.entering .tl) */
 html.ign.ign-assemble .shell { opacity: 1; }
-html.ign.ign-assemble :is(.rail, .statusbar, .top-blur, .backdrop, .ck-side, .ck-status, .ck-rec, .ck-sig, .doorway, .car-pins) {
-  --k: clamp(0, calc((var(--ign-h, 0) - var(--ign-at, .8)) / .4), 1);
-  opacity: var(--k) !important; transform: scale(calc(.98 + .02 * var(--k))) !important; }
-html.ign.ign-assemble .backdrop, html.ign.ign-assemble .car-pins, html.ign.ign-assemble .top-blur { transform: none !important; }
-html.ign.ign-assemble :is(.ck-side, .ck-rec, .ck-sig) > *, html.ign.ign-assemble .ck-status { filter: blur(calc((1 - var(--k)) * 8px)); }
-html.ign .backdrop { --ign-at: .8; } html.ign .rail { --ign-at: .8; } html.ign .statusbar, html.ign .top-blur { --ign-at: .86; }
-html.ign .ck-side { --ign-at: .92; } html.ign .ck-status { --ign-at: .98; } html.ign .ck-rec { --ign-at: 1.04; }
-html.ign .ck-sig { --ign-at: 1.1; } html.ign .doorway { --ign-at: 1.16; } html.ign .car-pins { --ign-at: 1.6; }
+html.ign.ign-assemble :is(.rail, .statusbar, .top-blur, .backdrop, .ck-side, .ck-status, .ck-rec, .ck-sig, .doorway, .car-pins) { opacity: 0;
+  will-change: opacity, transform; }
+/* (their own layers: the fade, the scale and the blur run on the compositor, not re-painted every frame) */
+html.ign.ign-assemble :is(.ck-side, .ck-rec, .ck-sig) > * { will-change: filter; }
 /* each chip appears as its label lands on it; the headline types in (Hud.jsx) and is there for real at the hand-off */
 html.ign .car-chip { opacity: 0 !important; transition: opacity .15s ease; }
 html[data-ign-landed~="engine"] .car-chip[data-chip="engine"], html[data-ign-landed~="cooling"] .car-chip[data-chip="cooling"],
@@ -105,7 +99,9 @@ html[data-ign-landed~="tyres"] .car-chip[data-chip="tyres"], html[data-ign-lande
 html.ign .ck-status .headline { opacity: 0 !important; }
 /* the room gives way to the dashboard's over the swing */
 html.ign.ign-assemble body { background: var(--bg-0); transition: background-color 1.2s ease; }
-html.ign.ign-assemble .ign-front { opacity: clamp(0, calc(1 - (var(--ign-h, 0) - .8) / 1.2), 1); }
+/* painted once while the intro is still (Ignition.jsx, at 'ready'), too faint to see: the assemble's first frame doesn't
+   pay for it */
+html.ign.ign-prepaint .shell, html.ign.ign-prepaint .backdrop { opacity: .003 !important; }
 /* the alarm banner keeps its place during the HUD, unseen and unannounced (App.jsx); it alerts at the hand-off */
 .banner.is-held { visibility: hidden; }
 /* the hand-off moves focus to the cockpit's heading (a landmark for screen readers, not a control): no focus ring */

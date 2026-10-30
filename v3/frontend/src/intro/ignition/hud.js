@@ -10,6 +10,7 @@
 // from the lock-on's start (at the base pace the real ones). Without a plan the scan line runs and the lock-on starts
 // as it ends (0.8 s).
 import { BASE_RATE } from './nano/clock.js';
+import { cubicBezier } from './wake.js';
 
 export const BEATS = {
   scan: [0, 0.8],
@@ -69,38 +70,28 @@ export function orbitAt(ht) {
  *   verdict   2.0-2.4  the status headline types in, in the rung colour; the dashboard has the camera (the turntable)
  *   end       2.4      the hand-off: 'done', focus on the cockpit's heading, "Dashboard ready", the alarm banner
  */
-export const HUD = { lock: [0, 1.0], assemble: [0.8, 2.0], verdict: [2.0, 2.4], end: 2.4 };
+export const HUD = { lock: [0, 1.0], assemble: [0.8, 2.0], verdict: [2.0, 2.4], end: 2.4, parts: 4 };
+/**
+ * The short version (spec 5F §3, a second visit in the tab): the lock-on beat only (0.8 s, brackets on the faulty part
+ * plus one other), then a 0.5 s assemble straight into the cockpit (the hand-off at its end, no verdict typing).
+ */
+export const HUD_SHORT = { lock: [0, 0.8], assemble: [0.8, 1.3], verdict: [1.3, 1.3], end: 1.3, parts: 2 };
+/** The short version's clocks: the plan at 2x its designed pace (add-on 2 §9; the default runs at half of it). */
+export const SHORT_RATE = 2;
 /** The cubes' dissolve, nose -> tail, on the wave clock (designed seconds): add-on 2 §7d. */
 export const DISSOLVE = 0.3;
 /** Where the lock-on starts on the wave clock: after the landings (the nano flip), else after the scan line. */
 export const lockAtOf = (holdAt, nano) => (nano ? holdAt : BEATS.scan[1]);
 /** Nominal HUD seconds at wave-clock time W, and back. */
-export const hudH = (W, lockAt) => (W - lockAt) / BASE_RATE;
-export const hudW = (h, lockAt) => lockAt + h * BASE_RATE;
+export const hudH = (W, lockAt, base = BASE_RATE) => (W - lockAt) / base;
+export const hudW = (h, lockAt, base = BASE_RATE) => lockAt + h * base;
 /** The wave-clock time the assemble beat (the dissolve, the swing) starts. */
-export const assembleAt = (lockAt) => hudW(HUD.assemble[0], lockAt);
+export const assembleAt = (lockAt, base = BASE_RATE, T = HUD) => hudW(T.assemble[0], lockAt, base);
 
-/** A CSS cubic-bezier(x1, y1, x2, y2) as a function of 0..1 (Newton on x, then bisection; monotone for these). */
-export function cubicBezier(x1, y1, x2, y2) {
-  const bx = (t) => 3 * x1 * t * (1 - t) ** 2 + 3 * x2 * t * t * (1 - t) + t ** 3;
-  const by = (t) => 3 * y1 * t * (1 - t) ** 2 + 3 * y2 * t * t * (1 - t) + t ** 3;
-  return (x) => {
-    if (x <= 0) return 0;
-    if (x >= 1) return 1;
-    let lo = 0, hi = 1, t = x;
-    for (let i = 0; i < 30; i++) {
-      const v = bx(t);
-      if (Math.abs(v - x) < 1e-7) break;
-      if (v < x) lo = t; else hi = t;
-      t = (lo + hi) / 2;
-    }
-    return by(t);
-  };
-}
 /** The spec's camera curve: cubic-bezier(.3, .05, .15, 1). */
 export const swingEase = cubicBezier(0.3, 0.05, 0.15, 1);
 /** The swing to the turntable 0..1 at HUD time h (it is also the hand-off look's ramp: fog, bloom, exposure). */
-export const swingAt = (h) => swingEase(clamp01((h - HUD.assemble[0]) / (HUD.assemble[1] - HUD.assemble[0])));
+export const swingAt = (h, T = HUD) => swingEase(clamp01((h - T.assemble[0]) / (T.assemble[1] - T.assemble[0])));
 
 /**
  * The cube skin's hold 0..1 through the lock-on (circuits pulsing under the glass): in over 0.2 s from its start, out
@@ -112,8 +103,8 @@ export const holdAt = (h) => clamp01(h / 0.2);
  * out, so it starts and stops without a jerk and the swing starts from rest.
  */
 export const LOCK_DRIFT = (2.5 * Math.PI) / 180;
-export function lockDrift(h) {
-  const u = clamp01(h / HUD.assemble[0]);
+export function lockDrift(h, T = HUD) {
+  const u = clamp01(h / T.assemble[0]);
   return LOCK_DRIFT * u * u * (3 - 2 * u);
 }
 
