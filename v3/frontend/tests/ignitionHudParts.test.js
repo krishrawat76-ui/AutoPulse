@@ -40,3 +40,10 @@ test('the tyre pointed at: the worst status, then the lowest pressure', () => {
   assert.equal(tyreOf(row, {}), 'tyre_fl');
   assert.equal(tyreOf({ ...row, tyre_fl_psi: 33, tyre_rl_psi: 20 }, {}), 'tyre_rl');
 });
+
+test('the short version brackets the faulty part plus one other, in the usual order', async () => {
+  const { shortParts } = await import('../src/intro/ignition/hudParts.js');
+  const all = hudParts({ row, engine: running }, { engine: 'warning', tyre_fl: 'critical' });
+  assert.deepEqual(shortParts(all).map((p) => p.id), ['engine', 'tyres']);
+  assert.deepEqual(shortParts(hudParts({ row, engine: running }, {})).map((p) => p.id), ['engine', 'cooling']);
+});

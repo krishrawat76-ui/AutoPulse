@@ -71,10 +71,14 @@ export default function Ignition({ onPair, onEnd }) {
   const ready = useRef(false);                        // the car is in: the wake can play
   const pendingEyes = useRef(false);
 
-  // register with the stage before its lazy chunk mounts
-  useState(() => {
+  // register with the stage before its lazy chunk mounts (and again for a dev re-entry: __ignReplay)
+  const register = () => {
     if (stage) {
       stage.intro = { kind: 'ignition', phase: 'hold', finished: false, reduced: reducedMotion(), emit: (n) => handlers.current(n) };
+      // spec 5F §3: a second visit in this tab plays the short version (dev ?ignShort=1 / =0 forces it either way);
+      // reduced motion has its own cross-fade
+      const forced = import.meta.env.DEV ? new URLSearchParams(location.search).get('ignShort') : null;
+      stage.intro.short = !stage.intro.reduced && (forced != null ? forced === '1' : !!storage(() => sessionStorage.getItem(HANDOFF.played)));
       // what the nano flip waits for before the hand-off, timed from now (readiness.js; the x-ray car may be in already)
       const t0 = performance.now();
       stage.intro.readiness = createReadiness(t0);
@@ -110,6 +114,29 @@ export default function Ignition({ onPair, onEnd }) {
         };
       }
     }
+  };
+  useState(register);
+  // dev only (spec 5F §4): __ignReplay() plays the intro again in this page once it is over (the re-entry memory check:
+  // e2e/nano-reenter.mjs); false while one is still playing
+  useEffect(() => {
+    if (!import.meta.env.DEV) return undefined;
+    window.__ignReplay = () => {
+      if (!stage?.intro?.finished) return false;
+      register();
+      // what the new run waits for, marked again (the effects that mark them ran once, at mount)
+      const R = stage.intro.readiness;
+      preloadNano(pairedRef.current, (item) => R.mark(item, performance.now()));
+      R.mark('cockpit', performance.now());
+      if (latestRef.current) R.mark('live', performance.now());
+      ready.current = false;
+      pendingEyes.current = false;
+      watch.current = { d: catchDetector({ timeout: Infinity }), t0: performance.now() };
+      setPhase('hold'); setHero(false); setWaiting(false); setOver(false);
+      root().classList.add('ign');
+      stage.wake();
+      return true;
+    };
+    return () => { delete window.__ignReplay; };
   });
   // take over the screen while mounted (an effect, so React's development double mount keeps it)
   useEffect(() => {
@@ -123,6 +150,10 @@ export default function Ignition({ onPair, onEnd }) {
   // circuit atlas for the paired car (again if the live link names another car), the first live data, the cockpit
   // mounted under the intro and measured (its boxes are laid out though hidden)
   const pairedType = latest?.vehicle?.car_type ?? link.vehicle?.car_type ?? lastCar();
+  const pairedRef = useRef(pairedType);
+  pairedRef.current = pairedType;
+  const latestRef = useRef(latest);
+  latestRef.current = latest;
   useEffect(() => {
     const R = stage?.intro?.readiness;
     preloadNano(pairedType, (item) => R?.mark(item, performance.now()));
@@ -182,6 +213,10 @@ export default function Ignition({ onPair, onEnd }) {
     if (name === 'resumed') setWaiting(false);
     if (name === 'ready') {
       ready.current = true;
+      // the cockpit under the intro painted once now, unseen, while nothing moves (its first paint, at the assemble,
+      // was a single 100 ms frame in the middle of the swing)
+      root().classList.add('ign-prepaint');
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => root().classList.remove('ign-prepaint'))));
       if (pendingEyes.current) openEyes();
       else if (DEV_EYES) setTimeout(openEyes, 1200);
     }

@@ -64,6 +64,16 @@ export function innerLevel(t) {
   return 1 - (1 - INNER_DIM) * smooth(Math.min(1, k));
 }
 
+/** The short version's roll-in (spec 5F §3, a second visit in the tab): the eyes already open, the car in 1.2 s. */
+export const SHORT_ROLL = 1.2;
+export function approachShort(t) {
+  const k = t / SHORT_ROLL;
+  if (!(k > 0)) return 0;
+  return k >= 1 ? 1 : rollEase(k);
+}
+/** The wake's own time once it is done (rings filled, the inner one settled): the short version starts the lamps here. */
+export const WAKE_DONE = 2;
+
 /** The approach 0..1: 0 the car far back in the dark, 1 stopped close to the camera. */
 export function approach(t) {
   const k = (t - ROLL_AT) / ROLL;

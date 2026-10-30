@@ -1,0 +1,187 @@
+[
+ {
+  "flow": "full",
+  "events": "ready > roll > rolled > hud > handed > done",
+  "rolled": 3.8,
+  "hud": 3.81,
+  "handed": 9.05,
+  "end": 9.41,
+  "fades": 0,
+  "lowestFps1s": 107,
+  "lowestAt": 7.81,
+  "perSecond": "159 158 160 157 162 158 156 138 121 48",
+  "longestFrameMs": 67,
+  "hitches": "67ms@7.82 67ms@9.06",
+  "ign": false,
+  "focus": true,
+  "said": "Dashboard ready",
+  "alert": false,
+  "banner": false,
+  "fadeLeft": 0,
+  "mem": {
+   "rolled": {
+    "geometries": 198,
+    "textures": 52,
+    "programs": 122
+   },
+   "after5s": {
+    "geometries": 104,
+    "textures": 2,
+    "programs": 27
+   }
+  },
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "errors": 0,
+  "firstError": null
+ },
+ {
+  "flow": "short",
+  "events": "ready > roll > rolled > hud > handed > done",
+  "rolled": 1.2,
+  "hud": 1.21,
+  "handed": 3.31,
+  "end": 3.32,
+  "fades": 0,
+  "lowestFps1s": 131,
+  "lowestAt": 2.3,
+  "perSecond": "157 154 144 40",
+  "longestFrameMs": 49,
+  "hitches": "",
+  "ign": false,
+  "focus": true,
+  "said": "Dashboard ready",
+  "alert": false,
+  "banner": false,
+  "fadeLeft": 0,
+  "mem": {
+   "rolled": {
+    "geometries": 184,
+    "textures": 52,
+    "programs": 122
+   },
+   "after5s": {
+    "geometries": 90,
+    "textures": 2,
+    "programs": 27
+   }
+  },
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "errors": 0,
+  "firstError": null
+ },
+ {
+  "flow": "reduced",
+  "events": "ready > roll > rolled > done",
+  "rolled": 0,
+  "hud": null,
+  "handed": null,
+  "end": 0.32,
+  "fades": 1,
+  "lowestFps1s": null,
+  "lowestAt": null,
+  "perSecond": "53",
+  "longestFrameMs": 6,
+  "hitches": "",
+  "ign": false,
+  "focus": true,
+  "said": "Dashboard ready",
+  "alert": false,
+  "banner": false,
+  "fadeLeft": 0,
+  "mem": {
+   "rolled": {
+    "geometries": 184,
+    "textures": 52,
+    "programs": 122
+   },
+   "after5s": {
+    "geometries": 90,
+    "textures": 2,
+    "programs": 27
+   }
+  },
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "errors": 0,
+  "firstError": null
+ },
+ {
+  "flow": "fallback",
+  "events": "ready > roll > rolled > hud > fallback > handed > done",
+  "rolled": 3.8,
+  "hud": 3.83,
+  "handed": 9.04,
+  "end": 9.44,
+  "fades": 0,
+  "lowestFps1s": 127,
+  "lowestAt": 7.84,
+  "perSecond": "158 157 159 156 157 158 156 152 128 71",
+  "longestFrameMs": 49,
+  "hitches": "",
+  "ign": false,
+  "focus": true,
+  "said": "Dashboard ready",
+  "alert": false,
+  "banner": false,
+  "fadeLeft": 0,
+  "mem": {
+   "rolled": {
+    "geometries": 184,
+    "textures": 52,
+    "programs": 122
+   },
+   "after5s": {
+    "geometries": 90,
+    "textures": 2,
+    "programs": 27
+   }
+  },
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "errors": 0,
+  "firstError": null
+ },
+ {
+  "flow": "skip",
+  "events": "ready > roll > rolled > hud > skipped",
+  "rolled": 3.8,
+  "hud": 3.81,
+  "handed": null,
+  "end": 5.35,
+  "fades": 1,
+  "lowestFps1s": 156,
+  "lowestAt": 1.62,
+  "perSecond": "158 158 157 157 158 57",
+  "longestFrameMs": 42,
+  "hitches": "",
+  "ign": false,
+  "focus": true,
+  "said": "Dashboard ready",
+  "alert": false,
+  "banner": false,
+  "fadeLeft": 0,
+  "mem": {
+   "rolled": {
+    "geometries": 184,
+    "textures": 52,
+    "programs": 122
+   },
+   "after5s": {
+    "geometries": 90,
+    "textures": 2,
+    "programs": 27
+   }
+  },
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "errors": 0,
+  "firstError": null
+ },
+ {
+  "flow": "dashboard only",
+  "mem": {
+   "after5s": {
+    "geometries": 90,
+    "textures": 2,
+    "programs": 6
+   }
+  }
+ }
+]

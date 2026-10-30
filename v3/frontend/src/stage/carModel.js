@@ -56,9 +56,16 @@ export const xrayUrl = (type) => `/models/${type}.glb`;
 
 /** Drop a model from the cache and free its GPU resources (the painted car, once the intro is over). */
 export function forgetScene(url) {
+  dropScene(url)();
+}
+/**
+ * Out of the cache now (the next loadScene fetches a fresh copy: nothing of this one is shared with it); the returned
+ * function frees this copy's geometry, materials and textures, whenever its user is done with it.
+ */
+export function dropScene(url) {
   const p = cache.get(url);
   cache.delete(url);
-  p?.then((root) => root.traverse((o) => {
+  return () => p?.then((root) => root.traverse((o) => {
     if (!o.isMesh) return;
     o.geometry?.dispose();
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -453,6 +460,7 @@ function lampVertices(o, out) {
 
 /** Clip every material of the built car to these planes (null: none). Used by the launch intro's scan. */
 export function clipCar(built, planes) {
+  if (!planes && !built.clip) return;                  // nothing to undo: no material is touched (no program re-resolved)
   built.clip = planes;
   for (const m of built.owned) {
     if (!m.isMaterial) continue;

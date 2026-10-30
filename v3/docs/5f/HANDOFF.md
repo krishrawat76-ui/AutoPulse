@@ -21,9 +21,9 @@ The approved plan: `C:\Users\KRISH\.claude\plans\yeah-the-second-problem-whimsic
 | Adaptive timing (preload, one clock, stretch the wave not the turns, never stall) | done | `40883d4` |
 | Krish's decisions + the coupé polish (7.5 cm, 4 s default, wave from the headlights, aligned turn axes, silhouette shrink) | done | `9df6a7b` |
 | Fix: dark blocks on the non-coupé x-ray (flipped stay landings), lamp glows on the real lamps | done | `9c0fad2` |
-| Add-on 2 step 4 for the coupé: hold, dissolve, 5F lock-on, assemble, verdict, hand-off | done | (step 4 commit) |
-| **Add-on 2 step 5 for the coupé: fallbacks, clean-up, checks** | **next** | |
-| Add-on 2 step 3: grow, fold, move travel (the sedan and the other cars) | last (the demo car is the coupé) | |
+| Add-on 2 step 4 for the coupé: hold, dissolve, 5F lock-on, assemble, verdict, hand-off | done | `5e2b8c2` |
+| Add-on 2 step 5 for the coupé: fallbacks (short, reduced, perf, Skip fade), clean-up and memory, fps | done | (step 5 commit) |
+| **Add-on 2 step 3: grow, fold, move travel (the sedan and the other cars)** | **next** (the demo car is the coupé) | |
 | 5F §3 the other flows, §4 clean-up and memory, §6 final checks and recordings, Launch -> ignition | after the add-on | |
 
 Earlier, for context: 5E landing loader `9334dc7` (+ marker tweaks `86b24cd`, `9837605`, `c1f5128`).
@@ -141,18 +141,23 @@ OneDrive with EBUSY; `docs/`, `scripts/`, `e2e/` are ignored).
    hidden, move/fold turn in place); the holes check must then count the paired car's silhouette part by part as it is due.
 4. **SUV / pickup:** much bigger than the coupé: many moves / flights, 100 unreached places on the SUV's tail (left as is).
 5. **Hold pulses** are subtle at 15-25 px per cube (strengthened once; tunable in `nano.js` GLASS_FRAG).
-6. **fps** not measured yet (step 5); Safari can't run on this Windows laptop (deliver `e2e/safari.mjs`-style script only).
+6. **fps** (step 5): lowest 1 s 107-129 full, one ~60 ms frame at the assemble's start (the cockpit's first composite);
+   Safari can't run on this Windows laptop (deliver `e2e/safari.mjs`-style script only).
 7. The Skip link fades with the overlay during the roll-in and the flip (approved look) but stays clickable; Esc always works.
 8. `e2e/intro-check.mjs` (the old v4 intro) still fails at step 2 on this laptop, as before 5F.
-9. The vehicle node was set to the **SUV**, then had its engine started mid-session (knock), and reports faults (the x-ray zones show violet / red);
+9. The vehicle node changed during the session (SUV, engine off with faults; then running with knock; at the end the
+   **coupé, running, healthy**): the e2e numbers note which; production-build runs need the engine running (no ?ignEyes);
    the e2e scripts rewrite the car type in their own browser only, never on the node.
 10. The dashboard's garage light boots at the hand-off (during the verdict): 5F says no overhead light during the reveal;
    ask Krish, easy to hold it until `done`.
+11. The dashboard's JS heap grows ~0.8 MB/s with the engine running (39 -> 139 MB in 2 min, no intro): its live data;
+   worth checking that the history is capped (not the intro's).
+12. Programs: 27 after the intro against the dashboard's 6 (the x-ray materials keep their intro variants until disposed).
 
 ## Next action
 
-**Step 5 for the coupé:** short version (second visit: the plan at 2x, grow -> fly), reduced motion (5F cross-fade, no
-cubes), the performance fallback (average frame > 22 ms for 1 s during the transform -> the scan line for the rest), Skip
-at every beat; dispose of everything after the hand-off and check `renderer.info.memory` (before the intro, at the end of
-the roll-in, 5 s after the hand-off; 10 re-entries without growth); the final checks and recordings in white, amber and
-red; the lowest 1 s fps. Then step 3 (grow, fold, the sedan's travel).
+**Step 3 (grow, fold, the sedan's travel):** move cubes travel to their targets (roll up to 8 steps, else fly), fold cubes
+tip inward and shrink, grow cubes roll out from their parents (paths in a texture, the shader rolls step by step); the
+`move` / `fold` land fade added in the black-block fix comes out as they get their motion; the holes check counted part
+by part as the paired car's parts are due. Then 5F §3 (the other flows not covered yet: no car paired, crank failure
+copy), §6 final e2e per flow, and Launch -> ignition.

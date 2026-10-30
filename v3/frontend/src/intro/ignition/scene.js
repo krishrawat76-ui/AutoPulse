@@ -20,7 +20,7 @@
 //   coupé is in.
 import * as THREE from 'three';
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
-import { forgetScene, loadScene } from '../../stage/carModel.js';
+import { dropScene, loadScene } from '../../stage/carModel.js';
 import { distanceForWidth } from './framing.js';
 import { FOV, LAMP_LINE, NEAR_WIDTH, cameraPose, frameOf, heroFrame, orbitPose, orbitSignOf } from './frame.js';
 import { createLamps } from './lamps.js';
@@ -32,7 +32,7 @@ import { createNano } from './nano/nano.js';
 import { preloadNano, takeAtlas } from './nano/preload.js';
 import { NANO, patchPaint } from '../../stage/reveal.js';
 import { straightenFrontWheels, wheelSpinner } from './wheels.js';
-import { approach, emergeAt, ringFill } from './wake.js';
+import { WAKE_DONE, approach, approachShort, emergeAt, ringFill } from './wake.js';
 
 /** The intro's car (5D §2): our own sleek coupé, its lamp zone rebuilt for lamp kit v2 (add-on 4). */
 export const HERO = 'coupe-hero';
@@ -67,7 +67,9 @@ const SNAP_W = 2048;
 /** The room's light on the body: engine off (a trace) -> the car fully in. */
 const ENV_OFF = 0.3, ENV_ON = 1;
 /** The intro's look (5D §4): ACES at this exposure, this much bloom on the lamps; and the fog's "out of reach". */
-const EXPOSURE = 0.9, BLOOM = 0.85, FOG_OFF = 1e5;
+const EXPOSURE = 0.9, BLOOM = 0.85;
+/** Where in the hand-off look (0..1) the crossfade to the dashboard's own drawing starts. */
+const CROSS_FROM = 0.45;
 
 const PAINT = /car[- ]?(paint|body)/i;
 const GLASS = /windshield|window|glass/i;
@@ -215,11 +217,12 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
     toneMapping: gl.toneMapping, exposure: gl.toneMappingExposure, clipping: gl.localClippingEnabled };
   gl.localClippingEnabled = true;                     // spec 5F: the scan's planes (the coupé's and the x-ray car's)
   scene.background = null;                            // transparent: the DOM room shows through
-  // the dashboard's depth fog stays on the scene, pushed out of reach (FOG_OFF): every intro shader is compiled with it, so
-  // bringing it in during the assemble swing (setLook) rebuilds nothing; prev.fogAt puts it back
+  // no fog in the intro (the depth pre-pass draws the coupé on its own, without the scene's fog: one setting for both, or
+  // every coupé material switched programs twice a frame); the dashboard's comes back for the assemble swing (setLook,
+  // its x-ray shaders compiled with it beforehand: compileDashboard), and prev.fogAt puts its own values back
   const fog = scene.fog;
   prev.fogAt = fog ? [fog.near, fog.far] : null;
-  if (fog) { fog.near = FOG_OFF; fog.far = FOG_OFF + 1; }
+  scene.fog = null;
   gl.toneMapping = THREE.NoToneMapping;               // the composer tone-maps (ACES), once
   gl.toneMappingExposure = EXPOSURE;                  // which reads the renderer's exposure (5D §4)
 
@@ -228,7 +231,8 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
 
   const pmrem = new THREE.PMREMGenerator(gl);
   const room = studio(F.fwd, F.side);
-  const env = keep(pmrem.fromScene(room, 0.04).texture);
+  // (the render target kept, not only its texture: three frees a target's texture only with the target)
+  const env = keep(pmrem.fromScene(room, 0.04)).texture;
   pmrem.dispose();
   room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   scene.environment = env;
@@ -290,7 +294,7 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
   const glowTex = keep(glowTexture());
   const glows = [0, 1].map(() => {
     const m = keep(new THREE.SpriteMaterial({ map: glowTex, color: '#ffffff', transparent: true, depthWrite: false, depthTest: false,
-      blending: THREE.AdditiveBlending, opacity: 0 }));
+      blending: THREE.AdditiveBlending, opacity: 0, fog: false }));
     const s = new THREE.Sprite(m);
     s.name = 'ignition-lamp-glow';
     s.visible = false;
@@ -394,13 +398,25 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
   // ---- the nano flip (spec 5F add-on 2)
   let nano = null;
   let snaps = null;
+  let cubesOn = true;                                  // off: the performance fallback (the paint and x-ray grids run on)
   /**
    * The two snapshots at t = 0 (§4 + Krish): the coupé alone, linear (no tone mapping, no bloom: the composer applies
    * them to the cubes as to the paint), from the front-on camera and from the orbit's three-quarter end.
    */
-  function takeSnapshots(W, H) {
-    const ly = lampY ?? F.min.y + 0.55 * F.height;
+  /** The two snapshots' targets (made ahead by warm(), so the flip's first frame doesn't allocate them). */
+  let snapRTs = null;
+  const snapTargets = (W, H) => {
     const h = Math.round((SNAP_W * H) / W);
+    if (snapRTs && snapRTs[0].height !== h) { snapRTs.forEach((rt) => rt.dispose()); snapRTs = null; }
+    snapRTs ??= [0, 1].map(() => new THREE.WebGLRenderTarget(SNAP_W, h, { type: THREE.HalfFloatType, samples: 4 }));
+    return snapRTs;
+  };
+  /**
+   * The snapshots, one a frame (two 2048 px renders in one frame were most of the flip's first-frame hitch): `k` 0 the
+   * front-on one (the second stands in for it until the next frame; no cube shows before W = 0.02), 1 the three-quarter.
+   */
+  function takeSnapshots(W, H, k) {
+    const ly = lampY ?? F.min.y + 0.55 * F.height;
     const shot = (k) => {
       const p = orbitPose(F, ly, W, H, k, orbitSign);
       const cam = new THREE.PerspectiveCamera(FOV, W / H, camera.near, camera.far);
@@ -410,7 +426,7 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
       cam.updateMatrixWorld(true);
       cam.updateProjectionMatrix();
       cam.layers.set(SNAP_LAYER);
-      const rt = new THREE.WebGLRenderTarget(SNAP_W, h, { type: THREE.HalfFloatType, samples: 4 });
+      const rt = snapTargets(W, H)[k];
       const prevRT = gl.getRenderTarget(), bg = scene.background, on = NANO.uNanoOn.value;
       const clear = gl.getClearColor(new THREE.Color()), alpha = gl.getClearAlpha();
       scene.background = null;
@@ -425,7 +441,8 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
       NANO.uNanoOn.value = on;
       return { rt, texture: rt.texture, viewProj: new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), position: cam.position.clone() };
     };
-    snaps = [shot(0), shot(1)];
+    if (k === 0) { const a = shot(0); snaps = [a, a]; }
+    else snaps = [snaps[0], shot(1)];
     nano.setSnapshots(snaps[0], snaps[1]);
   }
   /**
@@ -436,13 +453,14 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
   function nanoAt(clock, W, H, tint, faults, hold = 0, holdT = 0, force = false) {
     if (!nano) return;
     if (clock == null) { NANO.uNanoOn.value = 0; cubePass.enabled = false; return; }
-    if (!snaps) { car.updateMatrixWorld(); nano.attach(car); takeSnapshots(W, H); }
+    if (!snaps) { car.updateMatrixWorld(); nano.attach(car); takeSnapshots(W, H, 0); }
+    else if (snaps[1] === snaps[0]) takeSnapshots(W, H, 1);
     nano.sync(car);
     nano.setClock(clock, hold, holdT);
     nano.setColors(tint ?? '#ffffff', faults);
     NANO.uNanoOn.value = 1;
     NANO.uNanoForce.value = force || diagForce ? 1 : 0;
-    cubePass.enabled = true;
+    cubePass.enabled = cubesOn;
   }
 
   const pose = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: FOV, sx: 0, sy: 0 };
@@ -457,14 +475,16 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
     // the camera's distance to the car's widest part for each framing; the car starts back by the difference
     const dHold = distanceForWidth(F.width, HOLD_WIDTH, W, H, FOV);
     const dNear = distanceForWidth(F.width, NEAR_WIDTH, W, H, FOV);
-    const a = t == null ? 0 : S?.reduced ? (t > 0.3 ? 1 : 0) : approach(t);
+    // (the short version: the eyes already open, a quick roll-in; reduced motion: the car already where it stops)
+    const a = t == null ? 0 : S?.reduced ? (t > 0.3 ? 1 : 0) : S?.short ? approachShort(t) : approach(t);
+    const lampT = t == null ? null : S?.short ? t + WAKE_DONE : t;
     const back = (dHold - dNear) * (1 - a);
     car.position.copy(F.fwd).multiplyScalar(-back);
     wheels?.spin((dHold - dNear) * a);
     // out of the dark: the room's light on the body comes up as the car comes in
-    const e = t == null ? 0 : S?.reduced ? a : emergeAt(t);
+    const e = t == null ? 0 : S?.reduced || S?.short ? a : emergeAt(t);
     scene.environmentIntensity = ENV_OFF + (ENV_ON - ENV_OFF) * e;
-    lamps?.update(LAMPS_OFF ? null : t, S?.colors, S?.reduced, e);
+    lamps?.update(LAMPS_OFF ? null : lampT, S?.colors, S?.reduced, e);
     // the fog stirs with the car's speed (~1 m/s at its fastest) and settles within ~2 s of it stopping
     const dist = (dHold - dNear) * a;
     const dt = last == null ? 0 : Math.min(0.1, (now - last) / 1000);
@@ -477,7 +497,7 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
       cut?.setCar(car.matrixWorld);
       lamps.lamps.forEach((L, i) => { lampsWorld[i] = { pos: car.localToWorld(L.pos.clone()), dir: L.dir }; });
       wheels?.front.forEach((w, i) => car.localToWorld(wheelsWorld[i].copy(w)));
-      const lit = t == null ? 0 : S?.reduced ? Math.min(1, t / 0.3) : ringFill(t, 0);
+      const lit = t == null ? 0 : S?.reduced ? Math.min(1, t / 0.3) : ringFill(lampT, 0);
       carGround.copy(F.centre).add(car.position).setY(F.min.y);
       smoke.update({ time: S?.smokeT ?? (now - t0) / 1000, lamps: lampsWorld, lit, tint: S?.colors?.tube,
         car: carGround, wheels: wheels?.front.length === 2 ? wheelsWorld : null, wake: S?.reduced ? 0 : wake, fade: S?.fog ?? 1,
@@ -538,11 +558,18 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
   function render(dt) {
     if (maskMode) { renderMask(); return; }
     if (smoke && paint) {
-      // the car's depth first (the smoke's soft fade), then the frame
+      // the car's depth first (the smoke's soft fade), then the frame. Drawn through the scene with everything else off
+      // (not as the bare car group: three gives that no environment and no fog, so every coupé material switched
+      // programs twice a frame between this pass and the composer's)
       const prevRT = gl.getRenderTarget();
       gl.setRenderTarget(depthRT);
       gl.clear(true, true, false);
-      gl.render(car, camera);
+      const off = [];
+      const only = (parent, keep) => parent.children.forEach((o) => { if (o !== keep && o.visible) { o.visible = false; off.push(o); } });
+      only(scene, group);
+      only(group, car);
+      gl.render(scene, camera);
+      off.forEach((o) => { o.visible = true; });
       gl.setRenderTarget(prevRT);
       gl.getDrawingBufferSize(bufSize);
       smoke.setDepth(depthRT.depthTexture, bufSize.x, bufSize.y, camera);
@@ -583,14 +610,57 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
    * hand-off look draws it that way from the swing on, and the dashboard from the hand-off.
    */
   function compileDashboard() {
-    const tm = gl.toneMapping, vis = group.visible;
-    gl.toneMapping = prev.toneMapping;
+    const tm = gl.toneMapping, vis = group.visible, rt = gl.getRenderTarget();
+    const compile = () => (gl.compileAsync ? gl.compileAsync(scene, camera) : gl.compile(scene, camera));
     group.visible = false;
-    const done = gl.compileAsync ? gl.compileAsync(scene, camera) : gl.compile(scene, camera);
+    scene.fog = fog;
+    // the swing's two passes, with the fog: the composer's (offscreen, no tone mapping in the materials) and the
+    // dashboard's own (on screen, its tone mapping), which goes on after the hand-off
+    gl.setRenderTarget(composer.inputBuffer);
+    const a = compile();
+    gl.setRenderTarget(null);
+    gl.toneMapping = prev.toneMapping;
+    const b = compile();
+    gl.setRenderTarget(rt);
     gl.toneMapping = tm;
+    scene.fog = null;
     group.visible = vis;
-    return done;
+    return Promise.all([a, b]);
   }
+  /**
+   * Everything the run draws for the first time, drawn once now (loading), into one pixel of the canvas (the next frame
+   * covers it): three checks a program on its first real draw, and uploads a texture or a target on its first use; all
+   * of that landed on the flip's first frame and the swing's (single frames of 100-150 ms). `show(on)`: the x-ray car and
+   * the dashboard's floor, which wait hidden until then. Passes: the composer's (offscreen, no tone mapping) without and
+   * with the fog, the dashboard's own (on screen, its tone mapping, the fog), the cubes'.
+   */
+  function warm(W, H, show) {
+    if (nano) nano.textures().forEach((t) => gl.initTexture?.(t));
+    if (nano) snapTargets(W, H).forEach((rt) => gl.initRenderTarget?.(rt));
+    const rt = gl.getRenderTarget(), tm = gl.toneMapping, vis = group.visible;
+    const vp = gl.getViewport(new THREE.Vector4()), sc = gl.getScissor(new THREE.Vector4()), test = gl.getScissorTest();
+    const one = (target) => { gl.setRenderTarget(target); gl.setViewport(0, 0, 1, 1); gl.setScissor(0, 0, 1, 1); gl.setScissorTest(true); };
+    show(true);
+    one(composer.inputBuffer);
+    gl.render(scene, camera);                          // the intro's pass, the x-ray in it (no fog)
+    if (nano) gl.render(nano.scene, camera);           // the cubes (none drawn yet: their programs, their textures)
+    group.visible = false;
+    scene.fog = fog;
+    gl.render(scene, camera);                          // the swing's: the fog in
+    one(null);
+    gl.toneMapping = prev.toneMapping;
+    gl.render(scene, camera);                          // the dashboard's own drawing
+    gl.toneMapping = tm;
+    scene.fog = null;
+    group.visible = vis;
+    show(false);
+    gl.setRenderTarget(rt);
+    gl.setViewport(vp);
+    gl.setScissor(sc);
+    gl.setScissorTest(test);
+  }
+  /** The coupé off once the dissolve has it all discarded (no draws, and no fog variants needed for it in the swing). */
+  function hidePaint(off) { car.visible = !off; }
   function setSize(W, H) {
     composer.setSize(W, H);
     gl.getDrawingBufferSize(bufSize);
@@ -642,22 +712,29 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
    * draws it. The fog comes in from out of reach.
    */
   function setLook(k, fogNear, fogFar) {
-    look = k;
+    // the dashboard's own drawing comes in over the swing's second half only (both drawn is the swing's cost: the x-ray's
+    // materials switch programs between the two every frame); by then bloom, exposure and fog have done most of it
+    const c = Math.min(1, Math.max(0, (k - CROSS_FROM) / (1 - CROSS_FROM)));
+    look = c * c * (3 - 2 * c);
     bloom.intensity = BLOOM * (1 - k);
     gl.toneMappingExposure = EXPOSURE + ((prev.exposure ?? 1) - EXPOSURE) * k;
-    if (fog && fogNear != null) {
-      // from just past the car (no effect on it) to the dashboard's own, the span kept: the fade grows evenly
-      if (k <= 0) { fog.near = FOG_OFF; fog.far = FOG_OFF + 1; return; }
-      const span = fogFar - fogNear, n0 = fogFar + 1;
-      fog.near = n0 + (fogNear - n0) * k;
-      fog.far = fog.near + span;
-    }
+    if (!fog) return;
+    if (k <= 0 || fogNear == null) { scene.fog = null; return; }
+    // from just past the car (no effect on it) to the dashboard's own, the span kept: the fade grows evenly
+    scene.fog = fog;
+    const span = fogFar - fogNear, n0 = fogFar + 1;
+    fog.near = n0 + (fogNear - n0) * k;
+    fog.far = fog.near + span;
   }
 
   let detached = false;
+  // the coupé's model out of the cache as the intro leaves (a re-entry loads its own: this one's materials carry this
+  // intro's patches), freed with the rest in dispose()
+  let freeModel = null;
   function detach() {
     if (detached) return;
     detached = true;
+    freeModel = dropScene(url);
     nano?.detach();
     scene.remove(group);
     scene.background = prev.background;
@@ -682,21 +759,32 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
     cut = null;
     nano?.dispose();
     nano = null;
-    snaps?.forEach((s) => s.rt.dispose());
+    snapRTs?.forEach((rt) => rt.dispose());
+    snapRTs = null;
     snaps = null;
     if (NANO_HOLES && typeof window !== 'undefined') delete window.__nanoMask;
-    if (paint) forgetScene(url);
+    // three's one shared sprite geometry (the lamp glows uploaded it; nothing on the dashboard draws a sprite)
+    glows[0]?.geometry.dispose();
+    freeModel?.();
+    freeModel = null;
     paint = null;
   }
 
-  return {
+  const ctl = {
     ready, update, render, setSize, lampsOnScreen, frame, scan, scanSpan, setGlows, rolled: () => rolling === 2, detach, dispose,
-    hasNano: () => !!nano, nanoAt, setLook, nanoDissolve: (at, len) => nano?.setDissolve(at, len), nanoHideAt: (p) => nano?.hideAt(p) ?? null, nanoPlan: () => nano?.plan.header ?? null,
+    hasNano: () => !!nano, nanoAt, setLook, hidePaint, nanoCubes: (on) => { cubesOn = on; }, nanoDissolve: (at, len) => nano?.setDissolve(at, len), nanoHideAt: (p) => nano?.hideAt(p) ?? null, nanoPlan: () => nano?.plan.header ?? null,
     /** The designed transform's end on the wave clock: the lock-on (the last landing + 0.1 s, between 1.6 and 2.2 s). */
     nanoHoldAt: () => (nano ? Math.min(2.2, Math.max(1.6, nano.plan.header.lastLanding + 0.1)) : 1.6),
     /** The cubes' shaders, compiled before the clock starts (they are drawn by their own pass, outside the scene). */
-    compileDashboard,
+    compileDashboard, warm,
     compileNano: () => (nano ? (gl.compileAsync ? gl.compileAsync(nano.scene, camera) : gl.compile(nano.scene, camera)) : null),
     setMaskXray: (root) => { maskXray = root; },
   };
+  // dev: what of each intro is still alive after it (the re-entry memory check, e2e/nano-reenter.mjs)
+  if (import.meta.env?.DEV && typeof window !== 'undefined' && typeof WeakRef !== 'undefined') {
+    const refs = (window.__ignRefs ??= []);
+    refs.push({ ctl: new WeakRef(ctl), group: new WeakRef(group), car: new WeakRef(car), composer: new WeakRef(composer) });
+    ready.then(() => { refs[refs.length - 1].paint = paint && new WeakRef(paint); refs[refs.length - 1].nano = nano && new WeakRef(nano); }, () => {});
+  }
+  return ctl;
 }

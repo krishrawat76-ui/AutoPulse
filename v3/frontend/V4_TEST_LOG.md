@@ -918,3 +918,60 @@ above the pickup's roof.
   "white" run still shows the node's live faults (the vehicle node reports faults; not touched); fps and memory are step 5.
 - **Checks:** `npm test` 142 / 142 (new: the inverse match and the hand-off pose round trip, the HUD timeline and curve,
   the lock drift at rest, `hudParts`), typecheck, build, loader checks OK.
+
+### Add-on 2 step 5 for the coupé: fallbacks, clean-up and memory, checks, frame rate (30 Oct 2026)
+- **Short version** (a second visit in the tab: the session flag; dev `?ignShort=1|0` forces it): the eyes already open, a
+  1.2 s roll-in, the plan at 2x its designed pace (4x the default calmer one), the lock-on with two brackets (the faulty
+  part plus one other: `hudParts shortParts`), a 0.5 s assemble straight into the cockpit (hand-off at its end, no verdict
+  typing: `hud.js HUD_SHORT`). Measured: 3.31 s from the roll-in's start to `done` (5F's "≤ 2.5 s" predates the flip:
+  the flip adds 0.8 s; the lock-on 0.8 s and the assemble 0.5 s are as specified). Grow paths forced to fly: not
+  applicable until step 3 builds them.
+- **Reduced motion:** the eyes fade on where the car stands (no roll, no camera travel, no cubes, no HUD), then a 0.3 s
+  cross-fade to the cockpit: `done` 0.32 s after the eyes.
+- **Cross-fades** (5F §3): Skip 0.25 s, reduced motion 0.3 s: the frame on screen is copied as it is drawn
+  (`StageCanvas fadePicture`, in the same task as the render) and fades out over the cockpit cut in underneath.
+- **Performance fallback** (add-on 2 §9): the frame times over the last second of the transform; an average over 22 ms
+  drops the cubes for the rest of the run (`S.scanFallback`): the paint still goes and the x-ray still shows on the plan's
+  times, and the scan line sweeps the rest of the car from where the wave had got to. One long frame counts as at most
+  50 ms (a single stall must not trigger it: it did on every run before, the flip's first frame alone). Dev
+  `?nanoFallbackAt=0.6` forces it (`step5/strip-fallback-coupe.png`, `flow-fallback-*.webm`); it never fires on its own
+  here.
+- **Performance work** (the vehicle node's engine was started mid-session: the cockpit under the intro now draws live
+  charts, and the run fell to 19 fps, the hand-off at 13 s instead of 9):
+  - `Hud.jsx`: no custom property on `<html>` every frame (it restyled the whole page) and no layout reads between style
+    writes: reads first, a label measured once as its flight starts, the chips' boxes once per assemble, the panels styled
+    directly (only when their value changes) and promoted to their own layers during the assemble;
+  - the depth pre-pass drew the coupé as a bare group (no environment, no fog), so every coupé material switched programs
+    twice a frame between it and the composer's pass (since 5D; it showed once frames got tight): drawn through the scene
+    with everything else off;
+  - step 4's fog kept on the scene during the intro did the same: the fog stays off until the swing, the coupé is hidden
+    from the dissolve on (all of it discarded by then), the lamp glows take no fog;
+  - with a plan the x-ray car is never clipped (unclipping it at the flip's start recompiled all of its materials);
+    `clipCar` leaves materials alone when there is nothing to undo;
+  - warm-up during loading (`scene.js warm`): every program, texture and target the run will use drawn or made once
+    into one pixel (the composer's pass with and without the fog, the dashboard's own, the cubes'), the snapshot targets
+    made ahead, the two snapshots one a frame: the flip's first frame went from 152 ms to a normal one;
+  - the crossfade to the dashboard's own drawing over the swing's second half only; the cockpit painted once, unseen, as
+    the intro becomes ready (its first paint was two 100 ms frames mid-swing); the intro's disposal at idle time.
+- **Frame rate** (1440 x 900, Chrome, RTX 4060 Laptop through ANGLE/D3D11; real runs, engine running on the node; the
+  lowest 1 s average from the roll-in's start to `done`): full 107-129 fps (dev server and production build alike), short
+  131-151, Skip 156-159, fallback 127; the plain dashboard 160. One frame of ~55-60 ms is left at the assemble's start
+  (the cockpit's first composite over the moving canvas; ~70 ms while a video is being recorded). Before the work: 19 fps
+  on average, lowest windows 0-41.
+- **Memory** (`renderer.info.memory`): the dashboard alone 90 geometries / 2 textures; at the roll-in's end 184-198 / 52;
+  5 s after the hand-off 90 / 2 on every path (full, short, reduced, fallback, Skip) and in the leak probe; some runs read
+  104 geometries, all of them the dashboard car's own, reachable (uploaded at a different moment), nothing of the intro's.
+  Fixed on the way: the intro's environment map kept only its texture, so its render target was never freed (since 5D;
+  +1 texture); three's shared sprite geometry (the lamp glows) is released; the preload cache (the plan, an unused
+  atlas) is cleared at the hand-off. Programs: 27 after the intro against 6 (the x-ray materials keep their intro variants;
+  not part of `info.memory`).
+- **Ten re-entries in one page** (`e2e/nano-reenter.mjs`, dev `window.__ignReplay`): geometries / textures / programs flat
+  (90-104 / 2 / 27), no part of any earlier intro alive after a GC (dev WeakRefs). The JS heap grows ~6 MB a run, but the
+  dashboard alone grows faster with the engine running (39 -> 139 MB in 2 min: its live data), so not the intro. Found on
+  the way: a re-entry got the previous run's cached (patched) model while its idle disposal was pending (shader errors):
+  the model now leaves the cache when the intro detaches (`carModel dropScene`) and is freed later.
+- **Hand-off on every path:** focus on `h1.ck-title`, "Dashboard ready", no console errors (`e2e/nano-flows.mjs`; the
+  alarm banner had nothing to announce on these runs: the node's coupé is healthy now).
+- **Recordings** (`step5/`): `flow-full-coupe-{none,warning,critical}.webm`, `flow-short-`, `flow-reduced-`,
+  `flow-fallback-`, `flow-skip-coupe-critical.webm`; numbers in `flows-coupe-critical.json`, `reenter.json`.
+- **Checks:** `npm test` 143 / 143, typecheck, build, loader checks OK. Safari: not runnable on this Windows laptop.
