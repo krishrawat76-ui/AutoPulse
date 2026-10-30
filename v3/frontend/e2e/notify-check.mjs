@@ -143,18 +143,38 @@ const peekTime = (page, sev, title, sub) => page.evaluate(([s, t, a]) => new Pro
   check((await page.textContent('.bell-badge')) === '4', 'the bell badge counts 4 open alarms');
   check((await page.textContent('.nt-chip')) === '+3', 'the chip reads +3');
   check((await page.locator('.nt-title').textContent()).startsWith('Puncture'), 'the card shows the worst one');
+  // regression: a hover hint on Acknowledge must not make the next click count as a click away
   await page.click('.nt-chip');
   await page.waitForSelector('.nt-list');
   check((await page.locator('.nt-row').count()) === 3, 'the chip lists the other three');
   check((await page.locator('.nt-row .btn').count()) === 3, 'each row has its own Acknowledge');
-  await page.locator('.nt-row .btn').first().click();
+  const mainAck = await page.locator('.nt-card .btn.primary').boundingBox();
+  await page.mouse.move(mainAck.x + 20, mainAck.y + 10); await page.waitForTimeout(1200);       // long enough for its hint
+  const rowAck = await page.locator('.nt-row .btn').first().boundingBox();
+  await page.mouse.move(rowAck.x + 10, rowAck.y + 8, { steps: 10 }); await page.mouse.down(); await page.mouse.up();
   await page.waitForTimeout(400);
+  check((await page.evaluate(() => window.__notify.state().open)), 'clicking a row right after hovering Acknowledge does not close the card');
   check((await page.textContent('.bell-badge')) === '3' && (await page.locator('.nt-row').count()) === 2, 'acknowledging a row drops it from the list and the badge');
   await page.locator('.nt-card .btn.primary').click();
   await page.waitForFunction(() => !document.querySelector('.nt-card'));
   check((await page.textContent('.bell-badge')) === '2', 'acknowledging the main one folds the card; the badge counts 2');
   await page.click('.bell'); await page.waitForSelector('.nt-card');
   check((await page.locator('.nt-row').count()) === 1 && (await page.textContent('.nt-chip')) === '+1', 'the bell reopens it with the list of what is left');
+  await page.context().close();
+}
+
+// a hint over a pinned card: clicking on it is not a click away
+{
+  const page = await open('', { alerts: [alert('critical', 'Rapid pressure loss - front-left tyre', ['Slow down and stop safely.'])] });
+  await page.click('.bell'); await page.waitForTimeout(300);                       // pinned (it was peeking; the bell closed it)
+  await page.waitForSelector('.nt-card').catch(() => {});
+  if (!(await page.evaluate(() => window.__notify.state().open))) { await page.click('.bell'); await page.waitForSelector('.nt-card'); }
+  await page.waitForTimeout(700);
+  const g = await page.locator('.nt-card .btn.ghost').boundingBox();                // Guidance: its hint opens below it
+  await page.mouse.move(g.x + 20, g.y + 10); await page.waitForSelector('.term-card.on');
+  const t = await page.locator('.term-card.on').boundingBox();
+  await page.mouse.move(t.x + 10, t.y + 10); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(300);
+  check(await page.evaluate(() => window.__notify.state().open), 'clicking on a hover hint does not close a pinned card');
   await page.context().close();
 }
 

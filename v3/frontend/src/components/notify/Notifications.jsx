@@ -25,6 +25,9 @@ const typing = (el) => el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SEL
 const colorOf = (a) => PRIORITY[prio(a.status)]?.color;
 const HOVER_EXPAND = 120;   // ms of hover before a compact card opens up
 
+/** The glossary hover on a button, except while the list is open: its card would sit over the rows below the button. */
+const Tip = ({ on, id, children }) => (on ? <Hint id={id}>{children}</Hint> : children);
+
 const centre = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 
 export default function Notifications({ held = false, onGuidance }) {
@@ -151,7 +154,8 @@ function NotifyCard({ id, bell, onGuidance }) {
     if (!s.open) return undefined;
     const key = (e) => { if (e.key === 'Escape' && !typing(document.activeElement)) notifier.close('esc'); };
     const down = (e) => {
-      if (notifier.getState().pinned && !card.current?.contains(e.target) && !bell.current?.contains(e.target)) notifier.close('away');
+      // a glossary hint belongs to the card's buttons (it is portalled to the body): a click on it is not a click away
+      if (notifier.getState().pinned && !card.current?.contains(e.target) && !bell.current?.contains(e.target) && !e.target.closest?.('.term-card')) notifier.close('away');
     };
     addEventListener('keydown', key);
     addEventListener('pointerdown', down, true);
@@ -199,8 +203,8 @@ function NotifyCard({ id, bell, onGuidance }) {
                 <div className="nt-more" data-in="more">
                   <p className="nt-act">{main.sub}</p>
                   <div className="nt-btns">
-                    <Hint id="acknowledge"><button type="button" className="btn primary" onClick={() => { acknowledge(main.raw); notifier.close('ack'); }}>Acknowledge</button></Hint>
-                    <Hint id="guidance"><button type="button" className="btn ghost" onClick={onGuidance}>Guidance</button></Hint>
+                    <Tip on={!v.list} id="acknowledge"><button type="button" className="btn primary" onClick={() => { acknowledge(main.raw); notifier.close('ack'); }}>Acknowledge</button></Tip>
+                    <Tip on={!v.list} id="guidance"><button type="button" className="btn ghost" onClick={onGuidance}>Guidance</button></Tip>
                   </div>
                 </div>
               )}
