@@ -486,25 +486,3 @@ html.tt-exiting--reduced .tt-canvas { transition-duration: .3s; }
   box-shadow: 0 0 12px 4px rgba(255, 240, 214, .8), 0 0 60px 18px rgba(255, 236, 206, .25); transition: opacity .1s linear; }
 .tt-exit-dots.on i { opacity: 1; }
 html.tt-exiting--css .tt-exit-dots i { transition-duration: .25s; }
-
-/* ---------------------------------------------------------------- 5J: ?bg=velvet
-   A full-height gradient on the page, top to bottom: Obsidian Ink #151311, Velvet Curfew #4B262F at about 55 %, Almond Hearth
-   #EED3BA at the bottom, a little diagonal. The canvas is blended over it with `screen` (its own backdrop is black under the flag,
-   see experience/theme.ts), so the gradient is the page and the scene only adds light. Where the page turns light (the call to
-   action and the footer) the text, lines and buttons switch to dark ink. */
-html.bg-velvet { background: linear-gradient(172deg, #151311 0%, #4B262F 55%, #EED3BA 100%); background-color: #151311; }
-html.bg-velvet body { background: transparent; }
-html.bg-velvet .tt-canvas { mix-blend-mode: screen; }
-/* warm, off-palette-free muted text (the default #8A90A6 is a cool grey that sits under 4.5:1 on the wine) */
-html.bg-velvet { --muted: #D3C9C0; --text: #EEEAE3; --accent: #FF5A1F; --cool: #4FD1FF; --state: #FF5A1F; }
-/* where the gradient behind the window is light (landing/velvetInk.ts): dark ink for text, lines, accents and the call to action */
-html.bg-velvet[data-ink="dark"] {
-  --text: #151311; --muted: #2E1A20; --line: rgba(21, 19, 17, 0.22); --line-strong: rgba(21, 19, 17, 0.4);
-  --accent: #5A1A06; --state: #5A1A06; --cool: #083744;
-}
-html.bg-velvet .tt-main, html.bg-velvet .tt-header, html.bg-velvet .tt-footer { transition: color 0.35s; }
-html.bg-velvet[data-ink="dark"] .tt-btn--primary { background: #151311; border-color: #151311; color: #EED3BA; }
-html.bg-velvet[data-ink="dark"] .tt-btn--primary::before { background: #4B262F; }
-html.bg-velvet[data-ink="dark"] .tt-btn--primary:hover { border-color: #4B262F; }
-html.bg-velvet[data-ink="dark"] .tt-pill, html.bg-velvet[data-ink="dark"] .tt-states li span, html.bg-velvet[data-ink="dark"] .tt-tag--cluster > span {
-  color: color-mix(in srgb, var(--k, #151311) 40%, #151311); }

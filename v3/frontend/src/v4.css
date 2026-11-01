@@ -442,20 +442,3 @@ button.rail-foot:hover { color: var(--text-1); }
 .nt-row { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 6px; }
 .nt-rowtitle { flex: 1 1 auto; min-width: 0; font: 500 13px var(--sans); color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nt-row .btn { height: 26px; padding: 0 11px; font-size: 12px; }
-
-/* ---------- 5J: ?bg=velvet (dark theme only; the default look is unchanged without the flag) ----------
-   Obsidian Ink #151311 for the page, with the cards' own grain as before; a very faint Velvet Curfew #4B262F wash along the top
-   edge only (a radial gradient from the top centre, at most --velvet-wash, gone by 35 % of the height, narrow enough to stay off
-   the side cards); Almond Hearth #EED3BA for the wordmark and the big headlines only. Body and small text stay #EEEAE3. */
-.bd-wash { display: none; }
-:root.bg-velvet:not([data-theme="light"]) {
-  --bg: #151311; --bg-0: #151311; --bg-rgb: 21 19 17; --car-fog: #151311;
-  --velvet-wash: .10; --almond: #EED3BA;
-}
-:root.bg-velvet:not([data-theme="light"]) .bd-wash {
-  display: block; position: absolute; left: var(--rail-edge, 92px); right: 0; top: 0; height: 35vh;
-  transform: translateY(calc(var(--page-scroll, 0) * -1px));
-  background: radial-gradient(ellipse 34% 100% at 50% 0%, rgb(75 38 47 / var(--velvet-wash)) 0%,
-    rgb(75 38 47 / calc(var(--velvet-wash) * .55)) 38%, rgb(75 38 47 / calc(var(--velvet-wash) * .18)) 68%, rgb(75 38 47 / 0) 100%); }
-:root.bg-velvet:not([data-theme="light"]) .statusbar .brandmark,
-:root.bg-velvet:not([data-theme="light"]) .headline { color: var(--almond); }

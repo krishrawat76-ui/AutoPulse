@@ -2,18 +2,6 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- 5J: ?bg=velvet tries the Velvet palette (Obsidian Ink, a wine wash, Almond headlines; the landing's wine-to-almond gradient). It is
-         remembered for this browser tab, so landing and dashboard agree; ?bg=default puts the current look back. Set before first paint. -->
-    <script>
-      (function () {
-        try {
-          var q = new URLSearchParams(location.search).get('bg');
-          if (q === 'velvet') sessionStorage.setItem('ap-bg', 'velvet');
-          else if (q === 'default') sessionStorage.removeItem('ap-bg');
-          if (sessionStorage.getItem('ap-bg') === 'velvet') document.documentElement.classList.add('bg-velvet');
-        } catch (e) { /* storage blocked: the flag works for this load only */ var m = /[?&]bg=velvet/.test(location.search); if (m) document.documentElement.classList.add('bg-velvet'); }
-      })();
-    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AutoPulse</title>
     <!-- v4 bug B6: start downloading the car at boot, before the live link says which car is paired: the last one

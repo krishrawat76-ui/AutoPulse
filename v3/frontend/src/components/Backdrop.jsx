@@ -1,7 +1,6 @@
 // Behind everything (spec 03 §3): a plain background in the page colour. The ambient colour blobs are gone (5I): health colour
 // lives only on status elements and in the 3-D stage's floor pool (stage/carModel.js makeFloor). In the dark theme what is left
 // is the night garage: an overhead strip light on a cable, its light cone and the pool on the floor.
-// (5J: with ?bg=velvet there is also a very faint wine wash along the top edge; see v4.css.)
 // The light follows the car: the stage writes --car-x / --car-y here and sets data-car / data-stage on
 // <html> for each tab transition, so the CSS turns it off with the car and flickers it back on with it.
 import { useEffect, useState } from 'react';
@@ -13,7 +12,6 @@ export default function Backdrop() {
   useEffect(() => { const t = setTimeout(() => setBoot(false), 2200); return () => clearTimeout(t); }, []);
   return (
     <div className="backdrop" aria-hidden ref={(el) => { if (stage) stage.backdrop = el; }}>
-      <div className="bd-wash" />
       <div className={`bd-garage ${boot ? 'boot' : ''}`}>
         <div className="bd-lamp">
           <div className="bd-pool" />
