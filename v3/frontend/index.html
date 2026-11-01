@@ -2,6 +2,18 @@
 <html lang="en" class="is-loading">
   <head>
     <meta charset="UTF-8" />
+    <!-- 5J: ?bg=velvet tries the Velvet palette (Obsidian Ink, a wine wash, Almond headlines; the landing's wine-to-almond gradient). It is
+         remembered for this browser tab, so landing and dashboard agree; ?bg=default puts the current look back. Set before first paint. -->
+    <script>
+      (function () {
+        try {
+          var q = new URLSearchParams(location.search).get('bg');
+          if (q === 'velvet') sessionStorage.setItem('ap-bg', 'velvet');
+          else if (q === 'default') sessionStorage.removeItem('ap-bg');
+          if (sessionStorage.getItem('ap-bg') === 'velvet') document.documentElement.classList.add('bg-velvet');
+        } catch (e) { /* storage blocked: the flag works for this load only */ var m = /[?&]bg=velvet/.test(location.search); if (m) document.documentElement.classList.add('bg-velvet'); }
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>AutoPulse · Engines speak before they fail</title>
     <meta name="description" content="AutoPulse turns engine sound, vibration and OBD-II data into frequency signatures and recognises knock, misfire and valve wear." />

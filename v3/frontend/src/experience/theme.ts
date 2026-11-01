@@ -32,14 +32,26 @@ const CSS_NAMES: Record<ThemeKey, string> = {
   cool: '--cool',
 };
 
+/** 5J: `?bg=velvet` (class set before first paint by an inline script in index.html). */
+const velvet = () => typeof document !== 'undefined' && document.documentElement.classList.contains('bg-velvet');
+/** Under it the page's colour is a CSS gradient (landing.css) and the canvas is blended over it with `screen`: the shaders'
+ *  own backdrop, hazes and fog are black (screen leaves the gradient alone), so only the light the scene makes is added. */
+const VELVET_BLACK: ThemeKey[] = ['bg0', 'bg1', 'hazeViolet', 'hazeTeal', 'fog'];
+/** ... and the text, muted, accent and cool tokens are owned by landing.css (they change with the scroll, and an inline style on
+ *  <html> would beat the stylesheet). Their velvet defaults are the same values the shaders use. */
+const VELVET_CSS: ThemeKey[] = ['text', 'muted', 'accent', 'cool'];
+
 /** Writes every token as a CSS custom property on :root. Call before the first render. */
 export function applyThemeCSS(root: HTMLElement = document.documentElement) {
-  for (const key of Object.keys(THEME) as ThemeKey[]) root.style.setProperty(CSS_NAMES[key], THEME[key]);
+  const v = velvet();
+  for (const key of Object.keys(THEME) as ThemeKey[]) if (!(v && VELVET_CSS.includes(key))) root.style.setProperty(CSS_NAMES[key], THEME[key]);
+  if (v) { root.style.setProperty('--bg-0', '#151311'); root.style.setProperty('--bg-1', '#151311'); }
 }
 
 /** The tokens as three.js colours (converted to linear working space). */
 export function themePalette(): Palette {
   const out = {} as Palette;
-  for (const key of Object.keys(THEME) as ThemeKey[]) out[key] = new Color(THEME[key]);
+  const v = velvet();
+  for (const key of Object.keys(THEME) as ThemeKey[]) out[key] = new Color(v && VELVET_BLACK.includes(key) ? '#000000' : THEME[key]);
   return out;
 }
