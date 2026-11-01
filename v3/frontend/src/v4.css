@@ -442,3 +442,24 @@ button.rail-foot:hover { color: var(--text-1); }
 .nt-row { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 6px; }
 .nt-rowtitle { flex: 1 1 auto; min-width: 0; font: 500 13px var(--sans); color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nt-row .btn { height: 26px; padding: 0 11px; font-size: 12px; }
+
+/* ---------- 5K: the Cockpit's gradient background (dark theme) ----------
+   Obsidian Ink #151311 at the top, Velvet Curfew #4B262F through the middle, Almond Hearth #EED3BA rising from the bottom right, soft
+   and a little wavy (from the palette reference). Only the first page has it; the other tabs keep the plain page and the layer fades
+   in and out with the tab. The garage vignette would darken the almond at the corners, so it stands down here. The cards, chips and
+   the rail sit on a dark tint of their own there, so their text keeps its contrast over the light bottom. */
+.bd-grad { display: none; position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease;
+  background:
+    radial-gradient(ellipse 100% 56% at 78% 110%, #EED3BA 0%, rgba(238, 211, 186, .96) 38%, rgba(238, 211, 186, 0) 100%),
+    radial-gradient(ellipse 62% 30% at 4% 106%, rgba(190, 154, 146, .6) 0%, rgba(190, 154, 146, 0) 100%),
+    radial-gradient(ellipse 125% 38% at 22% 50%, #4B262F 0%, rgba(75, 38, 47, .92) 50%, rgba(75, 38, 47, 0) 100%),
+    linear-gradient(#151311 0%, #151311 33%, #261619 56%, #36202A 100%); }
+:root:not([data-theme="light"]) .bd-grad { display: block; }
+:root[data-page="overview"]:not([data-theme="light"]) .bd-grad { opacity: 1; }
+:root[data-page="overview"]:not([data-theme="light"]) .bd-vignette { opacity: 0; }
+:root[data-page="overview"]:not([data-theme="light"]) { --ck-card: rgba(21, 19, 17, .70); --text-dim: #CFC8BD; }
+:root[data-page="overview"]:not([data-theme="light"]) .main .glass:not(.car-panel),
+:root[data-page="overview"]:not([data-theme="light"]) .main .panel:not(.car-panel),
+:root[data-page="overview"]:not([data-theme="light"]) .main .doorway,
+:root[data-page="overview"]:not([data-theme="light"]) .main .car-chip,
+:root[data-page="overview"]:not([data-theme="light"]) .rail { background-color: var(--ck-card); }
