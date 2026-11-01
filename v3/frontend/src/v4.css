@@ -444,18 +444,19 @@ button.rail-foot:hover { color: var(--text-1); }
 .nt-row .btn { height: 26px; padding: 0 11px; font-size: 12px; }
 
 /* ---------- 5K: the Cockpit's gradient background (dark theme) ----------
-   Obsidian Ink #151311 for the top 40 %, a darker Velvet Curfew (#3A1C24) for the next 28 %, and the remaining 32 % the dulled Almond (#B79E8A) rising from the bottom right, soft
+   Obsidian Ink #151311 for the top 45 %, a darker Velvet Curfew (#3A1C24) for the next 30 %, and the remaining 25 % the dulled Almond (#B79E8A) rising from the bottom right, soft
    and a little wavy (from the palette reference). Only the first page has it; the other tabs keep the plain page and the layer fades
    in and out with the tab. The garage vignette would darken the almond at the corners, so it stands down here. The cards, chips and
    the rail sit on a dark tint of their own there, so their text keeps its contrast over the light bottom. */
 .bd-grad { display: none; position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease;
-  /* long, eased blends: Obsidian fades to velvet over about 30 % of the height (centred on 40 %), the velvet to the almond over about 25 %
-     (centred on 68 %), with intermediate stops so there is no visible edge where a blend starts or ends */
+  /* checkpoints 45 / 30 / 25: Obsidian to 45 %, velvet through 75 %, the almond for the last 25 %. The blends are long and eased: Obsidian
+     fades to velvet over about 34 % of the height (centred on 45 %), the velvet to the almond over about 25 % (centred on 75 %), with
+     intermediate stops so there is no visible edge where a blend starts or ends */
   background:
-    radial-gradient(ellipse 110% 48% at 78% 112%, #B79E8A 0%, rgba(183, 158, 138, .92) 26%, rgba(183, 158, 138, .6) 52%, rgba(183, 158, 138, .24) 78%, rgba(183, 158, 138, 0) 100%),
-    radial-gradient(ellipse 80% 36% at 2% 108%, rgba(140, 112, 108, .62) 0%, rgba(140, 112, 108, .3) 55%, rgba(140, 112, 108, 0) 100%),
-    radial-gradient(ellipse 130% 34% at 24% 54%, #3A1C24 0%, rgba(58, 28, 36, .85) 40%, rgba(58, 28, 36, .4) 72%, rgba(58, 28, 36, 0) 100%),
-    linear-gradient(#151311 0%, #151311 22%, #181012 28%, #1F1215 34%, #29151B 41%, #33191F 48%, #3A1C24 55%, #3A1C24 58%, #3D2128 64%, #41262C 72%, #482E33 84%, #4F3A3C 100%); }
+    radial-gradient(ellipse 110% 46% at 78% 116%, #B79E8A 0%, rgba(183, 158, 138, .92) 26%, rgba(183, 158, 138, .6) 52%, rgba(183, 158, 138, .24) 78%, rgba(183, 158, 138, 0) 100%),
+    radial-gradient(ellipse 80% 34% at 2% 110%, rgba(140, 112, 108, .62) 0%, rgba(140, 112, 108, .3) 55%, rgba(140, 112, 108, 0) 100%),
+    radial-gradient(ellipse 130% 32% at 24% 62%, #3A1C24 0%, rgba(58, 28, 36, .85) 40%, rgba(58, 28, 36, .4) 72%, rgba(58, 28, 36, 0) 100%),
+    linear-gradient(#151311 0%, #151311 28%, #181012 34%, #1F1215 39%, #29151B 45%, #33191F 53%, #3A1C24 62%, #3A1C24 65%, #3D2128 71%, #41262C 77%, #482E33 88%, #4F3A3C 100%); }
 :root:not([data-theme="light"]) .bd-grad { display: block; }
 :root[data-page="overview"]:not([data-theme="light"]) .bd-grad { opacity: 1; }
 :root[data-page="overview"]:not([data-theme="light"]) .bd-vignette { opacity: 0; }
