@@ -449,11 +449,13 @@ button.rail-foot:hover { color: var(--text-1); }
    in and out with the tab. The garage vignette would darken the almond at the corners, so it stands down here. The cards, chips and
    the rail sit on a dark tint of their own there, so their text keeps its contrast over the light bottom. */
 .bd-grad { display: none; position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease;
+  /* long, eased blends: Obsidian fades to velvet over about 30 % of the height (centred on 40 %), the velvet to the almond over about 25 %
+     (centred on 68 %), with intermediate stops so there is no visible edge where a blend starts or ends */
   background:
-    radial-gradient(ellipse 100% 34% at 78% 108%, #B79E8A 0%, rgba(183, 158, 138, .94) 40%, rgba(183, 158, 138, 0) 100%),
-    radial-gradient(ellipse 62% 26% at 4% 106%, rgba(140, 112, 108, .6) 0%, rgba(140, 112, 108, 0) 100%),
-    radial-gradient(ellipse 125% 24% at 24% 54%, #3A1C24 0%, rgba(58, 28, 36, .9) 50%, rgba(58, 28, 36, 0) 100%),
-    linear-gradient(#151311 0%, #151311 40%, #2E171D 47%, #3A1C24 54%, #3A1C24 66%, #3F2530 100%); }
+    radial-gradient(ellipse 110% 48% at 78% 112%, #B79E8A 0%, rgba(183, 158, 138, .92) 26%, rgba(183, 158, 138, .6) 52%, rgba(183, 158, 138, .24) 78%, rgba(183, 158, 138, 0) 100%),
+    radial-gradient(ellipse 80% 36% at 2% 108%, rgba(140, 112, 108, .62) 0%, rgba(140, 112, 108, .3) 55%, rgba(140, 112, 108, 0) 100%),
+    radial-gradient(ellipse 130% 34% at 24% 54%, #3A1C24 0%, rgba(58, 28, 36, .85) 40%, rgba(58, 28, 36, .4) 72%, rgba(58, 28, 36, 0) 100%),
+    linear-gradient(#151311 0%, #151311 22%, #181012 28%, #1F1215 34%, #29151B 41%, #33191F 48%, #3A1C24 55%, #3A1C24 58%, #3D2128 64%, #41262C 72%, #482E33 84%, #4F3A3C 100%); }
 :root:not([data-theme="light"]) .bd-grad { display: block; }
 :root[data-page="overview"]:not([data-theme="light"]) .bd-grad { opacity: 1; }
 :root[data-page="overview"]:not([data-theme="light"]) .bd-vignette { opacity: 0; }
