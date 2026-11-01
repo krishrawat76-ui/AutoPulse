@@ -2,13 +2,13 @@
 
 The velvet flag (5J) and everything in it, the landing page included, was reverted (`4ac5c9b`). The earlier plain background and floor light (5I) stay.
 
-**What it is:** on the Cockpit only, in the dark theme, a soft gradient from the palette reference: Obsidian Ink `#151311` at the top (about the top third), Velvet Curfew `#4B262F`
-through the middle, a **deeper wine `#2A1218`** between the Obsidian and the Velvet, and a **dulled Almond `#B79E8A`** (Almond Hearth `#EED3BA` toned down) rising from the bottom right, with a duller mauve at the bottom left, a little wavy. `.bd-grad` in `components/Backdrop.jsx` / `v4.css`.
-It fades in and out with the tab (0.6 s); every other tab, and the light theme, keep the plain page. The garage vignette stands down on this page (it would darken the almond at the corners);
-the lamp, the top blur, and the floor pool and grid are unchanged.
+**What it is:** on the Cockpit only, in the dark theme, a soft vertical gradient: **Obsidian Ink `#151311` for the top 40 %**, a **darker Velvet Curfew `#3A1C24`** (the palette's `#4B262F`, deepened) for the next 28 % (to 68 %),
+and the remaining 32 % the **dulled Almond `#B79E8A`** (Almond Hearth `#EED3BA` toned down) rising from the bottom right with a duller mauve at the bottom left, a little wavy. Each band blends softly into the next.
+`.bd-grad` in `components/Backdrop.jsx` / `v4.css`. It fades in and out with the tab (0.6 s); every other tab, and the light theme, keep the plain page. The garage vignette stands down on this page; the lamp, the top blur,
+and the floor pool and grid are unchanged.
 
 **Legibility over the light part:** the cards, the car chips, the doorway and the rail get a dark tint on this page (`--ck-card`, 70 % Obsidian), so the almond shows through them as a warm glow,
-and secondary text is a little lighter (`--text-dim: #CFC8BD`). Measured on the rendered page, text over the lightest spots: body text 9.2:1 or better, secondary text 6.6:1 or better
+and secondary text is a little lighter (`--text-dim: #CFC8BD`). Measured on the rendered page, text over the lightest spots: body text 9.4:1 or better, secondary text 6.8:1 or better
 (before the tint and the lighter text it was 2.4:1; the dulled almond is also darker, so it improved from 7.1 and 5.1). Screenshots: `5k-cockpit-{healthy,warning,critical}-dark.png` (3-D car on), `5k-cockpit-dark-nostage.png`, and the light theme and the Drive tab unchanged.
 
 **Things to know**
