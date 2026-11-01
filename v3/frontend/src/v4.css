@@ -448,11 +448,12 @@ button.rail-foot:hover { color: var(--text-1); }
    and a little wavy (from the palette reference). Only the Cockpit and the Signature lab have it; the other tabs keep the plain page and the layer fades
    in and out with the tab. The garage vignette would darken the almond at the corners, so it stands down here. The cards, chips and
    the rail sit on a dark tint of their own there, so their text keeps its contrast over the light bottom. */
-.bd-grad { display: none; position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease;
+.bd-grad { --grad-shade: .34; display: none; position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease;
   /* checkpoints 45 / 30 / 25: Obsidian to 45 %, velvet through 75 %, the almond for the last 25 %. The blends are long and eased: Obsidian
      fades to velvet over about 34 % of the height (centred on 45 %), the velvet to the almond over about 25 % (centred on 75 %), with
      intermediate stops so there is no visible edge where a blend starts or ends */
   background:
+    linear-gradient(rgba(0, 0, 0, var(--grad-shade)), rgba(0, 0, 0, var(--grad-shade))),   /* one even shade over all of it: every colour drops by the same amount */
     radial-gradient(ellipse 110% 46% at 78% 116%, #B79E8A 0%, rgba(183, 158, 138, .92) 26%, rgba(183, 158, 138, .6) 52%, rgba(183, 158, 138, .24) 78%, rgba(183, 158, 138, 0) 100%),
     radial-gradient(ellipse 80% 34% at 2% 110%, rgba(140, 112, 108, .62) 0%, rgba(140, 112, 108, .3) 55%, rgba(140, 112, 108, 0) 100%),
     radial-gradient(ellipse 130% 32% at 24% 62%, #3A1C24 0%, rgba(58, 28, 36, .85) 40%, rgba(58, 28, 36, .4) 72%, rgba(58, 28, 36, 0) 100%),
