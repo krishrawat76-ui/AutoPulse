@@ -97,38 +97,10 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .main { grid-column: 2; }
 .content, .content.fit { padding: 8px 16px 16px 0; }
 
-/* ---------- backdrop: state-tinted blobs, and the night garage in the dark theme (spec 03 §3) ---------- */
+/* ---------- backdrop: the page colour, and the night garage in the dark theme (spec 03 §3) ---------- */
+/* 5I: the three ambient colour blobs are gone (no radial colour gradients behind the cards). The page is its own colour
+   (body, --bg-0); the car's floor pool and grid are part of the 3-D stage. */
 .backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-/* 5B: soft by construction (a radial gradient, no CSS filter: big filtered layers strain WebKit's GPU budget), placed
-   in viewport units and moved with transform (compositor only), the tint fading through a registered colour */
-@property --blob { syntax: '<color>'; inherits: false; initial-value: transparent; }
-.bd-blob { position: absolute; left: 0; top: 0; border-radius: 50%; opacity: .55;
-  background: radial-gradient(closest-side, var(--blob) 0%, var(--blob) 52%, transparent 100%);
-  transform: translate(calc(var(--bx, 50vw) - 50%), calc(var(--by, 50vh) - 50%));
-  transition: transform .9s cubic-bezier(.16, 1, .3, 1), --blob 1.2s ease; }
-:root[data-theme="light"] .bd-blob { opacity: .9; }
-/* blob positions per tab: they drift with the tab (.9 s) */
-.bd-blob.b0 { --bx: 62vw; --by: 42vh; width: 640px; height: 640px; }
-.bd-blob.b1 { --bx: 22vw; --by: 78vh; width: 520px; height: 520px; }
-.bd-blob.b2 { --bx: 88vw; --by: 18vh; width: 420px; height: 420px; }
-:root[data-page="overview"] .bd-blob.b0 { --bx: 62vw; --by: 42vh; width: 640px; height: 640px; }
-:root[data-page="overview"] .bd-blob.b1 { --bx: 22vw; --by: 78vh; width: 520px; height: 520px; }
-:root[data-page="overview"] .bd-blob.b2 { --bx: 88vw; --by: 18vh; width: 420px; height: 420px; }
-:root[data-page="check"] .bd-blob.b0 { --bx: 34vw; --by: 46vh; width: 620px; height: 620px; }
-:root[data-page="check"] .bd-blob.b1 { --bx: 80vw; --by: 76vh; width: 520px; height: 520px; }
-:root[data-page="check"] .bd-blob.b2 { --bx: 70vw; --by: 12vh; width: 420px; height: 420px; }
-:root[data-page="signatures"] .bd-blob.b0 { --bx: 56vw; --by: 34vh; width: 600px; height: 600px; }
-:root[data-page="signatures"] .bd-blob.b1 { --bx: 18vw; --by: 70vh; width: 520px; height: 520px; }
-:root[data-page="signatures"] .bd-blob.b2 { --bx: 90vw; --by: 72vh; width: 440px; height: 440px; }
-:root[data-page="drive"] .bd-blob.b0 { --bx: 50vw; --by: 50vh; width: 560px; height: 560px; }
-:root[data-page="drive"] .bd-blob.b1 { --bx: 12vw; --by: 20vh; width: 460px; height: 460px; }
-:root[data-page="drive"] .bd-blob.b2 { --bx: 90vw; --by: 86vh; width: 420px; height: 420px; }
-:root[data-page="insights"] .bd-blob.b0 { --bx: 70vw; --by: 30vh; width: 560px; height: 560px; }
-:root[data-page="insights"] .bd-blob.b1 { --bx: 20vw; --by: 80vh; width: 480px; height: 480px; }
-:root[data-page="insights"] .bd-blob.b2 { --bx: 92vw; --by: 70vh; width: 420px; height: 420px; }
-:root[data-page="evidence"] .bd-blob.b0 { --bx: 30vw; --by: 30vh; width: 560px; height: 560px; }
-:root[data-page="evidence"] .bd-blob.b1 { --bx: 80vw; --by: 60vh; width: 520px; height: 520px; }
-:root[data-page="evidence"] .bd-blob.b2 { --bx: 60vw; --by: 92vh; width: 420px; height: 420px; }
 .bd-garage { position: absolute; inset: 0; display: none; }
 :root:not([data-theme="light"]) .bd-garage { display: block; }
 /* the strip light, its cable, its cone and the pool and spill under the car hang from the top of the page as one piece: they
@@ -146,8 +118,6 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .bd-pool { position: absolute; top: var(--car-y, 58%); left: var(--car-x, 62%); width: 760px; height: 220px; margin: -40px 0 0 -380px; border-radius: 50%;
   background: radial-gradient(closest-side, rgba(255, 238, 212, .22), rgba(255, 238, 212, .07) 55%, rgba(255, 238, 212, 0));
   transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s, top .85s cubic-bezier(.16, 1, .3, 1) .12s, opacity .7s ease; }
-.bd-spill { position: absolute; top: var(--car-y, 58%); left: var(--car-x, 62%); width: 420px; height: 160px; margin: -60px 0 0 -210px; border-radius: 50%;
-  background: radial-gradient(closest-side, var(--spill, rgba(168, 208, 141, .10)), transparent); opacity: 0; transition: opacity .8s ease, left .85s ease .12s; }
 .bd-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 75% at 63% 40%, transparent 35%, rgba(0, 0, 0, .6) 100%); }
 /* the light exists only where the car is (spec 01 §9.2 "Lights down", revised by v4 bug B3): it goes out with
    the car (0.4 s), flickers back on with it (lights up: the fixture is back at full opacity at once, so the
@@ -155,10 +125,9 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .bd-cable { transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s, opacity 0s; }
 .bd-fixture { transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s, opacity 0s; }
 :root[data-car="off"] .bd-fixture, :root[data-car="off"] .bd-cable { opacity: 0; transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s, opacity .4s ease; }
-:root[data-car="off"] .bd-cone, :root[data-car="off"] .bd-pool, :root[data-car="off"] .bd-spill { opacity: 0; transition-duration: .4s; transition-delay: 0s; }
+:root[data-car="off"] .bd-cone, :root[data-car="off"] .bd-pool { opacity: 0; transition-duration: .4s; transition-delay: 0s; }
 :root[data-page="signatures"][data-car="on"] .bd-cone { height: 470px; }
 :root[data-page="signatures"][data-car="on"] .bd-pool { opacity: .25; }
-:root[data-page="signatures"][data-car="on"] .bd-spill { opacity: 1; }
 @keyframes bd-flicker-up { 0% { opacity: .35; } 15% { opacity: 1; } 25% { opacity: .6; } 40%, 100% { opacity: 1; } }
 :root[data-stage="lightsUp"] .bd-tube { animation: bd-flicker-up .3s steps(1) both; }
 @keyframes bd-flicker-on { 0% { opacity: 0; } 8% { opacity: .85; } 12% { opacity: .1; } 20% { opacity: .9; } 26% { opacity: .25; } 34% { opacity: 1; } 40% { opacity: .6; } 48%, 100% { opacity: 1; } }
@@ -169,7 +138,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 @media (prefers-reduced-motion: reduce) {
   .bd-garage.boot .bd-tube, :root[data-stage="lightsUp"] .bd-tube { animation: none; }
   .bd-garage.boot .bd-cone, .bd-garage.boot .bd-pool { animation: bd-fade-in .3s ease both; }
-  .bd-blob, .bd-fixture, .bd-cone, .bd-pool, .bd-cable { transition-duration: .25s; transition-delay: 0s; }
+  .bd-fixture, .bd-cone, .bd-pool, .bd-cable { transition-duration: .25s; transition-delay: 0s; }
 }
 
 /* ---------- status dot, chips around the car ---------- */

@@ -10,7 +10,7 @@ import Notifications from './components/notify/Notifications.jsx';
 import TopBlur from './components/TopBlur.jsx';
 import Ask from './assistant/Ask.jsx';
 import { goTo, spotlight } from './assistant/nav.js';
-import { displayZones } from './copy/ladder.js';
+import { displayZones, ladder } from './copy/ladder.js';
 import { CarStageProvider, PageScope, useStage } from './stage/stage.jsx';
 import { transitionFor } from './stage/director.js';
 import Backdrop from './components/Backdrop.jsx';
@@ -286,11 +286,13 @@ function StageRoot({ children }) {
   const theme = useTheme();
   const v = latest?.vehicle || link.vehicle;
   const zones = latest ? displayZones(latest) : {};
+  const status = latest ? ladder(latest)?.status : 'ok';
+  const mood = status === 'critical' ? 'critical' : status === 'warning' ? 'warning' : 'ok';   // the floor pool's tint (advisory is neutral)
   if (latest) mark('ws');
   useEffect(() => {                       // the launch intro shows this car before the live link says which is paired
     if (v?.car_type) { try { localStorage.setItem('ap-last-car', v.car_type); } catch { /* storage blocked */ } }
   }, [v?.car_type]);
-  return <CarStageProvider type={v?.car_type ?? (INTRO_MODE ? lastCar() : null)} hint={lastCar()} zones={zones} theme={theme} backdrop={<Backdrop />}>{children}</CarStageProvider>;
+  return <CarStageProvider type={v?.car_type ?? (INTRO_MODE ? lastCar() : null)} hint={lastCar()} zones={zones} theme={theme} mood={mood} backdrop={<Backdrop />}>{children}</CarStageProvider>;
 }
 
 export default function App() {

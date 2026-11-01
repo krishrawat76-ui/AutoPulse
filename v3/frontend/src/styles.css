@@ -314,8 +314,7 @@ table.data td.num, table.data th.num { text-align: right; font-family: var(--mon
 .srow-spark { flex: 1 1 34px; min-height: 16px; max-height: 76px; display: flex; }
 .srow-spark svg { height: 100% !important; }
 /* the stage: label row, the car, footer row — text is never drawn over the car */
-.stage { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 0 18px;
-  background: radial-gradient(ellipse 46% 44% at 50% 58%, color-mix(in srgb, var(--glow, var(--accent)) 7%, transparent), transparent 72%); }
+.stage { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 0 18px; }
 .stage-top, .stage-bottom { flex: none; display: flex; gap: 16px; min-width: 0; }
 .stage-top { align-items: flex-start; }
 .stage-bottom { align-items: flex-end; padding-bottom: 4px; }
