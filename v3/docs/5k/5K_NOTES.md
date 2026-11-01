@@ -18,3 +18,8 @@ and secondary text is a little lighter (`--text-dim: #CFC8BD`). Measured on the 
 - **The Signature lab has it too** (same gradient, same card tint). The gradient is fixed to the window, so the lab's cards slide over it as the page scrolls. On the lab, 210 text items across four scroll positions were checked against the
   rendered pixels: none under 4.5:1 (3:1 for large). Screenshots: `5k-lab-*`.
 - To add it to another tab: the `:root:is([data-page="overview"], [data-page="signatures"])` rules in the `5K` block of `v4.css`.
+
+## Darker overall
+One even shade over the whole gradient (`--grad-shade: .34` on `.bd-grad`, the first layer of its background), so Obsidian, velvet and almond all drop by the same amount and the bands keep their relationship. One number to change.
+Text contrast got better: over the lightest spots body text is 12.5:1 or better and secondary text 9.0:1 or better; the 210 text items on the lab still all pass. The garage lamp's cone is not shaded, so it reads slightly brighter against the darker page.
+The `5k-*` screenshots are the darker version.
