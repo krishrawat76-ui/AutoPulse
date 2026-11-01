@@ -15,4 +15,6 @@ and secondary text is a little lighter (`--text-dim: #CFC8BD`). Measured on the 
 - The almond is strongest at the very bottom edge and around the rail; behind the bottom cards it is a warm glow, not a bright field, because those cards cover most of the bottom. Showing more almond
   would mean either lighter cards (text contrast suffers) or a lighter area behind the car (its white linework would fade).
 - On a critical alarm the red floor pool (5I) under the car sits on the wine; it reads as a warm red glow, not muddy, but it is less distinct than on the plain page.
-- Only the Cockpit has it, as asked. To try it on the other tabs, the rule is one line: `:root[data-page="overview"]` in the `5K` block of `v4.css`.
+- **The Signature lab has it too** (same gradient, same card tint). The gradient is fixed to the window, so the lab's cards slide over it as the page scrolls. On the lab, 210 text items across four scroll positions were checked against the
+  rendered pixels: none under 4.5:1 (3:1 for large). Screenshots: `5k-lab-*`.
+- To add it to another tab: the `:root:is([data-page="overview"], [data-page="signatures"])` rules in the `5K` block of `v4.css`.
