@@ -17,6 +17,7 @@ import { BASE_RATE, createClock, targetRate } from '../intro/ignition/nano/clock
 import { DEBUG } from '../lib/debugFlags.js';
 import { MAX_DPR } from '../lib/engine.js';
 import { mark } from '../lib/timing.js';
+import { registerRenderer } from '../lib/perfOverlay.js';
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // a direct load of a tab without the car downloads nothing early (dashboard.html skips its preload too)
@@ -882,6 +883,7 @@ export default function StageCanvas({ store, type, hint, zonesKey, theme }) {
         gl.setClearColor(0x000000, 0);
         store.renderer = gl;                         // debug / e2e: renderer.info.memory
         store.scene = scene;                         // debug / e2e: what is drawn
+        registerRenderer(gl);                        // spec 5M: the ?perf=1 overlay's WebGL numbers
         gl.domElement.setAttribute('role', 'img');
         gl.domElement.setAttribute('aria-label', 'The paired car, drawn as a see-through technical illustration');
       }}

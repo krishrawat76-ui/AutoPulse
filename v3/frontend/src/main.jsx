@@ -10,6 +10,7 @@ import './glass.css';
 import './debug.css';
 import { applyDebugFlags } from './lib/debugFlags.js';
 import { GLASS_MODE } from './lib/engine.js';
+import { startPerfOverlay } from './lib/perfOverlay.js';
 
 mark('boot');
 initTheme();                                           // before the first paint: no flash of the other theme
@@ -21,3 +22,4 @@ createRoot(document.getElementById('root')).render(
     <App />
   </StrictMode>,
 );
+startPerfOverlay();                                    // spec 5M: ?perf=1 only
