@@ -4,7 +4,7 @@
 
 .agent { position: fixed; z-index: 45; top: calc(var(--bar-h, 56px) + 8px); right: 12px; bottom: 12px;
   width: min(380px, calc(100vw - 24px)); display: flex; flex-direction: column;
-  background: color-mix(in srgb, var(--pop) 94%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--pop) 94%, transparent); backdrop-filter: blur(var(--g-blur-sm)); -webkit-backdrop-filter: blur(var(--g-blur-sm));
   border: 1px solid var(--line-2); border-radius: 18px; box-shadow: 0 24px 60px var(--shadow); overflow: hidden;
   animation: agent-in 260ms cubic-bezier(.2, .8, .2, 1) both; color: var(--text-1); font: 400 14px/1.45 var(--sans); }
 @keyframes agent-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
