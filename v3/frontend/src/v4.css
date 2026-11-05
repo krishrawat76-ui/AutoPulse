@@ -19,7 +19,7 @@ table.data th, table.data th.num { font: 500 12.5px var(--sans); color: var(--te
 .glass, .panel {
   border-radius: 22px; background: var(--glass); border: 1px solid var(--edge);
   box-shadow: inset 0 1px 0 var(--hi), 0 24px 48px -30px var(--drop);
-  backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat));
 }
 .panel:has(> .phead) { border-top: 1px solid var(--edge); }
 /* 5B Part A, --glass-mode (lib/engine.js): 'solid' glass in WebKit, where a backdrop blur over the live WebGL canvas
@@ -65,7 +65,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .shell { grid-template-columns: 92px minmax(0, 1fr); grid-template-rows: var(--bar-h) auto minmax(0, 1fr); }
 .rail { grid-row: 1 / span 3; margin: 16px 12px 16px 16px; width: 64px; border-radius: 22px; border: 1px solid var(--edge);
   background: var(--glass); box-shadow: inset 0 1px 0 var(--hi), 0 24px 48px -30px var(--drop);
-  backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); }
+  backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
 .rail-logo { height: 58px; border-bottom: 0; }
 .rail-logo { border-radius: 12px; transition: opacity .15s ease; }   /* a link to the landing page */
 .rail-logo:hover { opacity: .8; }
@@ -89,7 +89,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .bar-pills { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
 .hpill { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; white-space: nowrap;
   background: var(--soft); border: 1px solid var(--softEdge); font: 500 12.5px var(--sans); color: var(--text-1);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  backdrop-filter: blur(var(--g-blur-sm)); -webkit-backdrop-filter: blur(var(--g-blur-sm)); }
 .hpill .num { font-size: 12.5px; }
 .hpill.quiet { color: var(--text-dim); background: transparent; }
 .pill-btn { background: var(--soft); border-color: var(--softEdge); }
@@ -152,7 +152,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .sdot.s-ok { --sd: var(--ok); } .sdot.s-info { --sd: var(--p4); } .sdot.s-warning { --sd: var(--p2); } .sdot.s-critical { --sd: var(--p1); }
 .car-chip { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px 0 10px; border-radius: 999px;
   background: var(--glass); border: 1px solid var(--edge); box-shadow: inset 0 1px 0 var(--hi); font: 500 12.5px var(--sans); color: var(--text-1); white-space: nowrap;
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  backdrop-filter: blur(var(--g-blur-sm)); -webkit-backdrop-filter: blur(var(--g-blur-sm)); }
 
 /* ---------- Cockpit (spec 03 §4) ---------- */
 .ck { display: grid; height: 100%; min-height: 0; gap: 16px;
@@ -396,7 +396,7 @@ button.rail-foot:hover { color: var(--text-1); }
 .island-card { position: absolute; top: 0; left: 0; z-index: 1; width: max-content; }
 .island-bg { position: absolute; inset: 0; transform-origin: 0 0; border-radius: 18px; border: 1px solid var(--edge);
   background: color-mix(in srgb, var(--pop) 82%, transparent); box-shadow: inset 0 1px 0 var(--hi), 0 24px 48px -24px var(--drop);
-  backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); }
+  backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
 .island-body { position: relative; padding: 8px 16px 14px; }
 .isl { display: flex; flex-direction: column; gap: 6px; padding-top: 24px; }   /* the pill's own row stays clear */
 .isl-state { width: 300px; }
@@ -424,7 +424,7 @@ button.rail-foot:hover { color: var(--text-1); }
    1 px light inner edge, a hairline outside it, and a soft large shadow */
 .nt-bg { position: absolute; inset: 0; border-radius: 22px; transform-origin: 0 0;
   background: linear-gradient(135deg, color-mix(in srgb, var(--c) 12%, transparent), transparent 64%), linear-gradient(var(--nt-lift), var(--nt-lift)), rgb(var(--bg-rgb) / .55);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat));
   box-shadow: 0 0 0 1px var(--nt-rim), inset 0 0 0 1px var(--nt-edge), inset 0 1px 0 var(--nt-hi), 0 30px 70px -26px var(--drop), 0 6px 18px -8px rgba(0, 0, 0, .28); }
 .nt-body { position: relative; }
 .nt-top { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px 12px 14px; cursor: pointer; }

@@ -422,7 +422,7 @@ button.link-pill:hover { border-color: var(--hover-edge); }
 /* ---------- vehicle control panel ---------- */
 .veh { min-height: 100vh; display: flex; flex-direction: column; }
 .veh-top { display: flex; align-items: center; gap: 18px; padding: 14px 24px; border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg-1) 75%, transparent); backdrop-filter: blur(8px); flex-wrap: wrap; }
+  background: color-mix(in srgb, var(--bg-1) 75%, transparent); backdrop-filter: blur(var(--g-blur-sm)); flex-wrap: wrap; }
 .veh-role { font: 500 10.5px var(--mono); letter-spacing: .24em; text-transform: uppercase; color: var(--accent);
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: var(--r); padding: 2px 8px; margin-left: 4px; }
 .veh-pair { display: flex; align-items: center; gap: 22px; }
@@ -563,7 +563,7 @@ button.link-pill:hover { border-color: var(--hover-edge); }
 .ask-trigger:hover { color: var(--text-max); background: var(--bg-2); }
 .ask-trigger.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
 .ask-pop { position: absolute; z-index: 60; top: calc(100% + 8px); right: 0; width: min(400px, 92vw); max-height: min(560px, calc(100vh - 80px));
-  display: flex; flex-direction: column; background: color-mix(in srgb, var(--bg-1) 96%, transparent); backdrop-filter: blur(10px);
+  display: flex; flex-direction: column; background: color-mix(in srgb, var(--bg-1) 96%, transparent); backdrop-filter: blur(var(--g-blur-sm));
   border: 1px solid var(--line-2); border-radius: 4px; box-shadow: 0 24px 60px var(--shadow); overflow: hidden; }
 .ask-input { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); color: var(--text-dim); }
 .ask-input input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text-max); font-size: 14px; }
