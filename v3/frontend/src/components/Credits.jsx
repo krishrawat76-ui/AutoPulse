@@ -1,6 +1,6 @@
 // Credits (CC BY needs a visible credit): the five car models, the sound and the fonts. Opened from the
 // version tag at the foot of the icon rail. The full list is frontend/CREDITS.md.
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 const CARS = [
@@ -12,19 +12,24 @@ const CARS = [
 ];
 
 export default function Credits({ onClose }) {
-  useEffect(() => {
-    const esc = (e) => e.key === 'Escape' && onClose();
+  const closeRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {                                        // a modal dialog: focus moves in, Escape closes, focus goes back
+    const prev = document.activeElement;
+    closeRef.current?.focus();
+    const esc = (e) => e.key === 'Escape' && onCloseRef.current();
     window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [onClose]);
+    return () => { window.removeEventListener('keydown', esc); prev?.focus?.(); };
+  }, []);
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="credits-title">
+      <div className="drawer credits" role="dialog" aria-modal="true" aria-labelledby="credits-title">
         <div className="row">
           <h2 id="credits-title" style={{ margin: 0, font: '500 20px var(--sans)', letterSpacing: '-.02em' }}>Credits</h2>
           <span className="spacer" />
-          <button className="ask-trigger" onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <button ref={closeRef} className="ask-trigger" onClick={onClose} aria-label="Close credits"><X size={16} aria-hidden /></button>
         </div>
         <section>
           <div className="label" style={{ marginBottom: 6 }}>Car models · CC BY 4.0</div>
@@ -46,7 +51,7 @@ export default function Credits({ onClose }) {
           <div className="label" style={{ marginBottom: 6 }}>Fonts</div>
           <p className="note" style={{ margin: 0 }}>Geist and Geist Mono (Vercel), SIL Open Font License 1.1.</p>
         </section>
-      </aside>
+      </div>
     </>
   );
 }

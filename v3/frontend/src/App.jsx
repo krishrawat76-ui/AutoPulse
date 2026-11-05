@@ -217,7 +217,9 @@ function Shell() {
 
   return (
     <div className={`shell ${FIT.has(page) ? 'fit-page' : ''}`}>
-      <aside className={`rail ${tipsOff ? 'tips-off' : ''}`} onPointerDown={() => setTipsOff(true)} onPointerLeave={() => setTipsOff(false)}>
+      {/* 5K a11y: the first Tab stop jumps past the rail and the top bar to the screen itself */}
+      <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); mainRef.current?.focus(); }}>Skip to content</a>
+      <aside className={`rail ${tipsOff ? 'tips-off' : ''}`} aria-label="Screens and settings" onPointerDown={() => setTipsOff(true)} onPointerLeave={() => setTipsOff(false)}>
         <a className="rail-logo" href="/" aria-label="AutoPulse home page" title="AutoPulse home page"><Logo /></a>
         <nav aria-label="Screens">
           <span className="rail-pill" aria-hidden style={{ '--k': PAGES.findIndex((x) => x.id === page) }} />
@@ -277,7 +279,8 @@ function Shell() {
       )}
 
       {/* B15: any scroll wakes the stage for a frame (cheap insurance against a stale canvas under the glass) */}
-      <main className="main" ref={mainRef} onScroll={() => stage?.wake()}>
+      <main className="main" id="main" tabIndex={-1} ref={mainRef} onScroll={() => stage?.wake()} aria-label={P.name}>
+        <h1 className="sr-only">{P.name}</h1>
         {/* Nothing remounts on a tab switch (spec 01 §2): each page keeps its own keyed layer. The page being
             left stays mounted while its panels drop out (0.18 s, starting --tl-leave-delay after the switch, so it
             ends as the new panels begin: v4 bug B8); the new one's panels rise in on the transition's timing

@@ -82,7 +82,7 @@ export default function LiveDrive() {
 
       <section className="ld-alerts glass tl" style={{ '--i': 2 }} data-spot="drive-alerts" aria-label="Alerts and guidance">
         <div className="row">
-          <span className="label">Alerts & guidance · newest first</span>
+          <h2 className="label" style={{ margin: 0 }}>Alerts & guidance · newest first</h2>
           <div className="spacer" />
           <span className="muted num" style={{ fontSize: 12 }}>{row.ignition ? `trip ${mmss(row.t)}` : 'engine off'}</span>
         </div>

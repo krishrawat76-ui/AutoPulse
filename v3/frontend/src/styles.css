@@ -512,7 +512,7 @@ button.link-pill:hover { border-color: var(--hover-edge); }
 .alert { border: 0; border-left: 2px solid var(--c); border-radius: 0; padding: 4px 0 4px 14px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 8%, transparent), transparent 70%); }
 .alert.compact h4 { font-size: 14px; margin: 4px 0 2px; }
 .alert.compact ul { margin: 2px 0 4px; }
-.alert h4 { margin: 6px 0 4px; font-size: 15px; font-weight: 600; }
+.alert h3, .alert h4 { margin: 6px 0 4px; font-size: 15px; font-weight: 600; }
 .alert p { margin: 0 0 8px; color: var(--ink-2); font-size: 13px; }
 .alert ul { margin: 0 0 8px; padding-left: 18px; font-size: 13px; }
 .alert li { margin-bottom: 3px; }
@@ -727,7 +727,7 @@ button.link-pill:hover { border-color: var(--hover-edge); }
 .source-tag.src-simulink { border-style: double; border-width: 3px; padding: 1px 7px; }
 .source-tag.src-simulator { border-style: dashed; color: var(--ink-2); }
 .evi-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 2px; }
-.evi-head h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.evi-head h2, .evi-head h3 { margin: 0; font-size: 16px; font-weight: 600; }
 details.sim-upper > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; }
 details.sim-upper > summary::-webkit-details-marker { display: none; }
 details.sim-upper > summary::before { content: '▸'; color: var(--muted); }
@@ -816,3 +816,12 @@ pre.vib-code { font: 12px var(--mono); background: var(--surface-2); border-radi
 .pending.is-error b { font-weight: 500; color: var(--text-max); }
 .pending.is-error .btn { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .pending .spin { animation: none; } }
+/* 5K a11y: skip link (off screen until focused), and the main area takes focus without a ring around the whole page */
+.skip-link { position: fixed; left: 12px; top: 10px; z-index: 100; padding: 8px 14px; border-radius: 999px; background: var(--accent);
+  color: var(--on-accent); font: 500 13px var(--sans); text-decoration: none; transform: translateY(-160%); }
+.skip-link:focus, .skip-link:focus-visible { transform: none; outline: 2px solid var(--text-max); outline-offset: 2px; }
+.main:focus { outline: none; }
+.veh-main { display: flex; flex-direction: column; }
+.console:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* 5K a11y: links inside running text are underlined, not told apart by colour alone */
+.credits a { text-decoration: underline; text-underline-offset: 2px; }

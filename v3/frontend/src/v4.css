@@ -228,6 +228,8 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 /* B9: leaving for a tab without it, the doorway is gone in 0.18 s (opacity only, nothing delays it); arriving
    from such a tab it appears in place with the page, no morph */
 .doorway.hidden, html.intro-rise .doorway.hidden { opacity: 0; pointer-events: none; transition: opacity .18s ease 0s; animation: none; }
+/* 5K a11y: a hidden doorway leaves the tab order and the accessibility tree too (after its fade) */
+.doorway.hidden { visibility: hidden; transition: opacity .18s ease 0s, visibility 0s linear .18s; }
 .doorway.instant { transition: opacity .35s ease; }
 .doorway button.door-open { all: unset; position: absolute; inset: 0; cursor: pointer; border-radius: 22px; }
 .doorway button.door-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -247,7 +249,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
   grid-template-columns: clamp(220px, 17.2vw, 260px) minmax(0, 1fr) clamp(260px, 21.1vw, 320px);
   grid-template-rows: minmax(min-content, 1fr) clamp(150px, 20vh, 180px); }
 .lh-side { grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; gap: 16px; padding: 18px 16px; min-height: 0; overflow: auto; contain: size; }
-.lh-side h3 { margin: 0 0 6px; font: 500 12.5px var(--sans); color: var(--text-dim); }
+.lh-side h2, .lh-side h3 { margin: 0 0 6px; font: 500 12.5px var(--sans); color: var(--text-dim); }
 .lh-views { display: flex; flex-direction: column; gap: 2px; }
 .lh-views a, .lh-views button { all: unset; cursor: pointer; display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 10px; font-size: 13.5px; color: var(--text-1); }
 .lh-views a:hover, .lh-views button:hover { background: var(--wash); }
@@ -279,6 +281,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .lh-votes > .row { align-self: stretch; }
 /* classes are rows (full names, wrapping if they must, never cut), models are columns */
 .votes { display: grid; gap: 4px 14px; align-items: center; font-size: 12.5px; align-self: stretch; }
+.votes .votes-row { display: contents; }
 .votes .m { color: var(--text-dim); font: 400 12.5px var(--sans); text-align: center; white-space: nowrap; }
 .votes .c { color: var(--text-2); line-height: 1.25; }
 .votes .c.win { color: var(--text-max); font-weight: 500; }
@@ -308,7 +311,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 /* alerts: a soft tinted card */
 .alert { border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); border-left-width: 1px; border-radius: 16px; padding: 10px 14px;
   background: color-mix(in srgb, var(--c) 9%, transparent); }
-.alert h4 { font: 500 15px var(--sans); letter-spacing: -.01em; }
+.alert h3, .alert h4 { font: 500 15px var(--sans); letter-spacing: -.01em; }
 .alert .maps { font: 500 12px var(--sans); letter-spacing: 0; text-transform: none; }
 
 /* misc v3 pieces in the new language */

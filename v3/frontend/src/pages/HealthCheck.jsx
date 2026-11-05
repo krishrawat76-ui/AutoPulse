@@ -61,7 +61,7 @@ export default function HealthCheck() {
         <div style={{ position: 'absolute', right: 18, bottom: 16, zIndex: 2, display: 'flex', gap: 14 }}>
           {['ok', 'warning', 'critical'].map((x) => <Status key={x} status={x} />)}
         </div>
-        <div ref={slot} className="car-slot" data-spot="car-stage" style={{ position: 'absolute', inset: 0 }} aria-label="Drag to rotate the car" />
+        <div ref={slot} className="car-slot" data-spot="car-stage" style={{ position: 'absolute', inset: 0 }} role="img" aria-label="X-ray view of the car, coloured by each system's status. Drag to rotate." />
       </div>
 
       <div className="stack" style={{ minHeight: 0 }}>
