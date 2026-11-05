@@ -23,6 +23,11 @@ ILLUSTRATIVE = " (This is illustrative data, not a real car.)"
 NO_CAR = "No vehicle is streaming right now, so I can't see any readings. Pair a vehicle and ask again."
 DECLINE = "Sorry, I can only help with this car, its data and how AutoPulse works."
 DECLINE_HI = "माफ़ कीजिए, मैं सिर्फ़ इस गाड़ी, उसके डेटा और AutoPulse के बारे में मदद कर सकता हूँ।"
+DECLINE_HINGLISH = "Maaf kijiye, main sirf is gaadi, uske data aur AutoPulse ke baare mein madad kar sakta hoon."
+
+
+def _devanagari(text):
+    return any("\u0900" <= ch <= "\u097f" for ch in text or "")
 
 
 def _alarm_line(a):
@@ -38,7 +43,9 @@ def _critical_tail(alarms):
 def template_answer(route, results, question=""):
     intent = route.intent
     if intent == "offtopic":
-        return DECLINE_HI if route.language == "hi" else DECLINE
+        if route.language == "hi":
+            return DECLINE_HI if _devanagari(question) else DECLINE_HINGLISH
+        return DECLINE
     status = _first(results, "get_status")
     alarms_r = _first(results, "get_alarms")
     if any(isinstance(r, dict) and r.get("available") is False for r in (status, alarms_r)):
@@ -148,6 +155,10 @@ def template_answer(route, results, question=""):
 
     # health, and anything open
     if status:
+        if route.language == "hi" and not _devanagari(question):      # Hinglish: answer in Roman letters too
+            if not open_alarms:
+                return f"Haan, abhi sab theek dikh raha hai. Health score {status['health_score']} hai aur koi alarm nahi hai." + (" (Yeh demo data hai.)" if tail else "")
+            return f"Abhi ek problem hai: {open_alarms[0]['what']}. {open_alarms[0]['action']}" + (" Phir kisi mechanic ko dikhaiye." if open_alarms[0]["severity"] == "critical" else "")
         if route.language == "hi":
             if not open_alarms:
                 return f"हाँ, अभी सब ठीक दिख रहा है। हेल्थ स्कोर {status['health_score']} है और कोई अलार्म नहीं है।" + (" (यह डेमो डेटा है।)" if tail else "")
