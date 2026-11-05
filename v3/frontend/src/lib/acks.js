@@ -11,5 +11,12 @@ export function acknowledge(raw) {
   subs.forEach((f) => f());
 }
 
+/** Forget every acknowledgement (demo mode's Reset, so the next run's alarm flashes again). */
+export function resetAcks() {
+  if (!acked.size) return;
+  acked = new Set();
+  subs.forEach((f) => f());
+}
+
 const subscribe = (f) => { subs.add(f); return () => subs.delete(f); };
 export const useAcked = () => useSyncExternalStore(subscribe, () => acked, () => acked);

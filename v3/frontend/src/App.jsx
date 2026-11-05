@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AudioWaveform, ChevronRight, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Stethoscope, Sun, TrendingUp } from 'lucide-react';
 import { setTheme, useTheme } from './theme.js';
 import { LiveProvider, useLive } from './live.jsx';
@@ -30,6 +30,11 @@ import LiveDrive from './pages/LiveDrive.jsx';
 import Signatures from './pages/Signatures.jsx';
 import Insights from './pages/Insights.jsx';
 import Evidence from './pages/Evidence.jsx';
+import { demoEnabled } from './demo/script.js';
+
+// Demo mode (src/demo/): dev builds only, and only with ?demo=1. A production build drops the import entirely.
+const DemoMode = import.meta.env.DEV && demoEnabled(window.location.search, import.meta.env.DEV)
+  ? lazy(() => import('./demo/DemoMode.jsx')) : null;
 
 const PAGES = [
   { id: 'overview', name: 'Cockpit', icon: LayoutDashboard, live: true },
@@ -296,6 +301,7 @@ function Shell() {
       {drawer && <PairDrawer onClose={() => setDrawer(false)} />}
       {credits && <Credits onClose={() => setCredits(false)} />}
       {report && <Report onClose={() => setReport(false)} />}
+      {DemoMode && <Suspense fallback={null}><DemoMode /></Suspense>}
     </div>
   );
 }

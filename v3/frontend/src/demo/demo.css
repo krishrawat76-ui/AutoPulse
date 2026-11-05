@@ -1,0 +1,24 @@
+/* Demo mode bar (dev only, ?demo=1): bottom centre of the page area, above the panels, below drawers. */
+.demo { position: fixed; left: calc(50% + var(--rail-w) / 2); bottom: 14px; transform: translateX(-50%); z-index: 40;
+  display: flex; align-items: center; gap: 14px; padding: 7px 8px 9px 16px; border-radius: 999px; max-width: calc(100vw - var(--rail-w) - 32px);
+  color: var(--text-1); overflow: hidden; box-shadow: 0 10px 30px var(--shadow); }
+.demo-tag { font: 500 12.5px var(--sans); color: var(--accent-text); flex: none; }
+.demo-steps { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 4px; flex: none; }
+.demo-step { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-dim); white-space: nowrap; }
+.demo-step + .demo-step::before { content: ''; width: 14px; height: 1px; background: var(--rule-strong); margin-right: 2px; }
+.demo-step i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
+.demo-step.is-done { color: var(--text-2); }
+.demo-step.is-done i { background: currentColor; }
+.demo-step.is-now { color: var(--text-max); font-weight: 500; }
+.demo-step.is-now i { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.demo-cur { font-size: 12.5px; font-weight: 500; color: var(--text-max); white-space: nowrap; }
+.demo-time { font-size: 12.5px; color: var(--text-2); white-space: nowrap; flex: none; }
+.demo-btns { display: flex; gap: 6px; flex: none; }
+.demo-btns .btn { display: inline-flex; align-items: center; gap: 6px; }
+.demo-min { padding-left: 8px; padding-right: 8px; }
+.demo-bar { position: absolute; left: 16px; right: 16px; bottom: 3px; height: 2px; border-radius: 1px; background: var(--rule); overflow: hidden; }
+.demo-bar i { display: block; height: 100%; background: var(--accent); transition: width .25s linear; }
+.demo-err { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); margin: 0; font-size: 12.5px; color: var(--p1); text-align: center; }
+.demo:has(.demo-err) { overflow: visible; }
+@media (max-width: 1400px) { .demo-step:not(.is-now) span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .demo-bar i { transition: none; } }
