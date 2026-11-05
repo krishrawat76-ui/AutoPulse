@@ -2,8 +2,10 @@
 // frame, and a rolling 15-minute history for the charts. One WebSocket shared by every screen.
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { labStore } from './pages/lab/labStore.js';
+import { backoff, connectionState } from './lib/connection.js';
 
 const MAX = 900;
+const SILENT_MS = 10000;     // an open socket that has said nothing for this long while the car is live is treated as dropped
 const RANK = { ok: 0, info: 1, warning: 2, critical: 3 };
 const Ctx = createContext(null);
 
@@ -32,6 +34,8 @@ export function LiveProvider({ children }) {
   const [api, setApi] = useState('connecting');           // this page <-> the dashboard API
   const [ready, setReady] = useState(false);               // first hello received: link state is real
   const [lastAt, setLastAt] = useState(0);
+  const [attempt, setAttempt] = useState(0);                // reconnect attempts since the socket was last open
+  const [everOpen, setEverOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
   const carRef = useRef(null);
   const eventsRef = useRef(new Map());                      // alert title -> first time it fired, worst severity
@@ -63,12 +67,39 @@ export function LiveProvider({ children }) {
           setLastAt(Date.now());
         }
     };
-    const open = () => {
-      ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws/live`);
-      ws.onopen = () => setApi('open');
-      ws.onmessage = (e) => handle(JSON.parse(e.data));
-      ws.onclose = () => { setApi('closed'); if (!closed) timer = setTimeout(open, 1500); };
+    let tries = 0, heard = Date.now(), linkLive = false;
+    const retry = () => {                                       // schedule the next attempt, backing off
+      setApi('closed');
+      if (closed) return;
+      setAttempt(tries + 1);
+      clearTimeout(timer);
+      timer = setTimeout(open, backoff(tries++));
     };
+    const open = () => {
+      clearTimeout(timer);
+      const sock = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws/live`);
+      sock.onopen = () => { tries = 0; heard = Date.now(); setAttempt(0); setApi('open'); setEverOpen(true); };
+      sock.onmessage = (e) => {
+        heard = Date.now();
+        let m;
+        try { m = JSON.parse(e.data); } catch { return; }                // a garbled message is skipped, never fatal
+        if (m.link) linkLive = m.link.state === 'live';
+        handle(m);
+      };
+      sock.onerror = () => sock.close();
+      sock.onclose = () => { if (sock === ws) retry(); };                // a socket already replaced says nothing
+    };
+    // a socket can die without a close event (sleep, a dropped Wi-Fi), and closing a dead one can hang: if the car should
+    // be streaming but nothing has arrived for SILENT_MS, drop it and reconnect; and try again at once when back online
+    const drop = () => { const dead = ws; ws = null; if (dead) { dead.onclose = null; dead.onmessage = null; dead.onerror = null; dead.close(); } };
+    const watchdog = REPLAY ? null : setInterval(() => {
+      if (ws?.readyState === WebSocket.OPEN && linkLive && Date.now() - heard > SILENT_MS) { drop(); retry(); }
+    }, 2000);
+    const online = () => {
+      if (REPLAY || closed || ws?.readyState === WebSocket.OPEN || ws?.readyState === WebSocket.CONNECTING) return;
+      drop(); tries = 0; open();
+    };
+    window.addEventListener('online', online);
     // a recording plays once a second, in a loop; clocks keep counting up across loops so the
     // charts and the lab's timeline stay in order
     const replay = async () => {
@@ -92,22 +123,28 @@ export function LiveProvider({ children }) {
     };
     if (REPLAY) replay(); else open();
     const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => { closed = true; clearTimeout(timer); clearInterval(timer); clearInterval(tick); ws?.close(); };
+    return () => {
+      closed = true; clearTimeout(timer); clearInterval(timer); clearInterval(tick); clearInterval(watchdog);
+      window.removeEventListener('online', online); ws?.close();
+    };
   }, []);
 
   const value = useMemo(() => {
     const live = link.state === 'live' && now - lastAt < 4000;
+    const stale = link.state === 'live' && !live;
     return {
       link, latest, history, api, ready,
       live,
-      stale: link.state === 'live' && !live,
+      stale,
+      // the data on screen is frozen: the browser lost the dashboard API, or the API lost the car (see connectionState)
+      down: connectionState({ api, everOpen, link, stale, latest, replay: !!REPLAY, attempt, lastAt, now }),
       replay: REPLAY,
       events: [...eventsRef.current.values()],
       pair: (host, port, code) => (REPLAY ? Promise.resolve(link) : post('/pair', { host, port: Number(port) || 8200, code })),
       unpair: () => (REPLAY ? Promise.resolve(link) : post('/unpair').then((l) => { setLatest(null); setHistory([]); carRef.current = null; return l; })),
       serviced: () => (REPLAY ? Promise.resolve({ ok: true }) : post('/serviced')),
     };
-  }, [link, latest, history, api, ready, now, lastAt]);
+  }, [link, latest, history, api, ready, now, lastAt, attempt, everOpen]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

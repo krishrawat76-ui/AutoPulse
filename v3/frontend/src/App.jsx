@@ -22,6 +22,7 @@ import { DetailsProvider } from './components/details.jsx';
 import { Hint } from './components/Term.jsx';
 import { acknowledge, useAcked } from './lib/acks.js';
 import Credits from './components/Credits.jsx';
+import ConnectionNotice from './components/ConnectionNotice.jsx';
 import Intro, { INTRO_MODE, lastCar } from './intro/Intro.jsx';
 import Ignition from './intro/ignition/Ignition.jsx';
 import Overview from './pages/Overview.jsx';
@@ -67,20 +68,24 @@ function Logo({ size = 26 }) {
   );
 }
 
-/** Shown on live screens until a vehicle is streaming. */
+/** Shown on live screens until a vehicle is streaming. Says which link is missing: the AutoPulse server itself (this
+ *  page reconnects by itself), the vehicle (still trying), or no vehicle paired yet. */
 function NoVehicle({ onPair }) {
-  const { link, stale } = useLive();
+  const { link, stale, api, replay } = useLive();
+  const noServer = !replay && api !== 'open';
   const waiting = ['connecting', 'lost'].includes(link.state) || stale;
+  const title = noServer ? 'Can’t reach the AutoPulse server…' : waiting ? 'Waiting for the vehicle…' : 'No vehicle connected';
+  const note = noServer
+    ? 'The dashboard API (run.bat or run.command, role 2 or 3) isn’t answering. This page reconnects by itself as soon as it is back.'
+    : waiting
+      ? `Trying ${link.host}:${link.port}. Check the vehicle laptop is running and on the same network.`
+      : 'This laptop is the dashboard. Start the vehicle laptop (run.bat or run.command, role 1), then connect with the code it shows.';
   return (
-    <div className="empty tl-auto">
-      <div className="empty-ico"><Link2 size={28} strokeWidth={1.5} /></div>
-      <h2>{waiting ? 'Waiting for the vehicle…' : 'No vehicle connected'}</h2>
-      <p className="note">
-        {waiting
-          ? `Trying ${link.host}:${link.port}. Check the vehicle laptop is running and on the same network.`
-          : 'This laptop is the dashboard. Start the vehicle laptop (run.bat or run.command, role 1), then connect with the code it shows.'}
-      </p>
-      <button className="btn primary" onClick={onPair}><Link2 size={15} />{waiting ? 'Vehicle link' : 'Connect a vehicle'}</button>
+    <div className="empty tl-auto" role={noServer ? 'status' : undefined}>
+      <div className="empty-ico"><Link2 size={28} strokeWidth={1.5} aria-hidden /></div>
+      <h2>{title}</h2>
+      <p className="note">{note}</p>
+      {!noServer && <button className="btn primary" onClick={onPair}><Link2 size={15} aria-hidden />{waiting ? 'Vehicle link' : 'Connect a vehicle'}</button>}
     </div>
   );
 }
@@ -298,6 +303,7 @@ function Shell() {
         <Doorway page={page} go={setPage} mainRef={mainRef} />
       </main>
       {INTRO_MODE === 'ignition' ? <Ignition onPair={() => setDrawer(true)} onEnd={() => setIgnOn(false)} /> : INTRO_MODE && <Intro mode={INTRO_MODE} />}
+      <ConnectionNotice onPair={() => setDrawer(true)} />
       {drawer && <PairDrawer onClose={() => setDrawer(false)} />}
       {credits && <Credits onClose={() => setCredits(false)} />}
       {report && <Report onClose={() => setReport(false)} />}
