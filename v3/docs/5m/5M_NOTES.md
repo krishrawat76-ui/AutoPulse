@@ -1,0 +1,116 @@
+# Spec 5M: performance pass, notes
+
+Spec: [TORQUETWIN_V5M_PERFORMANCE.md](TORQUETWIN_V5M_PERFORMANCE.md). Branch `spec-5m-perf` (from `release-final` at
+6cf09f9).
+
+## Step 1: §0 measurements (baseline, nothing changed yet)
+
+### How it was measured
+- **Machine:** MacBook Air M4 (Mac16,12), 16 GB, Chrome 157 (ANGLE Metal Renderer: Apple M4), **on battery** (70 → 66 %).
+  No thermal or performance warnings were recorded (`pmset -g therm`).
+- **Browser setup:** real Chrome in a visible window, driven by Playwright. The viewport is 1440 × 900 at device pixel
+  ratio 2. Each run gets a fresh browser with a throwaway profile.
+- **Build:** the production build (`vite build`, served by `vite preview`), with `&debug` on every URL so `?nostage` and
+  `?noblobs` work in that build. Plus one run on the dev server (:5173, what `run.command 3` serves).
+- **Data:** the mock live socket (`e2e/mock-live.mjs`, one healthy sedan frame a second). For "knock", the frames carry a
+  confirmed knock: engine label, the alarm, and +14 dB in 5.5–8 kHz. For "notification", a critical alarm toggles every
+  2.5 s.
+- **Timing:** each run lasts 15 s, after the car has fully faded in plus 3 s, with a 20 s cool-down between runs. The
+  intro is measured from load until the hand-off plus 1 s (13.5 s).
+- **Tools:** the overlay is `?perf=1` (`src/lib/perfOverlay.js`). The harness is `e2e/perf-measure.mjs`, and the trace
+  summary comes from `e2e/perf-trace-summary.mjs`. Raw numbers per run are in `measure/baseline/*.json`.
+- **What the columns mean:**
+  - **CPU** is Δ CPU time ÷ wall time per Chrome process, the measure Chrome's Task Manager uses: 100 % = one core busy.
+    "renderer" is the page; "GPU-proc" is Chrome's GPU process.
+  - **GPU util** is macOS's whole-machine "Device Utilization %" (from `ioreg`). The number in brackets is the idle
+    baseline sampled in the 8 s before the run.
+  - **stage draws/s** is how many frames per second the 3-D stage actually drew.
+- **Caveat:** 1440 × 900 at 2× is 2880 × 1800 device pixels, a little more than this panel (2560 × 1664). The numbers
+  are slightly pessimistic compared with a full-screen window here.
+
+### The table
+
+| Scenario | Flag | fps | p95 ms | frames > 20 ms | CPU renderer % | CPU GPU-proc % | GPU util % (idle) | stage draws/s | calls / triangles per draw | backdrop-filter on screen / all · SVG filters on screen | long tasks (max ms) | heap MB |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Cockpit idle** | none | **49.4** | **33.4** | 159 | **40.1** | **56.3** | **98.7** (15) | 49.5 | 214 / 913k | 32/32 · 5 | 0 | 32 |
+| | glass=solid | 60.0 | 17.6 | 0 | 23.3 | 42.1 | 84.5 (15) | 60 | 214 / 913k | 24/24 · 0 | 0 | 33 |
+| | noblur | 52.8 | 33.3 | 108 | 41.9 | 58.1 | 97.9 (9) | 52.8 | 214 / 913k | 26/26 · 5 | 0 | 35 |
+| | nostage | 59.8 | 17.1 | 4 | 7.5 | 6.3 | 52.9 (12) | 0 | n/a | 32/32 · 5 | 0 | 15 |
+| | noisland | 49.4 | 33.4 | 159 | 40.9 | 58.1 | 98.8 (3) | 49.4 | 214 / 913k | 32/32 · 5 | 0 | 32 |
+| | nonotif | 49.6 | 33.4 | 156 | 40.5 | 58.7 | 98.9 (12) | 49.7 | 214 / 913k | 32/32 · 5 | 0 | 31 |
+| | noblobs | 49.9 | 33.4 | 151 | 40.8 | 58.8 | 98.8 (12) | 49.9 | 214 / 913k | 32/32 · 5 | 0 | 37 |
+| **Signature lab idle** | none | 58.3 | 17.7 | 25 | **48.2** | **70.6** | **98.7** (12) | 58.3 | 214 / 917k | 32/42 · 5 | 0 | 36 |
+| | glass=solid | 60.0 | 17.7 | 0 | 22.0 | 44.2 | 84.1 (12) | 60 | 214 / 917k | 25/30 · 0 | 0 | 37 |
+| | noblur | 60.1 | 17.2 | 0 | 43.7 | 58.3 | 84.0 (10) | 60.1 | 214 / 917k | 26/36 · 5 | 0 | 43 |
+| | nostage | 59.8 | 17.8 | 4 | 15.5 | 17.3 | 60.3 (10) | 0 | n/a | 32/42 · 5 | 0 | 15 |
+| | noisland | 59.9 | 17.7 | 2 | 49.9 | 72.9 | 98.7 (8) | 59.9 | 214 / 917k | 32/42 · 5 | 0 | 34 |
+| | nonotif | 60.0 | 17.5 | 0 | 45.9 | 65.5 | 92.3 (12) | 60 | 214 / 917k | 32/42 · 5 | 0 | 32 |
+| | noblobs | 60.1 | 17.1 | 0 | 49.5 | 72.1 | 98.8 (11) | 60.1 | 214 / 917k | 32/42 · 5 | 0 | 36 |
+| Signature lab, knock | none | 53.5 | 33.3 | 84 | 41.1 | 62.5 | 98.7 (12) | 53.6 | 234 / 931k | 34/44 · 6 | **1 (202)** | 40 |
+| Notification card animating | none | 48.4 | 33.4 | 146 | 42.1 | 59.0 | 98.6 (12) | 48.4 | 214 / 912k | 32/32 · 5 | **5 (224)** | 40 |
+| Ignition intro + nano flip | none | 41.2 | 34.8 | lowest 1 s: **24 fps** | 34.8 | 34.1 | 96.1 (12) | 40.8 | 322 / 802k | 32/32 · 6 | **8 (207)** | 52 |
+| Landing page scroll | none | 60.0 | 18.0 | 0 | 2.0 ⚠ | 1.7 ⚠ | 80.3 (12) | 50.4 | 72 / 24k | 0/6 · 0 | 0 | 23 |
+| Cockpit idle, **dev server** | none | 49.2 | 33.4 | 162 | 44.4 | 58.1 | 98.7 (24) | 49.2 | 214 / 912k | 32/32 · 5 | 0 | 63 |
+
+⚠ **The landing run's CPU numbers can't be right.** The page drew 50 frames per second and the GPU sat at 80 %. Its fps
+and GPU numbers are believable, but the CPU sampling apparently missed its processes. I'll check it when the landing
+page is re-measured in step 4.
+
+### The Chrome trace (Cockpit idle, 10 s, with screenshots)
+
+| Bucket | busy ms in 10.2 s | % of one core |
+|---|---|---|
+| Scripting | 646 | 6 % |
+| Rendering (style, layout) | 103 | 1 % |
+| Painting | 20 | 0.2 % |
+| Compositing (renderer compositor + Viz) | 5122 | 50 % |
+| **GPU (GPU process)** | **10054** | **99 %** |
+
+**The GPU process's main thread was busy 98.5 % of the time.** 82 % of the time went to
+`IOSurfaceImageBacking::WaitForCommandsToBeScheduled`, which means Chrome waiting on Metal: **the GPU is saturated.**
+The page's own main thread was busy only 9 %. So this isn't a JavaScript problem; it's the GPU drawing too much,
+every frame.
+
+### What the numbers say
+- **The idle dashboard keeps the GPU at ~99 % and uses ~1 core of CPU.** With an idle machine reading 12–15 % GPU,
+  that's the heat. Cockpit idle also drops frames: 49 fps, p95 33 ms, and 159 of the ~740 frames took over 20 ms.
+- **Removing the 3-D stage (`nostage`) removes most of it:**
+  - renderer CPU 40 → 7.5 %;
+  - GPU process 56 → 6 %;
+  - fps 49 → 60.
+
+  The stage draws about 50 frames a second while nothing on screen changes. Each frame is 214 draw calls and about
+  0.9 M triangles at pixel ratio 2.
+- **The glass is the second cost (`glass=solid`).**
+  - With the stage still on: renderer 40 → 23 %, GPU process 56 → 42 %, and frames over 20 ms 159 → 0.
+  - 32 elements on screen use `backdrop-filter`, 5 of them with the refraction SVG filter. Because the canvas behind
+    them changes every frame, each one is re-blurred every frame.
+  - Even with no stage, the glass alone keeps the GPU at 53–60 % (idle ~12 %).
+- **Main-thread stalls of ~200 ms.**
+  - The notification card animating: 5 long tasks in 15 s, the longest 224 ms; lowest 1-second average 36 fps.
+  - The knock alarm arriving: one long task of 202 ms.
+  - The intro: 8 long tasks, up to 207 ms; its lowest 1-second average is 24 fps against a target of ≥ 50.
+  - Likely source: the refraction library re-making its filter (canvas drawing plus `toDataURL`) whenever a refracting
+    surface changes size, such as the card morphing or a card appearing. To be confirmed in step 3.
+- **What isn't a cost:**
+  - The progressive blur under the top bar (`noblur`): within noise on Cockpit, a small gain on the lab.
+  - The islands, the notification kill switch when idle, the garage light and grain (`noblobs`).
+  - Memory is clean after the intro. Before it: 0 geometries (the canvas starts empty). Roll-in peak: 208 geometries,
+    54 textures, 124 programs. 5 s after the hand-off: 112 geometries, 3 textures, 27 programs. Geometries and textures
+    are back to the dashboard's own 112/3. The 27 programs are the known 5F leftover (the x-ray materials' intro variants).
+- **Dev mode is not the problem.** Dev server against production build, Cockpit idle: same fps (49.2 vs 49.4), same GPU
+  process (58 vs 56 %), +4 points of renderer CPU and twice the heap (63 vs 32 MB). The lag Krish saw on
+  `run.command 3` was almost all GPU, not dev mode.
+
+### Top 3 costs, in the order they'll be fixed
+1. **The 3-D stage renders continuously at full resolution while idle:** ~50 draws a second, 214 calls and ~0.9 M
+   triangles each, at DPR 2. `Director.active` is true whenever the car is visible, so the frame loop never drops to
+   on-demand. → Step 2: render on demand, the turntable easing to a stop after 30 s, DPR cap 1.5.
+2. **Glass over the live canvas:** 32 `backdrop-filter` surfaces on screen, 5 refracting, all re-blurred every frame
+   because the canvas behind them changes every frame. → Step 3: refraction on at most 2 surfaces, baked frost over the
+   stage, smaller blur radii, no blur on small elements.
+3. **~200 ms main-thread stalls when glass surfaces change** (notification card, knock alarm, intro). They drop the
+   notification to 36 fps and the intro to 24 fps for a second at a time. → Steps 3 and 4: stop re-making refraction
+   filters on every morph, and no animated blur in the steady state.
+
+Checks: `npm test` (231 + 4 new frame-statistics tests), `npm run build` (typecheck + Vite).

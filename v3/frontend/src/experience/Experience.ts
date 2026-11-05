@@ -24,6 +24,7 @@ import type { Shared } from './Uniforms';
 import { FullscreenQuad } from './gl/FullscreenQuad';
 import { canRenderHalfFloat } from './gl/caps';
 import { themePalette } from './theme';
+import { registerRenderer } from '../lib/perfOverlay.js';
 import type { Palette } from './theme';
 import { BackdropScene } from './scenes/BackdropScene';
 import { CAMERA_BASE_Z, CAMERA_FOV, MainScene } from './scenes/MainScene';
@@ -239,6 +240,7 @@ export class Experience {
     this.prism = new Prism(this.shared, this.layout.L2, this.main.glassRT.texture, this.cards.glassTexel);
     this.main.cardScene.add(this.prism.mesh);
     r.info.autoReset = false;
+    registerRenderer(r, { ownsReset: true, name: 'landing' });   // spec 5M: ?perf=1 (frame() resets info itself)
     this.composite = new Composite(r, this.main.camera, this.backdrop.rt.texture, this.main.rt.texture, this.shared, this.palette);
     this.composite.setBloom(this.settings.bloom);
     this.composite.setFadeReveal(this.reduced);
