@@ -87,7 +87,8 @@ function One({ el }) {
 }
 
 /** Mounted once in the shell: keeps the refraction on the large glass surfaces that are on screen (cards scrolled out of
- * view drop it and keep their frosted glass), as pages, cards and the scroll position change. */
+ * view drop it and keep their frosted glass), as pages, cards and the scroll position change. None while the ignition
+ * intro plays (html.ign): the dashboard is behind it, and the intro needs every frame. */
 export function Refractor() {
   const [els, setEls] = useState([]);
   useEffect(() => {
@@ -95,6 +96,7 @@ export function Refractor() {
     let raf = 0;
     const scan = () => {
       raf = 0;
+      if (document.documentElement.classList.contains('ign')) { setEls((p) => (p.length ? [] : p)); return; }   // the intro owns the screen
       const H = window.innerHeight, W = window.innerWidth;
       const found = [...document.querySelectorAll(REFRACT_SELECTOR)].filter((el) => {
         if (el.matches('.nt-bg, .agent')) return true;
@@ -107,6 +109,7 @@ export function Refractor() {
     const later = () => { if (!raf) raf = requestAnimationFrame(scan); };
     const mo = new MutationObserver(later);
     mo.observe(document.body, { childList: true, subtree: true });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });   // the intro starting or ending
     document.addEventListener('scroll', later, { capture: true, passive: true });
     window.addEventListener('resize', later);
     scan();
