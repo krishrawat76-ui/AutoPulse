@@ -114,3 +114,90 @@ every frame.
    filters on every morph, and no animated blur in the steady state.
 
 Checks: `npm test` (231 + 4 new frame-statistics tests), `npm run build` (typecheck + Vite).
+
+## Step 2: render on demand, pixel ratio 1.5, the intro's leftovers (§1c)
+
+### What changed
+- **The stage draws only when something asks** (`stage/StageCanvas.jsx`, `stage/director.js`). The canvas's
+  `frameloop` is `demand` for good.
+  - **Full rate:** a transition, the intro, a drag, a fade, a pending shot.
+  - **~30 fps:** the idle motion (turntable, Health check spin, the lab's sway) or the pulse on a faulty part.
+  - **Otherwise nothing.** A car standing still draws nothing until `store.wake()` (a shot, a style, the model), an
+    input, or a 4 Hz layout watch sees the car's slot or a pin's chip move.
+  - Before, `Director.active` was true whenever the car was visible, so the loop never left `always`.
+- **The turntable eases to a stop 30 s after the last input** (pointer, key, wheel, scroll, touch), over ~3.7 s, and
+  starts again on any input.
+  - It also stops at once when the tab is hidden, the window loses focus, or the car is scrolled out of view.
+  - The lab's sway slows with it and freezes where it is; it doesn't jump.
+  - The spin is a little slower: 0.08 rad/s, down from 0.11.
+- **Pixel ratio 1.5** (was 2 outside WebKit). It drops to 1 during the full-screen dive and pull-out sweeps.
+  - Line widths are in device pixels, so they're scaled by ratio ÷ 2 (`setLineScale`), and the lines keep their
+    weight on screen.
+  - Crops (camera pinned to the same pose, before on the left): `5m-step2-overview-dark.jpg` and
+    `5m-step2-overview-light.jpg`. Same car, same line weight.
+- **The intro's leftover programs are gone.** Two frames after the intro finishes, each dashboard material keeps only
+  the program it draws with now (`pruneStalePrograms`). The other variants it compiled under the intro's renderer
+  state (tone mapping, clipping, no fog) are released.
+  - Programs after the hand-off: **27 → 7**. A dashboard loaded without the intro has 6.
+  - The 7th is a single hidden material whose only compile happened under the intro's state.
+  - Geometries and textures are 112 / 3 either way.
+- **The legacy intro's PMREM leak is fixed** (`intro/introScene.js`): the render target is kept and freed, not only
+  its texture. `scene.js` already had this fix.
+- **No dashboard extras exist:** no shadows, no reflector floor, no bloom; the intro's composer is disposed at the
+  hand-off. **One render loop:** the stage's. The other rAF loops on the dashboard are one-shots (count-up, Doorway's
+  first 1.5 s, hover coalescing) or the Stethoscope mic.
+
+### Numbers (battery, same harness)
+"Idle" now means measured after the stage has rested (no draw for 1.5 s). "Turning" is the first 30 s after load.
+Raw numbers are in `measure/step2/` and `measure/step2b/`.
+
+Runs 11–20 of the first step-2 pass were spoiled: the laptop was in use (the idle GPU baseline jumped to 77 %, and
+input restarted the turntable). Those scenarios were re-run in `step2b`. The notification run's CPU sample was bad
+again (1.7 %); it was re-checked on its own (`notify-recheck.json`).
+
+| Scenario | Baseline fps / p95 | Step 2 fps / p95 | CPU page + GPU proc, baseline → step 2 | GPU util, baseline → step 2 | stage draws/s | long tasks (max ms), baseline → step 2 |
+|---|---|---|---|---|---|---|
+| **Cockpit idle** | 49.4 / 33.4 | **59.7 / 17.4** | 40 + 56 → **7.7 + 6.2** | 99 → 53 % | 50 → **0** | 0 → 0 |
+| Cockpit, turntable turning | (49.4 / 33.4) | 60.1 / 17.5 | → 24 + 33 | → 85 % | 30 | 0 |
+| **Signature lab idle** | 58.3 / 17.7 | **59.7 / 17.0** | 48 + 71 → **16 + 17** | 99 → 65 % | 58 → **0** | 0 → 0 |
+| Signature lab, knock | 53.5 / 33.3 | 60.1 / 17.2 | 41 + 63 → 28 + 40 | 99 → 74 % | 54 → 30 (the pulse) | 1 (202) → **0** |
+| Notification animating | 48.4 / 33.4 | 54.4 / 18.3 | 42 + 59 → 36 + 46 | 99 → 82 % | 48 → 36 | 5 (224) → **4 (112)** |
+| Ignition intro | 41.2 / 34.8, lowest 1 s **24** | 52.1 / 33.4, lowest 1 s **31** | 35 + 34 → 36 + 34 | 96 → 89 % | 41 → 49 | 8 (207) → 6 (172) |
+| Landing scroll | 60.0 / 18.0 | 60.0 / 17.5 | (2 + 2: a bad sample) → 29 + 27 | 80 → 83 % | 50 → 60 | 0 → 0 |
+| Cockpit idle, dev server | 49.2 / 33.4 | 59.3 / 17.6 | 44 + 58 → 5 + 4 | 99 → 69 % | 49 → 4 | 0 → 0 |
+
+**What it means.** On Cockpit idle, Chrome's CPU fell from ~97 % of a core to ~14 %, and the dropped frames are
+gone. The GPU is still at ~53 % with nothing drawing. That's the step-3 problem: the same 53–60 % shows with no stage at
+all (`nostage`).
+
+### Step 3's starting point: what keeps the GPU busy with nothing moving
+Cockpit with no stage, 15 s each, step-2 build:
+
+| Variant | CPU page + GPU proc | GPU util (idle) |
+|---|---|---|
+| nostage | 6.6 + 5.5 | 54 % (10) |
+| nostage, no overlay | 3.8 + 2.3 | 63 % (3) |
+| nostage, `noanim` (every CSS animation and transition off) | 8.1 + 5.9 | 57 % (3) |
+| nostage, `refract=off` | 8.3 + 6.3 | 55 % (1) |
+| **nostage, `noglass`** (no backdrop-filter anywhere) | 4.6 + 2.1 | **10 %** (3) |
+| nostage, `noanim` + `noglass` | 5.1 + 2.2 | 7 % (4) |
+| with the stage resting, no overlay | 3.9 + 2.4 | 61 % (1) |
+
+So **the frosted glass itself** costs ~45–50 points of GPU on a still page. CSS animations, the overlay and refraction
+don't cause it.
+
+### The ~200 ms freezes: refraction ruled out
+
+| Scenario | long tasks (max ms) |
+|---|---|
+| Notification animating, step 2 | 4 (112) |
+| … with `refract=off` | **4 (112)**: unchanged |
+| … with `nonotif` (the card's animation off) | **0** |
+| Knock arriving, step 2 | 0 (was 1, 202 ms, in the baseline) |
+| … with `refract=off` | 0 |
+
+Turning refraction off doesn't change the notification's long tasks; turning the card's animation off removes them. The
+cause is the card's own animation code, not the refraction filter being rebuilt. The knock freeze is already gone
+after step 2.
+
+Checks: `npm test` 237 pass (2 new director tests: the idle stop and hold), `npm run build` clean.

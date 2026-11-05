@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { cssVar } from '../theme.js';
 import { Director, homeAz, poseFor } from './director.js';
-import { abortScene, applyLayers, buildCar, carLength, clipCar, disposeCar, geometryOf, loadScene, makeFloor, palette, styleCar, xrayUrl } from './carModel.js';
+import { abortScene, applyLayers, buildCar, carLength, clipCar, disposeCar, geometryOf, loadScene, makeFloor, palette, setLineScale, styleCar, xrayUrl } from './carModel.js';
 import { createIntro } from '../intro/introScene.js';
 import { createIgnition } from '../intro/ignition/scene.js';
 import { applyMatch, matchFootprint, poseInCar, poseInWorld } from '../intro/ignition/footprint.js';
@@ -35,6 +35,48 @@ const FADE_SKIP = 250, FADE_REDUCED = 300;
 /** How much further round the assemble swing takes the camera than the lock-on left it (rad, the turntable's way). */
 const SWING_TURN = 0.25;
 const ZONE_R = { engine: 0.42, cooling: 0.3, fuel: 0.24, battery: 0.2, tyre: 0.36 };
+/**
+ * Spec 5M, render on demand: the canvas draws only when something asks. 'fast' (every display frame) while a transition,
+ * the intro, a drag or a fade runs; 'slow' (SLOW_MS apart, ~30 fps) while the idle motion turns the car or a faulty part
+ * pulses; otherwise nothing until store.wake(), an input, or the layout watch sees the car's slot or a pin's chip move.
+ */
+const SLOW_MS = 20;                     // a timeout this long lands on the second display frame at 60 Hz: ~30 fps
+const WATCH_MS = 250;
+/** The camera sweeps that draw at pixel ratio 1 (the full-screen orbits, where the motion hides it). */
+const SWEEPS = new Set(['dive', 'pullout']);
+/** The pixel ratio the look was drawn at (before 5M the canvas used min(devicePixelRatio, 2)): line widths scale from it. */
+const LOOK_DPR = Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, 2);
+const restDpr = () => Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, MAX_DPR);
+
+/**
+ * Spec 5M: after the intro, release the shader programs the dashboard's materials compiled under the intro's renderer
+ * state (tone mapping, clipping, no fog): three keeps every variant a material ever used until that material is disposed,
+ * so a dashboard after the intro held 27 programs against 6 without it. Each material keeps only the program it draws
+ * with now. (WebGLPrograms.releaseProgram, which three runs on dispose, does the same: drop it from the program list at
+ * zero users and destroy it.) Returns how many references were dropped.
+ */
+function pruneStalePrograms(gl, scene) {
+  const programs = gl.info.programs;
+  let n = 0;
+  scene.traverse((o) => {
+    const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of mats) {
+      const p = gl.properties.get(m);
+      if (!p?.programs || !p.currentProgram) continue;
+      for (const [key, prog] of p.programs) {
+        if (prog === p.currentProgram) continue;
+        p.programs.delete(key);
+        n++;
+        if (--prog.usedTimes === 0) {
+          const i = programs.indexOf(prog);
+          if (i >= 0) { programs[i] = programs[programs.length - 1]; programs.pop(); }
+          prog.destroy();
+        }
+      }
+    }
+  });
+  return n;
+}
 
 /** The transition to play when a shot changes without a tab switch (pairing, a Health check selection…). */
 function inferred(prev, next) {
@@ -46,8 +88,8 @@ function inferred(prev, next) {
   return { kind: 'glide', dur: 1200 };
 }
 
-function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
-  const { scene, camera, size, gl } = useThree();
+function Scene({ store, type, hint, zonesKey, theme, want }) {
+  const { scene, camera, size, gl, invalidate, setDpr } = useThree();
   const intro = useRef(null);          // the launch intro while it plays: { ctl, mode, start, handed }
   const [introOn, setIntroOn] = useState(false);
   const director = useMemo(() => new Director(), []);
@@ -58,7 +100,10 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
   const camWorld = useMemo(() => new THREE.Vector3(), []);
   const tmp = useMemo(() => new THREE.Vector3(), []);
   const xrayPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(1, 0, 0), -1e4), []);   // the HUD scan's, on the x-ray car
-  const loopOn = useRef(true);
+  const shown = useRef(true);          // 5M: the canvas is visible (hidden while nothing is on it, B15)
+  const timer = useRef(0);             // 5M: the next slow frame
+  const dprNow = useRef(restDpr());
+  const pruneIn = useRef(0);           // 5M: frames until the intro's stale programs are released
   const clock = useRef(0);
 
   // fog fades lines with depth (alpha, not tint); the floor follows the theme
@@ -154,7 +199,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     // the launch intro plays first, in this same canvas, and owns the camera until it hands over:
     // spec 5A's ignition intro (store.intro.kind === 'ignition'), or spec 02's
     if (store.intro && !store.intro.finished) {
-      if (store.intro.kind === 'ignition' ? ignitionFrame(now, W, H, cur, ctx) : introFrame(now, dt, W, H, cur, ctx)) return;
+      if (store.intro.kind === 'ignition' ? ignitionFrame(now, W, H, cur, ctx) : introFrame(now, dt, W, H, cur, ctx)) { schedule('fast'); return; }
     }
 
     // a new shot (tab switch, slot, selection): start its transition from wherever the camera is now
@@ -227,27 +272,102 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     writePins(store, cur, s, camera, tmp, W, H);
     writeBackdrop(store, director, ctx);
 
-    // nothing moving and nothing visible: stop rendering until the next shot (spec 01 §7)
-    const busy = director.active || fading || store.dirty || DEBUG.always;   // ?always: never pause (5B bisect)
-    if (busy !== loopOn.current) {
-      loopOn.current = busy;
-      setLoop(busy);
-      // B15: a canvas that stops rendering is hidden, so the compositor never shows a stale or cleared frame under
-      // the glass (it only stops once nothing is visible: the car is away and still)
-      gl.domElement.style.visibility = busy ? '' : 'hidden';
+    // 5M: what the next frame needs. Before, a visible car kept the loop at every display frame; now a car standing
+    // still draws nothing, the idle motion and the fault pulse draw at ~30 fps, and only real motion at full rate.
+    const visible = !!s && s.opacity > 0.001;
+    const introOn = !!store.intro && !store.intro.finished;
+    if (director.spec?.rect && director.spec.shot !== 'away') {      // the car scrolled out of view: nobody's looking
+      const r = director.spec.rect;
+      scrolledAway.current = r.y + r.h < 0 || r.y > H;
     }
+    director.hold = hidden.current || scrolledAway.current;
+    // 5M: two frames after the intro is done, the dashboard has drawn with its own state: drop the intro's variants
+    if (pruneIn.current > 0 && --pruneIn.current === 0) {
+      const n = pruneStalePrograms(gl, scene);
+      if (import.meta.env.DEV) console.info(`[stage] released ${n} intro program references; ${gl.info.programs.length} programs left`);
+    }
+    const fast = introOn || !!director.anim || director.user || fading || store.dirty || pruneIn.current > 0;
+    const slow = visible && (director.idleMoving || !!cur?.built.pulsing);
+    schedule(fast ? 'fast' : slow ? 'slow' : 'off');
+    // the full-screen sweeps draw at pixel ratio 1, everything else at the rest ratio (never during the intro: its
+    // composer is sized to the canvas)
+    const dpr = !introOn && director.anim && SWEEPS.has(director.anim.kind) ? 1 : restDpr();
+    if (dpr !== dprNow.current) applyDpr(dpr);
+    // B15: a canvas with nothing on it is hidden, so the compositor never shows a stale or cleared frame under the glass
+    const show = visible || fast;
+    if (show !== shown.current) { shown.current = show; gl.domElement.style.visibility = show ? '' : 'hidden'; }
     if (s) {
       window.__stageState = s;
     }
     attachControls(ctl.current, director, camera);
   });
 
-  // the frame loop restarts whenever the store has something new
+  /** 5M: ask for the next frame: now ('fast'), in SLOW_MS ('slow'), or not at all ('off': wait for a wake). */
+  function schedule(mode) {
+    clearTimeout(timer.current);
+    if (DEBUG.always) return;                            // ?always: the loop draws every frame anyway (5B bisect)
+    if (mode === 'fast') invalidate();
+    else if (mode === 'slow') timer.current = setTimeout(() => invalidate(), SLOW_MS);
+  }
+
+  /** 5M: a new pixel ratio, with the line widths scaled so the lines keep their weight on screen. */
+  function applyDpr(dpr) {
+    dprNow.current = dpr;
+    setDpr(dpr);
+    setLineScale(dpr / LOOK_DPR);
+    for (const c of cars.current) if (c.built.zones) styleCar(c.built, c.built.zones, c.built.C);
+  }
+  useEffect(() => { setLineScale(dprNow.current / LOOK_DPR); }, []);
+
+  // the store has something new (a shot, a style, the model): draw
   useEffect(() => {
-    const wake = () => { if (!loopOn.current) { loopOn.current = true; gl.domElement.style.visibility = ''; setLoop(true); } };
+    const wake = () => { shown.current = true; gl.domElement.style.visibility = ''; invalidate(); };
     store.wakers.add(wake);
     return () => store.wakers.delete(wake);
-  }, [store, setLoop, gl]);
+  }, [store, gl, invalidate]);
+
+  // 5M: any input restarts the idle motion (and draws, if the stage was resting); a hidden tab or a blurred window stops
+  // it at once (Chrome already stops drawing a hidden tab; this also stops it for a window in the background)
+  const hidden = useRef(typeof document !== 'undefined' && (document.hidden || !document.hasFocus()));
+  const scrolledAway = useRef(false);
+  useEffect(() => {
+    const poke = () => {
+      const resting = !director.idleMoving || director.motion < 1;
+      director.poke(performance.now());
+      if (resting) invalidate();
+    };
+    const look = () => { hidden.current = document.hidden || !document.hasFocus(); if (!hidden.current) poke(); else invalidate(); };
+    const opts = { passive: true, capture: true };
+    const evs = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart'];
+    evs.forEach((e) => window.addEventListener(e, poke, opts));
+    window.addEventListener('focus', look);
+    window.addEventListener('blur', look);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      evs.forEach((e) => window.removeEventListener(e, poke, opts));
+      window.removeEventListener('focus', look);
+      window.removeEventListener('blur', look);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, [director, invalidate]);
+
+  // 5M: while the stage rests, a cheap watch (4 Hz) on what the pins and the garage light follow: the car's slot and the
+  // pins' chips. A card above growing moves them without a scroll or a resize; then one frame puts everything back.
+  useEffect(() => {
+    let last = '';
+    const id = setInterval(() => {
+      if (document.hidden) return;
+      const r = director.spec?.shot !== 'away' ? director.spec?.measure?.() : null;
+      let key = r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.w)},${Math.round(r.h)}` : '-';
+      for (const p of store.pins) {
+        const c = p.chip?.current?.getBoundingClientRect();
+        if (c) key += `|${Math.round(c.left)},${Math.round(c.top)}`;
+      }
+      if (key !== last) { last = key; invalidate(); }
+    }, WATCH_MS);
+    return () => clearInterval(id);
+  }, [director, store, invalidate]);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   useEffect(() => () => ctl.current.controls?.dispose(), []);
   useEffect(() => { intro.current?.ctl?.setSize(size.width, size.height); }, [size.width, size.height]);
@@ -731,6 +851,8 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
       store.pending = null;
     }
     S.finished = true;
+    pruneIn.current = 3;                                // 5M: see pruneStalePrograms
+    invalidate();
     S.emit(skipped ? 'skipped' : 'done');
   }
 
@@ -865,9 +987,7 @@ function syncControls(c, director, camera, now, ctx) {
 }
 
 export default function StageCanvas({ store, type, hint, zonesKey, theme }) {
-  const [loop, setLoopState] = useState('always');
   const [want, setWant] = useState(false);
-  const setLoop = (on) => setLoopState(on ? 'always' : 'demand');
   // the model is fetched only once a page with the car asks for it (?page=evidence fetches nothing)
   useEffect(() => {
     const check = () => { if (store.spec.shot !== 'away') setWant(true); };
@@ -876,7 +996,7 @@ export default function StageCanvas({ store, type, hint, zonesKey, theme }) {
     return () => store.wakers.delete(check);
   }, [store]);
   return (
-    <Canvas className="car-stage" frameloop={loop} dpr={[1, MAX_DPR]}
+    <Canvas className="car-stage" frameloop={DEBUG.always ? 'always' : 'demand'} dpr={[1, MAX_DPR]}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       camera={{ fov: 30, near: 0.05, far: 100, position: [10, 3, 10] }}
       onCreated={({ gl, scene }) => {
@@ -888,7 +1008,7 @@ export default function StageCanvas({ store, type, hint, zonesKey, theme }) {
         gl.domElement.setAttribute('aria-label', 'The paired car, drawn as a see-through technical illustration');
       }}
       style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0 }}>
-      <Scene store={store} type={type} hint={hint} zonesKey={zonesKey} theme={theme} want={want} setLoop={setLoop} />
+      <Scene store={store} type={type} hint={hint} zonesKey={zonesKey} theme={theme} want={want} />
     </Canvas>
   );
 }

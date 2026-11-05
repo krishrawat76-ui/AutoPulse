@@ -33,24 +33,42 @@ const PAUSE = Number(arg('pause', 20));
 const ONLY = arg('only', null)?.split(',');
 const OUT = resolve(arg('out', join(import.meta.dirname, '../../docs/5m/measure')), LABEL);
 const TRACE_DIR = arg('trace-dir', tmpdir());
+const IDLE_WAIT = has('idle-wait');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const FLAGS = ['', 'glass=solid', 'noblur', 'nostage', 'noisland', 'nonotif', 'noblobs'];
 const dash = (qs) => `/dashboard.html?${qs}&perf=1&debug`;
 const RUNS = [
+  // idle: measured once the stage has stopped drawing (5M step 2: the idle motion stops 30 s after the last input), at
+  // most 45 s after load; 'turning' is the first seconds after load, with the turntable still going
+  ...(has('turning') ? [{ id: 'cockpit-turning', group: 'turning', scenario: 'Cockpit, turntable turning', flag: 'none', path: dash('page=overview&intro=0'), turning: true }] : []),
   ...FLAGS.map((f) => ({ id: `cockpit${f ? `-${f.replace('=', '-')}` : ''}`, group: 'cockpit', scenario: 'Cockpit idle', flag: f || 'none', path: dash(`page=overview&intro=0${f ? `&${f}` : ''}`) })),
   ...FLAGS.map((f) => ({ id: `lab${f ? `-${f.replace('=', '-')}` : ''}`, group: 'lab', scenario: 'Signature lab idle', flag: f || 'none', path: dash(`page=signatures&intro=0${f ? `&${f}` : ''}`) })),
   { id: 'lab-knock', group: 'knock', scenario: 'Signature lab, knock', flag: 'none', path: dash('page=signatures&intro=0'), fault: 'knock' },
   { id: 'notify', group: 'notify', scenario: 'Notification card animating', flag: 'none', path: dash('page=overview&intro=0'), loop: 2500 },
   { id: 'intro', group: 'intro', scenario: 'Ignition intro + nano flip', flag: 'none', path: dash('intro=ignition'), intro: true },
   { id: 'landing', group: 'landing', scenario: 'Landing page scroll', flag: 'none', path: '/?perf=1&debug', landing: true },
+  // --custom "id=qs;id=qs": extra Cockpit-idle runs with any query string (bisecting); 'nooverlay' in qs drops ?perf=1
+  // (then only the CPU and GPU numbers are recorded: the overlay's own cost is ruled out)
+  ...(arg('custom', '') ? arg('custom').split(';').map((x) => {
+    // tokens: 'notify' (the looping alarm), 'knock' (the lab with a knock), 'nooverlay'; the rest is the query string
+    const [id, qs = ''] = x.split('=');
+    const toks = qs.split('&').filter(Boolean);
+    const bare = toks.includes('nooverlay'), notify = toks.includes('notify'), knock = toks.includes('knock');
+    const q = toks.filter((y) => !['nooverlay', 'notify', 'knock'].includes(y)).join('&');
+    const page = knock ? 'signatures' : 'overview';
+    const what = notify ? 'Notification card animating' : knock ? 'Signature lab, knock' : 'Cockpit idle';
+    return { id, group: 'custom', scenario: `${what} · ${q || 'baseline'}${bare ? ' · no overlay' : ''}`, flag: q || 'none', bare,
+      loop: notify ? 2500 : undefined, fault: knock ? 'knock' : undefined,
+      path: bare ? `/dashboard.html?page=${page}&intro=0&debug${q ? `&${q}` : ''}` : dash(`page=${page}&intro=0${q ? `&${q}` : ''}`) };
+  }) : []),
   ...(DEV ? [{ id: 'cockpit-dev', group: 'dev', scenario: 'Cockpit idle (dev server)', flag: 'none', base: DEV, path: '/dashboard?page=overview&intro=0&perf=1' }] : []),
 ].filter((r) => !ONLY || ONLY.includes(r.group) || ONLY.includes(r.id));
 
 // ---- machine probes -------------------------------------------------------------------------------------------------
 const cpuSecs = (t) => t.split(':').reduce((a, x) => a * 60 + Number(x), 0);   // ps TIME: [[h:]m]:ss.cc
 
-async function chromeTree(rootPid) {
+async function chromeTree(roots) {
   const { stdout } = await sh('ps -Ao pid=,ppid=,time=,command=', { maxBuffer: 1 << 24 });
   const all = new Map();
   for (const line of stdout.split('\n')) {
@@ -59,7 +77,7 @@ async function chromeTree(rootPid) {
   }
   const tree = new Map();
   const add = (pid) => { const p = all.get(pid); if (!p || tree.has(pid)) return; tree.set(pid, p); for (const q of all.values()) if (q.ppid === pid) add(q.pid); };
-  add(rootPid);
+  for (const r of [].concat(roots)) add(r);
   return tree;
 }
 /** Chrome's main process for this run: Playwright gives each launch a throwaway profile dir; the main process is the one
@@ -73,6 +91,7 @@ async function chromeRoots() {
 const kind = (cmd) => (cmd.includes('--type=gpu-process') ? 'gpu' : cmd.includes('--type=renderer') ? 'renderer' : cmd.includes('--type=') ? 'utility' : 'browser');
 
 function cpuDelta(a, b, secs) {
+  if (process.env.PERF_DEBUG) for (const [pid, p] of b) console.log('  ', pid, p.ppid, kind(p.cmd), (a.get(pid)?.cpu ?? 'new'), '->', p.cpu);
   const out = { renderer: 0, gpu: 0, browser: 0, utility: 0 };
   for (const [pid, p] of b) {
     const before = a.get(pid)?.cpu ?? 0;
@@ -113,8 +132,9 @@ async function run(r, { trace = false } = {}) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 200)));
     const mock = r.landing ? null : await mockLive(page, { fault: r.fault ?? null });
-    const rootPid = (await chromeRoots()).find((p) => !known.has(p));
-    if (!rootPid) throw new Error('could not find the Chrome main process');
+    // every main process new since the launch (normally one); their trees together are this run's Chrome
+    const rootPid = (await chromeRoots()).filter((p) => !known.has(p));
+    if (!rootPid.length) throw new Error('could not find the Chrome main process');
     return await measure(r, { browser, page, mock, rootPid, base, errors, trace });
   } finally {
     await browser.close().catch(() => {});
@@ -124,7 +144,23 @@ async function run(r, { trace = false } = {}) {
 async function measure(r, { browser, page, mock, rootPid, base, errors, trace }) {
   const out = { id: r.id, scenario: r.scenario, flag: r.flag, url: base + r.path, label: LABEL, at: new Date().toISOString(), power: power() };
 
+  await page.bringToFront();   // a focused window: the stage stops its idle motion in a blurred one (5M step 2)
   await page.goto(base + r.path, { waitUntil: 'domcontentloaded' });
+  if (r.bare) {
+    // no overlay: settle, then CPU and GPU only
+    out.ready = await page.waitForFunction((car) => (car ? window.__apTiming?.full : window.__apTiming?.ws), !r.path.includes('nostage'), { timeout: 30000 }).then(() => true, () => false);
+    await sleep(r.path.includes('nostage') ? 3000 : 40000);   // with the car: until its idle motion has stopped (30 s + ease)
+    const before = await chromeTree(rootPid);
+    const gpu = gpuSampler();
+    const t0 = Date.now();
+    await sleep(SECS * 1000);
+    out.cpu = cpuDelta(before, await chromeTree(rootPid), (Date.now() - t0) / 1000);
+    out.gpuUtil = { samples: gpu.stop() };
+    out.perf = null;
+    out.therm = therm();
+    out.errors = errors;
+    return out;
+  }
   await page.waitForFunction(() => !!window.__perf, null, { timeout: 15000 });
   out.webgl = await page.evaluate(() => {
     const gl = document.createElement('canvas').getContext('webgl2');
@@ -164,6 +200,12 @@ async function measure(r, { browser, page, mock, rootPid, base, errors, trace })
       const needCar = !r.path.includes('nostage');
       out.ready = await page.waitForFunction((car) => (car ? window.__apTiming?.full : window.__apTiming?.ws), needCar, { timeout: 30000 }).then(() => true, () => false);
       await sleep(3000);
+      // idle scenarios: wait for the stage to rest (no draw for 1.5 s), so "idle" means idle; before step 2 it never rested
+      if (IDLE_WAIT && needCar && !r.turning && !r.loop && !r.fault) {
+        const t = Date.now();
+        out.restWaitS = await page.waitForFunction(() => window.__perf.sinceDraw() > 1500, null, { timeout: 45000, polling: 500 })
+          .then(() => +((Date.now() - t) / 1000).toFixed(1), () => null);
+      }
     }
     if (r.loop) mock.loopAlerts(r.loop);
     if (trace) await browser.startTracing(page, {
@@ -190,6 +232,9 @@ async function measure(r, { browser, page, mock, rootPid, base, errors, trace })
   }
   out.therm = therm();
   out.errors = errors;
+  // a page that draws but reads almost no CPU means the sampling missed its processes (seen once or twice): say so
+  const draws = out.perf?.gl?.[0]?.drawsPerSec ?? 0;
+  if (out.cpu && draws > 10 && out.cpu.renderer < 3) out.cpuSuspect = true;
   return out;
 }
 
@@ -211,7 +256,7 @@ for (const [i, r] of RUNS.entries()) {
   results.push(res);
   writeFileSync(join(OUT, `${r.id}.json`), JSON.stringify(res, null, 1));
   const f = res.perf?.frames;
-  console.log(res.error ? `ERROR ${res.error}` : `fps ${f.fps.toFixed(1)} p95 ${f.p95Ms.toFixed(1)} ms · CPU r ${res.cpu.renderer}% gpu ${res.cpu.gpu}% · GPU ${res.gpuUtil.avg}% (idle ${idle}%) · draws/s ${res.perf.gl[0]?.drawsPerSec ?? '-'}`);
+  console.log(res.error ? `ERROR ${res.error}` : !f ? `CPU r ${res.cpu.renderer}% gpu ${res.cpu.gpu}% · GPU ${res.gpuUtil.avg}% (idle ${idle}%) (no overlay)` : `fps ${f.fps.toFixed(1)} p95 ${f.p95Ms.toFixed(1)} ms · CPU r ${res.cpu.renderer}% gpu ${res.cpu.gpu}% · GPU ${res.gpuUtil.avg}% (idle ${idle}%) · draws/s ${res.perf.gl[0]?.drawsPerSec ?? '-'}`);
   // cool down; the idle GPU baseline for the next run is the last 8 s of the pause (the closed window's tail is gone)
   await sleep(Math.max(0, PAUSE - 8) * 1000);
   baseline = gpuSampler();
@@ -230,8 +275,10 @@ if (has('trace')) {
 // ---- table ----------------------------------------------------------------------------------------------------------
 const row = (x) => {
   if (x.error) return `| ${x.scenario} | ${x.flag} | error: ${x.error} |||||||||`;
+  if (!x.perf) return `| ${x.scenario} | ${x.flag} | - | - | - | ${x.cpu.renderer} | ${x.cpu.gpu} | ${x.cpu.total} | ${x.gpuUtil.avg} (${x.gpuUtil.idleBaseline}) | - | - | - | - | - |`;
   const f = x.perf.frames, g = x.perf.gl[0], fl = x.perf.filters;
-  return `| ${x.scenario} | ${x.flag} | ${f.fps.toFixed(1)} | ${f.p95Ms.toFixed(1)} | ${x.intro ? (f.min1s ?? '-') : f.over20} | ${x.cpu.renderer} | ${x.cpu.gpu} | ${x.cpu.total} | ${x.gpuUtil.avg} (${x.gpuUtil.idleBaseline}) | ${g ? g.drawsPerSec : '-'} | ${g ? `${g.callsPerDraw} / ${Math.round(g.trisPerDraw / 1000)}k` : '-'} | ${fl.backdropOnScreen}/${fl.backdrop} · ${fl.svgFilterOnScreen} | ${x.perf.longTasks.count} (${x.perf.longTasks.maxMs}) | ${x.perf.heapMB} |`;
+  const q = x.cpuSuspect ? ' ⚠' : '';
+  return `| ${x.scenario} | ${x.flag} | ${f.fps.toFixed(1)} | ${f.p95Ms.toFixed(1)} | ${x.intro ? (f.min1s ?? '-') : f.over20} | ${x.cpu.renderer}${q} | ${x.cpu.gpu}${q} | ${x.cpu.total} | ${x.gpuUtil.avg} (${x.gpuUtil.idleBaseline}) | ${g ? g.drawsPerSec : '-'} | ${g ? `${g.callsPerDraw} / ${Math.round(g.trisPerDraw / 1000)}k` : '-'} | ${fl.backdropOnScreen}/${fl.backdrop} · ${fl.svgFilterOnScreen} | ${x.perf.longTasks.count} (${x.perf.longTasks.maxMs}) | ${x.perf.heapMB} |`;
 };
 const table = [
   `Label: ${LABEL} · ${new Date().toISOString()} · ${power()} · ${SECS} s per run, ${PAUSE} s pause · 1440×900 @2x · ${results.find((x) => x.webgl)?.webgl ?? ''}`,
@@ -243,3 +290,5 @@ const table = [
 writeFileSync(join(OUT, 'summary.json'), JSON.stringify(results, null, 1));
 writeFileSync(join(OUT, 'table.md'), table + '\n');
 console.log('\n' + table);
+
+process.exit(0);   // the mock sockets keep timers running after the browsers close

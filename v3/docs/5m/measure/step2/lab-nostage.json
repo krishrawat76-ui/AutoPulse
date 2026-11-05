@@ -1,0 +1,63 @@
+{
+ "id": "lab-nostage",
+ "scenario": "Signature lab idle",
+ "flag": "nostage",
+ "url": "http://localhost:4173/dashboard.html?page=signatures&intro=0&nostage&perf=1&debug",
+ "label": "step2",
+ "at": "2026-11-05T14:54:26.248Z",
+ "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 59%; discharging; (no estimate) present: true",
+ "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+ "ready": true,
+ "perf": {
+  "secs": 2.96,
+  "frames": {
+   "frames": 158,
+   "fps": 53.732358442605126,
+   "avgMs": 18.610759493614303,
+   "p95Ms": 17.899999999999636,
+   "maxMs": 316.5,
+   "over20": 2,
+   "min1s": 59,
+   "perSecond": [
+    59
+   ]
+  },
+  "longTasks": {
+   "count": 0,
+   "maxMs": 0,
+   "totalMs": 0
+  },
+  "gl": [],
+  "filters": {
+   "backdrop": 42,
+   "backdropOnScreen": 32,
+   "svgFilter": 8,
+   "svgFilterOnScreen": 5,
+   "refract": 6,
+   "ms": 2
+  },
+  "heapMB": 15.6,
+  "overlayMs": 6.6,
+  "htmlClass": "dbg-nostage glass-frosted"
+ },
+ "cpu": {
+  "renderer": 0.4,
+  "gpu": 0.5,
+  "browser": 0,
+  "utility": 0,
+  "total": 0.9
+ },
+ "gpuUtil": {
+  "samples": [
+   70,
+   54,
+   59,
+   59
+  ],
+  "avg": 60.5,
+  "max": 70,
+  "idleBaseline": 77
+ },
+ "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+ "errors": []
+}

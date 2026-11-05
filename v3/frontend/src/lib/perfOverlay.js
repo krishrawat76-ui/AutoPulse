@@ -72,7 +72,7 @@ export function startPerfOverlay() {
     for (const r of renderers) {
       const i = r.gl.info.render;
       r.frames++;
-      if (i.calls > 0) { r.drawn++; r.calls += i.calls; r.tris += i.triangles; r.maxCalls = Math.max(r.maxCalls, i.calls); }
+      if (i.calls > 0) { r.lastDrawAt = performance.now(); r.drawn++; r.calls += i.calls; r.tris += i.triangles; r.maxCalls = Math.max(r.maxCalls, i.calls); }
       r.last = { calls: i.calls, tris: i.triangles };
       if (!r.ownsReset) r.gl.info.reset();
     }
@@ -141,6 +141,8 @@ export function startPerfOverlay() {
         htmlClass: document.documentElement.className,
       };
     },
+    /** ms since the given renderer last drew anything (Infinity if never): the harness waits for a resting stage. */
+    sinceDraw: (name = 'stage') => { const r = renderers.find((x) => x.name === name); return r?.lastDrawAt ? performance.now() - r.lastDrawAt : Infinity; },
     glMemory: () => renderers.map((r) => ({ name: r.name, ...r.gl.info.memory, programs: r.gl.info.programs?.length ?? 0 })),
     filters: countFilters,
   };
