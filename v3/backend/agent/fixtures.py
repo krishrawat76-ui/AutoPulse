@@ -13,7 +13,7 @@ def _row(seq, kind):
     anomaly = None if kind == "off" else round((5.2 if kind == "knock" else 2.4) + 0.3 * math.sin(seq / 5) ** 2, 2)
     fl = 33.0
     if kind == "puncture":                       # 33 psi until two minutes ago, then down to 18 psi now
-        fl = 33.0 if seq < -120 else round(33.0 - (seq + 120) * 0.125, 1)
+        fl = 33.0 if seq < -120 else max(8.0, round(33.0 - (seq + 120) * 0.125, 1))
     if kind == "low_tyre":
         fl = 24.0
     return {
