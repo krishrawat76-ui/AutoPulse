@@ -70,7 +70,7 @@
 .btn.g-frost, .g-frost.btn { border-radius: 999px; }
 
 /* ---------- frost: floating things (more opaque, for reading) ---------- */
-.csel-pop, .term-card, .rail nav button .tip, .rail-tools button .tip, .ask-pop, .drawer, .lab-drawer, .conn-notice, .demo-bar, .island-bg {
+.csel-pop, .term-card, .rail nav button .tip, .rail-tools button .tip, .ask-pop, .drawer, .lab-drawer, .conn-notice, .island-bg {
   background-color: var(--g-tint-pop); border-color: var(--g-edge); box-shadow: var(--g-shadow-pop);
   -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
 .csel-pop, .term-card, .ask-pop { border-radius: var(--g-radius-md); }

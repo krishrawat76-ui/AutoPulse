@@ -9,6 +9,7 @@ import { ladder } from '../copy/ladder.js';
 import { acknowledge, resetAcks } from '../lib/acks.js';
 import { ACTION_CALLS, DEMO_LENGTH, DEMO_STEPS, createDemo } from './script.js';
 import './demo.css';
+import { GButton } from '../components/glass/Glass.jsx';
 
 async function vehicle(path, body) {
   const r = await fetch('/vapi' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -69,12 +70,12 @@ export default function DemoMode() {
       ) : <span className="demo-cur">{cur?.label ?? (snap.state === 'done' ? 'Done' : 'Ready')}</span>}
       <span className="demo-time num" aria-label={`${mmss(snap.t)} of ${mmss(DEMO_LENGTH)}`}>{mmss(snap.t)} / {mmss(DEMO_LENGTH)}</span>
       <div className="demo-btns">
-        <button type="button" className="btn primary" onClick={primary.on} disabled={snap.state === 'done'}>
+        <GButton variant="filled" onClick={primary.on} disabled={snap.state === 'done'}>
           <PIcon size={14} aria-hidden />{primary.label}
-        </button>
-        <button type="button" className="btn ghost" onClick={() => demo.reset()}>
+        </GButton>
+        <GButton variant="clear" onClick={() => demo.reset()}>
           <RotateCcw size={14} aria-hidden />Reset
-        </button>
+        </GButton>
         <button type="button" className="btn ghost demo-min" onClick={() => setOpen((o) => !o)} aria-expanded={open}
           aria-label={open ? 'Collapse the demo bar' : 'Expand the demo bar'} title={open ? 'Collapse' : 'Expand'}>
           {open ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
