@@ -1,6 +1,6 @@
 /* Spec 5B §A2: the kill switches' overrides (see lib/debugFlags.js). Nothing here applies without an html.dbg-* class. */
 html.dbg-noglass *, html.dbg-noglass *::before, html.dbg-noglass *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-html.dbg-noblobs .bd-blob, html.dbg-noblobs .bd-garage { display: none !important; }
+html.dbg-noblobs .bd-floor, html.dbg-noblobs .bd-pool, html.dbg-noblobs .bd-garage, html.dbg-noblobs .bd-grain { display: none !important; }
 html.dbg-nofilter *, html.dbg-nofilter *::before, html.dbg-nofilter *::after { filter: none !important; }
 html.dbg-nocanvas .car-stage { display: none !important; }
 html.dbg-nopins .car-pins, html.dbg-nopins .car-chip { display: none !important; }
