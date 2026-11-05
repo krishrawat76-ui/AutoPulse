@@ -1,0 +1,63 @@
+{
+ "tabs": {
+  "cockpit": {
+   "label": "Cockpit",
+   "views": {
+    "health": "health score",
+    "readouts": "speed and rpm",
+    "deviation": "deviation"
+   }
+  },
+  "health_check": {
+   "label": "Health check",
+   "views": {}
+  },
+  "live_drive": {
+   "label": "Live drive",
+   "views": {
+    "coolant": "coolant chart",
+    "battery": "battery chart",
+    "oil": "oil pressure chart",
+    "tyres": "tyre chart",
+    "fuel": "fuel chart",
+    "speed": "speed chart",
+    "alerts": "alerts and guidance"
+   }
+  },
+  "signature_lab": {
+   "label": "Signature lab",
+   "views": {
+    "diagnosis": "diagnosis",
+    "waveform": "waveform",
+    "spectrum": "spectrum",
+    "spectrogram": "spectrogram",
+    "envelope": "envelope",
+    "orders": "orders",
+    "crank": "crank speed",
+    "speed_map": "Speed map"
+   }
+  },
+  "insights": {
+   "label": "Insights",
+   "views": {
+    "baseline": "adaptive baseline",
+    "wear": "component wear",
+    "vibration": "vibration analysis"
+   }
+  },
+  "evidence": {
+   "label": "Evidence",
+   "views": {}
+  }
+ },
+ "zones": {
+  "engine": "engine",
+  "cooling": "cooling",
+  "battery": "battery",
+  "fuel": "fuel system",
+  "tyre_fl": "front-left tyre",
+  "tyre_fr": "front-right tyre",
+  "tyre_rl": "rear-left tyre",
+  "tyre_rr": "rear-right tyre"
+ }
+}
