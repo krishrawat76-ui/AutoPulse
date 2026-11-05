@@ -5,7 +5,7 @@ import { useReportView } from '../assistant/where.js';
 import LineChart from '../components/charts/LineChart.jsx';
 import Heatmap from '../components/charts/Heatmap.jsx';
 import { VBars } from '../components/charts/Bars.jsx';
-import { Tabs } from '../components/ui.jsx';
+
 import BarPills from '../components/BarPills.jsx';
 import { RpmIsland, StateIsland } from '../components/islands.jsx';
 import { prio, prioColor } from '../components/hmi.jsx';
@@ -77,7 +77,7 @@ function EngineAudio() {
   useNavTarget('signatures', 'arm', (a) => { setSrc('mic'); setArm(Boolean(a)); });
   return (
     <div className="stack">
-      <div className="audio-switch"><Tabs items={AUDIO} value={src} onChange={setSrc} /></div>
+      <div className="audio-switch"><GlassTabs inline items={AUDIO} value={src} onChange={setSrc} /></div>
       {src === 'clip' ? <RealClip /> : <LiveAudio autoStart={arm} />}
     </div>
   );

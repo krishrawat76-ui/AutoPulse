@@ -70,11 +70,14 @@
 .btn.g-frost, .g-frost.btn { border-radius: 999px; }
 
 /* ---------- frost: floating things (more opaque, for reading) ---------- */
-.csel-pop, .term-card, .rail nav button .tip, .rail-tools button .tip, .ask-pop, .drawer, .lab-drawer, .conn-notice, .demo-bar {
+.csel-pop, .term-card, .rail nav button .tip, .rail-tools button .tip, .ask-pop, .drawer, .lab-drawer, .conn-notice, .demo-bar, .island-bg {
   background-color: var(--g-tint-pop); border-color: var(--g-edge); box-shadow: var(--g-shadow-pop);
   -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
 .csel-pop, .term-card, .ask-pop { border-radius: var(--g-radius-md); }
 .rail nav button .tip, .rail-tools button .tip { border-radius: var(--g-radius-sm); }
+
+/* the top bar: the 5C progressive blur (TopBlur) stays as the bar itself, the page scrolls under it; on it sit frosted
+   pills (.hpill, .pill-btn, the island pills) and the round icon buttons, which frost on hover */
 
 /* the library's refracting button keeps the app's type; the small frosted button matches its height */
 .g-btn { font: 500 13.5px var(--sans); }
@@ -84,3 +87,15 @@
   :root { --g-tint: rgba(24, 22, 20, .94); --g-tint-chart: rgba(24, 22, 20, .96); --g-tint-frost: rgba(40, 37, 34, .95); }
   :root[data-theme="light"] { --g-tint: rgba(255, 253, 248, .96); --g-tint-chart: rgba(255, 253, 248, .98); --g-tint-frost: rgba(255, 255, 255, .96); }
 }
+/* tab rows in page headers: the library's segments are equal width (its lens slides by index), so keep them tight */
+.glass-tabs.inline .lg-track { --lg-item-w: 44px; }
+.glass-tabs.inline .lg-track__item { padding: 0 8px; }
+
+/* Insights: its sections are glass cards too (they used to sit bare on the page, split by hairlines) */
+.ins .glass { padding: 14px 18px; }
+.ins-nums.glass { border-top: 1px solid var(--g-edge); border-bottom: 1px solid var(--g-edge); padding: 4px 0; }
+.ins-nums.glass .ins-num:first-child { padding-left: 18px; }
+.ins-pair { gap: 14px; }
+.ins-pair > .sect.glass:first-child, .ins-pair > .sect.glass:last-child { padding: 14px 18px; border-right: 1px solid var(--g-edge); }
+.ins-wear { gap: 14px; }
+.ins-side.glass { padding: 14px 18px; border-right: 1px solid var(--g-edge); }

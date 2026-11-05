@@ -86,7 +86,8 @@ function One({ el }) {
   return null;
 }
 
-/** Mounted once in the shell: keeps the refraction on every large glass surface on screen, as pages and cards come and go. */
+/** Mounted once in the shell: keeps the refraction on the large glass surfaces that are on screen (cards scrolled out of
+ * view drop it and keep their frosted glass), as pages, cards and the scroll position change. */
 export function Refractor() {
   const [els, setEls] = useState([]);
   useEffect(() => {
@@ -94,14 +95,22 @@ export function Refractor() {
     let raf = 0;
     const scan = () => {
       raf = 0;
-      const found = [...document.querySelectorAll(REFRACT_SELECTOR)].filter((el) => el.offsetWidth * el.offsetHeight >= MIN_AREA
-        || el.matches('.nt-bg, .agent'));
+      const H = window.innerHeight, W = window.innerWidth;
+      const found = [...document.querySelectorAll(REFRACT_SELECTOR)].filter((el) => {
+        if (el.matches('.nt-bg, .agent')) return true;
+        if (el.offsetWidth * el.offsetHeight < MIN_AREA) return false;
+        const r = el.getBoundingClientRect();
+        return r.bottom > 0 && r.top < H && r.right > 0 && r.left < W;          // on screen
+      });
       setEls((prev) => (prev.length === found.length && prev.every((e, i) => e === found[i]) ? prev : found));
     };
-    const mo = new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(scan); });
+    const later = () => { if (!raf) raf = requestAnimationFrame(scan); };
+    const mo = new MutationObserver(later);
     mo.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('scroll', later, { capture: true, passive: true });
+    window.addEventListener('resize', later);
     scan();
-    return () => { mo.disconnect(); cancelAnimationFrame(raf); };
+    return () => { mo.disconnect(); cancelAnimationFrame(raf); document.removeEventListener('scroll', later, { capture: true }); window.removeEventListener('resize', later); };
   }, []);
   return els.map((el) => <One key={keyOf(el)} el={el} />);
 }

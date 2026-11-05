@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { sentence } from '../copy/sentence.js';
 import { useApi } from '../api.js';
 import Pending from '../components/Pending.jsx';
-import { SourceTag, Stat, Tabs } from '../components/ui.jsx';
+import { SourceTag, Stat } from '../components/ui.jsx';
 import LineChart from '../components/charts/LineChart.jsx';
 import Heatmap from '../components/charts/Heatmap.jsx';
 import { Caption, DetailsLink, useDetailNote } from '../components/details.jsx';
+import { GlassTabs } from '../components/glass/Glass.jsx';
 
 const pct = (v) => (v == null ? '—' : `${(v * 100).toFixed(1)}%`);
 const short = (m) => m.split(' (')[0];
@@ -94,7 +95,7 @@ function Audio({ a }) {
           <div className="row" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
             <div className="eyebrow">Confusion · windows, all folds pooled</div>
             <div className="spacer" />
-            <Tabs items={Object.keys(a.models).map((m) => [m, short(m)])} value={model} onChange={setModel} />
+            <GlassTabs inline items={Object.keys(a.models).map((m) => [m, short(m)])} value={model} onChange={setModel} />
           </div>
           <Confusion cm={a.models[model].confusion} classes={a.classes} />
         </div>
@@ -212,7 +213,7 @@ function Transfer({ t }) {
         <div className="eyebrow">Closing the sim-to-real gap · tested on real recordings</div>
         <SourceTag kind="real" label="Real test · sim training (b–e)" />
         <div className="spacer" />
-        <Tabs items={[['macro_f1', 'Macro F1'], ['healthy_fpr', 'Healthy FPR']]} value={metric} onChange={setMetric} />
+        <GlassTabs inline items={[['macro_f1', 'Macro F1'], ['healthy_fpr', 'Healthy FPR']]} value={metric} onChange={setMetric} />
       </div>
       <Caption id="evi.transfer" title="Closing the sim-to-real gap" className="note muted" short="↑ better than (a), ↓ worse, = within 0.005."
         long={`${t.folds} grouped folds; ${t.sim_windows} simulated windows per training set. Healthy FPR: healthy windows called a fault (lower is better). Training data: ${Object.entries(t.variants).map(([v, d]) => `(${v}) ${d.description}`).join('; ')}.`} />
@@ -390,7 +391,7 @@ function Fusion({ f }) {
       <div className="panel panel-pad">
         <div className="row" style={{ marginBottom: 10 }}>
           <div className="eyebrow">Ablation · test cars</div><div className="spacer" />
-          <Tabs items={[['macro_f1', 'Macro F1'], ['accuracy', 'Accuracy']]} value={metric} onChange={setMetric} />
+          <GlassTabs inline items={[['macro_f1', 'Macro F1'], ['accuracy', 'Accuracy']]} value={metric} onChange={setMetric} />
         </div>
         <table className="data">
           <thead><tr><th>Sensors · model</th>{conds.map((c) => <th key={c} className="num">{COND[c] || c}</th>)}</tr></thead>
@@ -426,8 +427,8 @@ function Robustness({ d: plain, rnd }) {
       <div className="panel panel-pad">
         <div className="row" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
           <div className="eyebrow">Models × conditions ({factors.join(', ')})</div><div className="spacer" />
-          {rnd && <Tabs items={[['plain', 'Trained on plain sim'], ['randomized', 'Trained on randomised sim']]} value={which} onChange={setWhich} />}
-          <Tabs items={METRICS} value={metric} onChange={setMetric} />
+          {rnd && <GlassTabs inline items={[['plain', 'Trained on plain sim'], ['randomized', 'Trained on randomised sim']]} value={which} onChange={setWhich} />}
+          <GlassTabs inline items={METRICS} value={metric} onChange={setMetric} />
         </div>
         <Heatmap z={z} rowLabels={models} colLabels={conds.map(shortCond)} height={Math.max(220, 40 * models.length + 60)}
           legend={lowerBetter ? ['0 (good)', '1 (bad)'] : ['0', '1']} cellText={(i, j) => z[i][j].toFixed(2)}

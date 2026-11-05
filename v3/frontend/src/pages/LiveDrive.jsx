@@ -7,9 +7,10 @@ import { useReportView } from '../assistant/where.js';
 import { CircleCheck } from 'lucide-react';
 import LineChart from '../components/charts/LineChart.jsx';
 import { useSize } from '../components/charts/useWidth.js';
-import { AlertCard, Tabs, UnsureBanner } from '../components/ui.jsx';
+import { AlertCard, UnsureBanner } from '../components/ui.jsx';
 import { series, useLive } from '../live.jsx';
 import { plainAlerts } from '../copy/ladder.js';
+import { GlassTabs } from '../components/glass/Glass.jsx';
 
 const VIEWS = {
   coolant: { name: 'Coolant', series: [['coolant_c', 'Coolant temperature (°C)', 'var(--s1)']], hlines: [{ y: 112, label: 'Critical 112 °C' }], fmt: (v) => v.toFixed(0) },
@@ -68,9 +69,9 @@ export default function LiveDrive() {
 
       <section className="ld-chart glass tl" style={{ '--i': 1 }} data-spot="drive-chart">
         <div className="row" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
-          <Tabs value={view} onChange={setView} items={Object.entries(VIEWS).map(([k, v]) => [k, v.name])} />
+          <GlassTabs inline value={view} onChange={setView} items={Object.entries(VIEWS).map(([k, v]) => [k, v.name])} />
           <div className="spacer" />
-          <Tabs value={win} onChange={setWin} items={WINDOWS} />
+          <GlassTabs inline value={win} onChange={setWin} items={WINDOWS} />
         </div>
         <div className="chart-body" ref={body}>
           {H.length > 1 && h > 80 ? (
