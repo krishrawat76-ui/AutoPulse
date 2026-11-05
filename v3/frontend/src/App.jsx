@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AudioWaveform, ChevronRight, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Stethoscope, Sun, TrendingUp } from 'lucide-react';
 import { setTheme, useTheme } from './theme.js';
 import { LiveProvider, useLive } from './live.jsx';
@@ -20,6 +20,7 @@ import Doorway from './components/Doorway.jsx';
 import { DetailsProvider } from './components/details.jsx';
 import { Hint } from './components/Term.jsx';
 import Credits from './components/Credits.jsx';
+import ConnectionNotice from './components/ConnectionNotice.jsx';
 import Intro, { INTRO_MODE, lastCar } from './intro/Intro.jsx';
 import Ignition from './intro/ignition/Ignition.jsx';
 import Overview from './pages/Overview.jsx';
@@ -28,6 +29,11 @@ import LiveDrive from './pages/LiveDrive.jsx';
 import Signatures from './pages/Signatures.jsx';
 import Insights from './pages/Insights.jsx';
 import Evidence from './pages/Evidence.jsx';
+import { demoEnabled } from './demo/script.js';
+
+// Demo mode (src/demo/): dev builds only, and only with ?demo=1. A production build drops the import entirely.
+const DemoMode = import.meta.env.DEV && demoEnabled(window.location.search, import.meta.env.DEV)
+  ? lazy(() => import('./demo/DemoMode.jsx')) : null;
 
 const PAGES = [
   { id: 'overview', name: 'Cockpit', icon: LayoutDashboard, live: true },
@@ -60,20 +66,24 @@ function Logo({ size = 26 }) {
   );
 }
 
-/** Shown on live screens until a vehicle is streaming. */
+/** Shown on live screens until a vehicle is streaming. Says which link is missing: the AutoPulse server itself (this
+ *  page reconnects by itself), the vehicle (still trying), or no vehicle paired yet. */
 function NoVehicle({ onPair }) {
-  const { link, stale } = useLive();
+  const { link, stale, api, replay } = useLive();
+  const noServer = !replay && api !== 'open';
   const waiting = ['connecting', 'lost'].includes(link.state) || stale;
+  const title = noServer ? 'Can’t reach the AutoPulse server…' : waiting ? 'Waiting for the vehicle…' : 'No vehicle connected';
+  const note = noServer
+    ? 'The dashboard API (run.bat or run.command, role 2 or 3) isn’t answering. This page reconnects by itself as soon as it is back.'
+    : waiting
+      ? `Trying ${link.host}:${link.port}. Check the vehicle laptop is running and on the same network.`
+      : 'This laptop is the dashboard. Start the vehicle laptop (run.bat or run.command, role 1), then connect with the code it shows.';
   return (
-    <div className="empty tl-auto">
-      <div className="empty-ico"><Link2 size={28} strokeWidth={1.5} /></div>
-      <h2>{waiting ? 'Waiting for the vehicle…' : 'No vehicle connected'}</h2>
-      <p className="note">
-        {waiting
-          ? `Trying ${link.host}:${link.port}. Check the vehicle laptop is running and on the same network.`
-          : 'This laptop is the dashboard. Start the vehicle laptop (run.bat or run.command, role 1), then connect with the code it shows.'}
-      </p>
-      <button className="btn primary" onClick={onPair}><Link2 size={15} />{waiting ? 'Vehicle link' : 'Connect a vehicle'}</button>
+    <div className="empty tl-auto" role={noServer ? 'status' : undefined}>
+      <div className="empty-ico"><Link2 size={28} strokeWidth={1.5} aria-hidden /></div>
+      <h2>{title}</h2>
+      <p className="note">{note}</p>
+      {!noServer && <button className="btn primary" onClick={onPair}><Link2 size={15} aria-hidden />{waiting ? 'Vehicle link' : 'Connect a vehicle'}</button>}
     </div>
   );
 }
@@ -273,9 +283,11 @@ function Shell() {
         <Doorway page={page} go={setPage} mainRef={mainRef} />
       </main>
       {INTRO_MODE === 'ignition' ? <Ignition onPair={() => setDrawer(true)} onEnd={() => setIgnOn(false)} /> : INTRO_MODE && <Intro mode={INTRO_MODE} />}
+      <ConnectionNotice onPair={() => setDrawer(true)} />
       {drawer && <PairDrawer onClose={() => setDrawer(false)} />}
       {credits && <Credits onClose={() => setCredits(false)} />}
       {report && <Report onClose={() => setReport(false)} />}
+      {DemoMode && <Suspense fallback={null}><DemoMode /></Suspense>}
     </div>
   );
 }
