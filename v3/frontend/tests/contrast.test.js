@@ -27,19 +27,40 @@ const lum = ([r, g, b]) => {
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
 const TEXT = ['--text-dim', '--text-2', '--text-1', '--text-max', '--p1', '--p2', '--p4', '--accent-text'];
-const BLOB = { dark: ['#5A1E10', 0.55], light: ['#F2C6AE', 0.9] };   // the knock blob, the strongest tint
+const BLOB = { dark: ['#5A1E10', 0.55], light: ['#F2C6AE', 0.9] };   // the old knock blob: still the strongest tint we test against
 
-for (const [name, T] of [['night garage', dark], ['cream', light]]) {
-  test(`${name}: text tokens keep 4.5:1 on the page, on glass and on glass over a blob`, () => {
+// release-final: one set of glass tokens for every tab (src/glass.css). Every weight of glass (surfaces, charts, frost,
+// pop-ups) keeps 4.5:1 for every text token, over the page, the strongest tint, the 5K gradient's brightest band (dark)
+// and the floor pool under the car.
+const gcss = readFileSync(new URL('../src/glass.css', import.meta.url), 'utf8');
+const gblock = (selector) => {
+  const i = gcss.indexOf(selector);
+  const body = gcss.slice(gcss.indexOf('{', i) + 1, gcss.indexOf('\n}', i));
+  return Object.fromEntries([...body.matchAll(/(--g-[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+};
+const gDark = gblock(':root {\n  --g-blur');
+const gLight = { ...gDark, ...gblock(':root[data-theme="light"] {\n  --g-tint') };
+const GLASS = ['--g-tint', '--g-tint-chart', '--g-tint-frost', '--g-tint-pop'];
+const EXTRA = { dark: { 'the 5K gradient bottom band': '#4F3A3C', 'the floor pool': 'rgba(255, 238, 212, .22)' }, light: { 'the floor pool': 'rgba(196, 136, 30, .17)' } };
+
+test('glass.css has every glass token in both themes', () => {
+  for (const t of GLASS) { assert.ok(gDark[t], `dark ${t}`); assert.ok(gLight[t], `light ${t}`); }
+});
+
+for (const [name, T, G] of [['night garage', dark, gDark], ['cream', light, gLight]]) {
+  test(`${name}: text tokens keep 4.5:1 on every glass surface, over the page, a blob, the gradient and the floor pool`, () => {
     const page = parse(T['--bg-0']).slice(0, 3);
-    const [bc, ba] = BLOB[name === 'cream' ? 'light' : 'dark'];
-    const blobbed = over(bc.replace('#', '#'), page).map((v, i) => v * ba + page[i] * (1 - ba));
-    const grounds = { page, glass: over(T['--glass'], page), 'glass over blob': over(T['--glass'], blobbed) };
+    const theme = name === 'cream' ? 'light' : 'dark';
+    const [bc, ba] = BLOB[theme];
+    const unders = { page, blob: parse(bc).slice(0, 3).map((v, i) => v * ba + page[i] * (1 - ba)) };
+    for (const [k, c] of Object.entries(EXTRA[theme])) unders[k] = c.startsWith('#') ? parse(c).slice(0, 3) : over(c, page);
     for (const tok of TEXT) {
       const fg = parse(T[tok]).slice(0, 3);
-      for (const [where, bg] of Object.entries(grounds)) {
-        const r = ratio(fg, bg);
-        assert.ok(r >= 4.5, `${name} ${tok} ${T[tok]} on ${where}: ${r.toFixed(2)}:1`);
+      for (const g of GLASS) {
+        for (const [where, under] of Object.entries(unders)) {
+          const r = ratio(fg, over(G[g], under));
+          assert.ok(r >= 4.5, `${name} ${tok} ${T[tok]} on ${g} over ${where}: ${r.toFixed(2)}:1`);
+        }
       }
     }
   });

@@ -1,0 +1,86 @@
+/* Liquid Glass across the whole app (release-final): ONE set of glass tokens, used by every tab and the shell.
+   Nothing here is per tab. The library (@zakisheriff/liquid-glass) reads its own --lg-* variables; they are mapped to
+   these tokens at :root, so its controls match the app's cards in both themes (this replaces the lab-only 5L block).
+
+   Three weights of glass, all on the same tokens:
+     surfaces  cards, the rail, the doorway, the notification card, the assistant drawer: --g-tint + --g-blur, and on
+               Chromium the library's refraction on top (components/glass/Glass.jsx <Refractor />, lib/refraction.js)
+     charts    a card holding a chart: --g-tint-chart, a little more opaque so lines and labels stay crisp
+     frost     small things (pills, buttons, tab rows, chips) and floating ones (popovers, hover cards, tooltips, dialogs):
+               plain frosted glass, never refraction (cheap, and text on them stays readable)
+   ?glass=solid (and WebKit) keeps the solid fallback in v4.css; ?noglass removes every backdrop-filter (debug.css). */
+:root {
+  --g-blur: 22px; --g-blur-sm: 12px; --g-sat: 140%;
+  --g-tint: rgba(21, 19, 17, .62);                /* surfaces (the Cockpit's 5K card tone, now on every tab) */
+  --g-tint-chart: rgba(19, 17, 15, .76);           /* charts: more opaque */
+  --g-tint-frost: rgba(18, 16, 14, .38);           /* pills, buttons, tab rows (dark enough for --text-dim over the 5K gradient) */
+  --g-tint-pop: rgba(26, 24, 22, .86);             /* popovers, hover cards, tooltips, dialogs, drawers */
+  --g-edge: rgba(255, 245, 230, .09); --g-edge-frost: rgba(255, 255, 255, .08);
+  --g-hi: rgba(255, 245, 230, .08); --g-drop: rgba(0, 0, 0, .9);
+  --g-radius: 22px; --g-radius-md: 14px; --g-radius-sm: 10px;
+  --g-shadow: inset 0 1px 0 var(--g-hi), 0 24px 48px -30px var(--g-drop);
+  --g-shadow-pop: inset 0 1px 0 var(--g-hi), 0 18px 44px -14px rgba(0, 0, 0, .6);
+
+  /* the library, on the same tokens (5L's toned-down white, now everywhere) */
+  --lg-blur: var(--g-blur-sm); --lg-panel-blur: var(--g-blur); --lg-saturate: 1.4; --lg-brightness: 1;
+  --lg-fill: var(--g-tint-frost); --lg-panel-fill: var(--g-tint);
+  --lg-edge: rgb(255 255 255 / .05); --lg-rim-opacity: .3; --lg-glow: rgb(255 255 255 / .07);
+  --lg-selection-lens-fill: rgb(255 255 255 / .05); --lg-selection-lens-edge: rgb(255 255 255 / .12);
+  --lg-fg: var(--text-max); --lg-fg-muted: var(--text-2); --lg-accent: var(--accent); --lg-font: var(--sans);
+}
+:root[data-theme="light"] {
+  --g-tint: rgba(255, 253, 248, .55);
+  --g-tint-chart: rgba(255, 253, 248, .80);
+  --g-tint-frost: rgba(255, 255, 255, .62);
+  --g-tint-pop: rgba(255, 253, 248, .92);
+  --g-edge: rgba(255, 255, 255, .78); --g-edge-frost: rgba(35, 32, 27, .08);
+  --g-hi: rgba(255, 255, 255, .9); --g-drop: rgba(80, 50, 20, .38);
+  --g-shadow-pop: inset 0 1px 0 var(--g-hi), 0 18px 44px -14px rgba(80, 50, 20, .3);
+  --lg-edge: rgb(255 255 255 / .3); --lg-rim-opacity: .55; --lg-glow: rgb(255 255 255 / .28);
+}
+.lg-button--filled { --lg-glow: rgb(255 255 255 / .1); }
+:root[data-theme="light"] .lg-button--filled { --lg-glow: rgb(255 255 255 / .16); }
+
+/* ---------- surfaces ---------- */
+.glass, .panel, .rail, .doorway {
+  border-radius: var(--g-radius); background-color: var(--g-tint); border: 1px solid var(--g-edge); box-shadow: var(--g-shadow);
+  -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
+/* charts sit on more opaque glass */
+.main :is(.glass, .panel):has(.chart, .chart-hover, .ns, .sm, .lab-opmap) { background-color: var(--g-tint-chart); }
+/* refraction (Chromium only): the Refractor marks large surfaces .g-refract and the library writes --lg-filter. The blur comes
+   first, so the bend works on already-softened content and text behind a card never shows through sharp. (The library's
+   rim image is not used: it would replace the surfaces' own backgrounds; the inset --g-hi line is the edge light.) */
+.g-refract[data-lg-refract] {
+  -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat));
+  backdrop-filter: blur(var(--g-blur)) var(--lg-filter) saturate(var(--g-sat)); }
+
+/* the notification card's glass layer and the assistant drawer: the same tint and blur, a little more body for text */
+.nt-bg { -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
+.nt-bg.g-refract[data-lg-refract] { backdrop-filter: blur(var(--g-blur)) var(--lg-filter) saturate(var(--g-sat)); }
+.agent { border-radius: var(--g-radius); border: 1px solid var(--g-edge); background-color: color-mix(in srgb, var(--pop) 90%, transparent);
+  box-shadow: var(--g-shadow-pop); -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
+.agent.g-refract[data-lg-refract] { backdrop-filter: blur(var(--g-blur)) var(--lg-filter) saturate(var(--g-sat)); }
+
+/* ---------- frost: small controls ---------- */
+.hpill, .pill-btn, .btn:not(.primary), .tabs, .chip, .g-frost, .ask-trigger:hover, .ask-trigger.on, .bell:hover, .rail-logo:hover,
+.rail nav button.on, .agent-chip, .agent-starters button, .agent-btn:not(.primary), .nt-chip {
+  background-color: var(--g-tint-frost); border: 1px solid var(--g-edge-frost);
+  -webkit-backdrop-filter: blur(var(--g-blur-sm)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur-sm)) saturate(var(--g-sat)); }
+.btn.ghost { background-color: transparent; }
+.btn.g-frost, .g-frost.btn { border-radius: 999px; }
+
+/* ---------- frost: floating things (more opaque, for reading) ---------- */
+.csel-pop, .term-card, .rail nav button .tip, .rail-tools button .tip, .ask-pop, .drawer, .lab-drawer, .conn-notice, .demo-bar {
+  background-color: var(--g-tint-pop); border-color: var(--g-edge); box-shadow: var(--g-shadow-pop);
+  -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
+.csel-pop, .term-card, .ask-pop { border-radius: var(--g-radius-md); }
+.rail nav button .tip, .rail-tools button .tip { border-radius: var(--g-radius-sm); }
+
+/* the library's refracting button keeps the app's type; the small frosted button matches its height */
+.g-btn { font: 500 13.5px var(--sans); }
+.glass-tabs.inline { display: inline-flex; align-self: auto; justify-content: flex-start; }
+
+@media (prefers-reduced-transparency: reduce) {
+  :root { --g-tint: rgba(24, 22, 20, .94); --g-tint-chart: rgba(24, 22, 20, .96); --g-tint-frost: rgba(40, 37, 34, .95); }
+  :root[data-theme="light"] { --g-tint: rgba(255, 253, 248, .96); --g-tint-chart: rgba(255, 253, 248, .98); --g-tint-frost: rgba(255, 255, 255, .96); }
+}

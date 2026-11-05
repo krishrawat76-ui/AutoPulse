@@ -6,6 +6,7 @@ import { mark } from './lib/timing.js';
 import './styles.css';
 import './v4.css';
 import './term.css';
+import './glass.css';
 import './debug.css';
 import { applyDebugFlags } from './lib/debugFlags.js';
 import { GLASS_MODE } from './lib/engine.js';

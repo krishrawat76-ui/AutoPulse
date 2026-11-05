@@ -467,9 +467,5 @@ button.rail-foot:hover { color: var(--text-1); }
 :root:not([data-theme="light"]) .bd-grad { display: block; }
 :root:is([data-page="overview"], [data-page="signatures"]):not([data-theme="light"]) .bd-grad { opacity: 1; }
 :root:is([data-page="overview"], [data-page="signatures"]):not([data-theme="light"]) .bd-vignette { opacity: 0; }
-:root:is([data-page="overview"], [data-page="signatures"]):not([data-theme="light"]) { --ck-card: rgba(21, 19, 17, .70); --text-dim: #CFC8BD; }
-:root:is([data-page="overview"], [data-page="signatures"]):not([data-theme="light"]) .main .glass:not(.car-panel),
-:root:is([data-page="overview"], [data-page="signatures"]):not([data-theme="light"]) .main .panel:not(.car-panel),
-:root:is([data-page="overview"], [data-page="signatures"]):not([data-theme="light"]) .main .doorway,
-:root:is([data-page="overview"], [data-page="signatures"]):not([data-theme="light"]) .main .car-chip,
-:root:is([data-page="overview"], [data-page="signatures"]):not([data-theme="light"]) .rail { background-color: var(--ck-card); }
+:root:is([data-page="overview"], [data-page="signatures"]):not([data-theme="light"]) { --text-dim: #CFC8BD; }
+/* (the cards on the gradient use the shared glass tokens: glass.css --g-tint, the same on every tab) */

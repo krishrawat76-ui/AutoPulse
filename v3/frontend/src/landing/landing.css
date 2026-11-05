@@ -137,6 +137,10 @@ html.is-loading { overflow: hidden; }
 }
 .tt-btn:hover::before, .tt-btn:focus-visible::before { transform: translateY(0); }
 .tt-btn--primary { background: var(--accent); border-color: var(--accent); color: var(--bg-0); }
+/* release-final: "Launch dashboard" is refracting liquid glass on Chromium (landing/glass.ts); the accent stays, a touch clear */
+.tt-btn--primary.g-refract[data-lg-refract] { background-color: color-mix(in srgb, var(--accent) 86%, transparent);
+  background-image: var(--lg-rim, none); background-size: 100% 100%; background-repeat: no-repeat;
+  -webkit-backdrop-filter: blur(6px) saturate(150%); backdrop-filter: var(--lg-filter) blur(6px) saturate(150%); }
 .tt-btn--primary::before { background: var(--text); }
 .tt-btn--primary:hover { border-color: var(--text); }
 .tt-btn--ghost { border-color: transparent; padding: 0 4px; height: auto; }

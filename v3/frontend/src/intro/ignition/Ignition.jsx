@@ -20,6 +20,7 @@ import { displayZones, ladder } from '../../copy/ladder.js';
 import { HANDOFF } from '../../content/handoff.ts';
 import { lastCar } from '../Intro.jsx';
 import { ignitionColors } from './colors.js';
+import { useRefract } from '../../components/glass/Glass.jsx';
 import { catchDetector } from './crank.js';
 import { HUD_MIDDLE, beatMiddle } from './hud.js';
 import Hud from './Hud.jsx';
@@ -276,6 +277,8 @@ export default function Ignition({ onPair, onEnd }) {
     return () => clearInterval(id);
   }, [phase, over]);
 
+  const startRef = useRef(null);
+  useRefract(startRef, !over && !(link.state === 'unpaired' && !latest));   // Start is a main action: refracting glass
   if (over) return null;
   const v = latest?.vehicle || link.vehicle;
   const unpaired = link.state === 'unpaired' && !latest;
@@ -331,7 +334,7 @@ export default function Ignition({ onPair, onEnd }) {
               <button className="ign-pair" type="button" onClick={onPair}>Pair</button>
             ) : (
               <>
-                <button className={`ign-start${arming ? ' is-arming' : ''}${busy ? ' is-armed' : ''}`} type="button" aria-label="Hold to start the engine"
+                <button ref={startRef} className={`ign-start g-refract${arming ? ' is-arming' : ''}${busy ? ' is-armed' : ''}`} type="button" aria-label="Hold to start the engine"
                   disabled={busy}
                   onPointerDown={arm} onPointerUp={disarm} onPointerLeave={disarm} onPointerCancel={disarm}
                   onKeyDown={(e) => { if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) arm(); } }}

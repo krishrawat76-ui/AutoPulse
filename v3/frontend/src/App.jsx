@@ -9,6 +9,7 @@ import { RailLink } from './components/LinkPill.jsx';
 import Notifications from './components/notify/Notifications.jsx';
 import TopBlur from './components/TopBlur.jsx';
 import Ask from './assistant/Ask.jsx';
+import { Refractor } from './components/glass/Glass.jsx';
 import { goTo, spotlight } from './assistant/nav.js';
 import { displayZones, ladder } from './copy/ladder.js';
 import { CarStageProvider, PageScope, useStage } from './stage/stage.jsx';
@@ -255,6 +256,7 @@ function Shell() {
         </div>
       </header>
       <TopBlur />
+      <Refractor />
 
       {/* B15: any scroll wakes the stage for a frame (cheap insurance against a stale canvas under the glass) */}
       <main className="main" ref={mainRef} onScroll={() => stage?.wake()}>
