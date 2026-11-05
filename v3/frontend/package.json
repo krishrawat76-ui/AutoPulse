@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.json && vite build",
     "typecheck": "tsc -p tsconfig.json",
     "preview": "vite preview",
+    "export-agent-data": "node scripts/export-agent-data.mjs",
     "test": "node --test src/liveaudio/live.test.js \"tests/*.test.js\""
   },
   "dependencies": {

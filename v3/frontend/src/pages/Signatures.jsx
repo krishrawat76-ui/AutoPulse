@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Power } from 'lucide-react';
 import { useNavTarget } from '../assistant/nav.js';
+import { useReportView } from '../assistant/where.js';
 import LineChart from '../components/charts/LineChart.jsx';
 import Heatmap from '../components/charts/Heatmap.jsx';
 import { VBars } from '../components/charts/Bars.jsx';
@@ -125,6 +126,7 @@ function Lab({ modeTabs }) {
   const frames = store.frames;
   const [view, setView] = useState('spectrum');
   useNavTarget('signatures', 'tab', setView);          // Ask AutoPulse can open a signal view
+  useReportView('signatures', view);                // and tells Ask AutoPulse which view is open
   const details = useDetails();
   const drawer = !!details?.isOpen;
   const [allVotes, setAllVotes] = useState(false);

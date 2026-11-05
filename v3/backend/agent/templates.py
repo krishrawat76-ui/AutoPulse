@@ -77,7 +77,8 @@ def template_answer(route, results, question=""):
         where = hl["highlighted"] if hl else open_alarms[0].get("where") or "the part"
         extra = f" and opened the {ov['opened']}" if ov else ""
         a = open_alarms[0] if open_alarms else None
-        return (f"I've pointed at the {where}{extra}." + (f" {_alarm_line(a)}" if a else "") + _critical_tail(open_alarms)).strip()
+        tail_ = " Then have a mechanic look at it." if a and a["severity"] == "critical" else _critical_tail(open_alarms)
+        return (f"I've pointed at the {where}{extra}." + (f" {_alarm_line(a)}" if a else "") + tail_).strip()
 
     if intent == "explain":
         term = _first(results, "explain_term")
@@ -91,7 +92,10 @@ def template_answer(route, results, question=""):
             return (f"{d['value']} out of {d['line']} is the deviation: how different the engine sounds from this car's own healthy normal. "
                     f"It is {state} the {d['line']} line. {meaning}{tail}")
         if term and term.get("found"):
-            return f"{term['term']}: {term['plain']}"
+            opened = _first(results, "open_view")
+            return f"{term['term']}: {term['plain']}" + (f" I've opened the {opened['opened']} so you can see it." if opened else "")
+        if route.term:
+            return f"That's the {route.term}. I have no glossary entry for it yet: ask me about something on it, like a number or a colour."
         return "I couldn't find that word in the dashboard's glossary."
 
     if intent in ("alarm", "safe", "tyres"):
