@@ -46,3 +46,6 @@ blender/out_real/
 
 # --quick smoke runs (train*.py, evaluate_real.py, scripts/robustness.py)
 models/quick/
+
+# Agent question log (spec 5I): question, tools, latency, tokens/s
+logs/

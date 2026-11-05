@@ -147,6 +147,7 @@ class LiveHub:
         self.manual = False                      # someone paired or unpaired by hand: auto-pairing stops
         self.latest = None
         self.vib_queues = set()                  # Vibration analysis sessions listening to the vehicle
+        self.on_frame = []                       # callbacks per processed frame (the agent's event log, spec 5I)
         self.reset()
 
     # ------------------------------------------------------------------ state
@@ -357,6 +358,8 @@ class LiveHub:
             "verdict": verdict, "alerts": [{"severity": a.severity, "title": a.title, "message": a.message,
                                             "actions": a.actions, "maps_url": a.maps_url} for a in alerts],
             "sig": sig, "link": self.link}
+        for fn in self.on_frame:
+            fn(self.latest)
         return self.latest
 
     def engine(self, vib, obd):
