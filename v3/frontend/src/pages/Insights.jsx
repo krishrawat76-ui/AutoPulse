@@ -2,6 +2,7 @@
 // Charts take whatever height their row gets, so nothing scrolls and nothing is left empty.
 import { useRef, useState } from 'react';
 import { useNavTarget } from '../assistant/nav.js';
+import { useReportView } from '../assistant/where.js';
 import { useApi } from '../api.js';
 import Pending from '../components/Pending.jsx';
 import LineChart from '../components/charts/LineChart.jsx';
@@ -14,6 +15,7 @@ import VibrationTab from './VibrationTab.jsx';
 export default function Insights() {
   const [tab, setTab] = useState('baseline');
   useNavTarget('insights', 'tab', setTab);
+  useReportView('insights', tab);                // and tells Ask AutoPulse which view is open
   return (
     <div className="ins tl-auto" data-spot="insights-panel">
       <Tabs items={[['baseline', 'Adaptive baseline'], ['wear', 'Component wear'], ['vibration', 'Vibration analysis']]} value={tab} onChange={setTab} />
