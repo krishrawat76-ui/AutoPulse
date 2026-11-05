@@ -82,7 +82,8 @@ export default function VehicleApp() {
   return (
     <div className="veh">
       <header className="veh-top">
-        <div className="brand"><Logo />AutoPulse <span className="veh-role">Vehicle</span></div>
+        <h1 className="sr-only">AutoPulse vehicle control panel</h1>
+        <div className="brand" aria-hidden><Logo />AutoPulse <span className="veh-role">Vehicle</span></div>
         <div className="muted" style={{ fontSize: 13 }}>This laptop is the car. Sensors stream to the paired dashboard.</div>
         <div className="spacer" />
         <div className="veh-pair">
@@ -96,6 +97,7 @@ export default function VehicleApp() {
         </div>
       </header>
 
+      <main className="veh-main">
       {s.clients.length === 0 && (
         <div className="veh-guide">
           <b>Connect a dashboard</b>
@@ -249,6 +251,7 @@ export default function VehicleApp() {
           <Console lines={s.log} />
         </section>
       </div>
+      </main>
     </div>
   );
 }
@@ -257,7 +260,7 @@ function Console({ lines }) {
   const ref = useRef(null);
   useEffect(() => { const el = ref.current; if (el) el.scrollTop = el.scrollHeight; }, [lines.length, lines[lines.length - 1]?.msg]);
   return (
-    <div className="console" ref={ref}>
+    <div className="console" ref={ref} role="log" aria-label="Vehicle console" tabIndex={0}>
       {lines.map((l, i) => (
         <div key={i} className={`ln k-${l.kind}`}><span className="t">{l.time}</span>{l.msg}</div>
       ))}

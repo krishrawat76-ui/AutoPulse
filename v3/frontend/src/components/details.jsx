@@ -88,7 +88,7 @@ function DetailsDrawer({ sections, notes, at, vars, onClose }) {
   return createPortal(
     <>
       <div className="scrim" onClick={onClose} />
-      <aside className="drawer lab-drawer" role="dialog" aria-modal="true" aria-labelledby="details-title" ref={body}>
+      <div className="drawer lab-drawer" role="dialog" aria-modal="true" aria-labelledby="details-title" ref={body}>
         <div className="row">
           <h2 className="lab-drawer__title" id="details-title">Details</h2>
           <div className="spacer" />
@@ -116,7 +116,7 @@ function DetailsDrawer({ sections, notes, at, vars, onClose }) {
             <p className="lab-drawer__note">{n.text}</p>
           </section>
         ))}
-      </aside>
+      </div>
     </>,
     document.body,
   );
