@@ -24,7 +24,7 @@ function Section({ id, title, kind, tagLabel, sub, note, children }) {
   useDetailNote(id, title, note);
   return (
     <section className="stack">
-      <div className="evi-head"><h3>{title}</h3><SourceTag kind={kind} label={tagLabel} /><span className="spacer" /><DetailsLink id={id} /></div>
+      <div className="evi-head"><h2>{title}</h2><SourceTag kind={kind} label={tagLabel} /><span className="spacer" /><DetailsLink id={id} /></div>
       {sub && <div className="note muted" style={{ marginTop: -6 }}>{sub}</div>}
       {children}
     </section>
@@ -186,7 +186,7 @@ function Selective({ s }) {
       <div className="panel panel-pad">
         <div className="eyebrow" style={{ marginBottom: 12 }}>{s.ensemble} · per recording</div>
         <table className="data">
-          <thead><tr><th /><th className="num">Before</th><th className="num">After threshold</th></tr></thead>
+          <thead><tr><th><span className="sr-only">Measure</span></th><th className="num">Before</th><th className="num">After threshold</th></tr></thead>
           <tbody>
             <tr><td>Recordings answered</td><td className="num">{pct(b.coverage)}</td><td className="num">{pct(a.coverage)}</td></tr>
             <tr><td>Accuracy on answered</td><td className="num">{pct(b.accuracy_answered)}</td><td className="num">{pct(a.accuracy_answered)}</td></tr>
@@ -310,7 +310,7 @@ function Residuals({ before, after }) {
         short="Each sensor predicted from the others; a big miss counts as a fault sign."
         long={`${Object.values(after.residual_models || {}).join('; ')}. Settings and thresholds re-chosen on the calibration trips; test trips scored once.`} />
       <table className="data">
-        <thead><tr><th /><th className="num">Adaptive</th><th className="num">+ residuals</th><th className="num">Fixed</th><th className="num">+ residuals</th></tr></thead>
+        <thead><tr><th><span className="sr-only">Measure</span></th><th className="num">Adaptive</th><th className="num">+ residuals</th><th className="num">Fixed</th><th className="num">+ residuals</th></tr></thead>
         <tbody>
           <tr><td>Healthy trips with a false alarm</td>
             <td className="num">{cell(before.false_alarm_trip_rate.adaptive)}</td><td className="num">{cell(after.false_alarm_trip_rate.adaptive)}</td>
@@ -354,7 +354,7 @@ function SimUpper({ m, r }) {
   const zero = r?.audio?.zero_shot_from_simulator;
   return (
     <details className="sim-upper panel panel-pad">
-      <summary><h3 style={{ margin: 0, fontSize: 16 }}>Simulator results (upper bound)</h3><SourceTag kind="simulator" /></summary>
+      <summary><h2 style={{ margin: 0, fontSize: 16 }}>Simulator results (upper bound)</h2><SourceTag kind="simulator" /></summary>
       <div className="stack" style={{ marginTop: 14 }}>
         <div className="note">Generator and features were designed together, so these numbers are optimistic.</div>
         <Caption id="evi.sim" title="Simulator results" className="note muted" short={`${m.n_train} training windows, ${m.n_test} test windows.`} long={`Split ${m.split}.`} />

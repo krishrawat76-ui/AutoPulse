@@ -94,19 +94,25 @@ function Votes({ engine, all }) {
     <>
       <div className="votes" role="table" aria-label="Each model's share for each class this second"
         style={{ gridTemplateColumns: `minmax(0, 1fr) repeat(${models.length}, max-content)`, '--vc': color }}>
-        <span role="columnheader" />
-        {models.map((m) => <span key={m} role="columnheader" className="m">{m}</span>)}
-        {shown.map((r) => [
-          <span key={`${r.k}-n`} role="rowheader" className={`c ${r.top.some(Boolean) ? 'win' : ''}`}>{r.name}</span>,
-          ...r.shares.map((x, i) => {
-            const d = 4 + Math.sqrt(x) * 12;
-            return (
-              <span key={`${r.k}-${i}`} role="cell" className="dc" title={`${models[i]} · ${r.name} ${Math.round(x * 100)}%`}>
-                <i className={`d ${r.top[i] ? 'top' : ''}`} style={{ width: d, height: d }} />
-              </span>
-            );
-          }),
-        ])}
+        {/* 5K a11y: rows are display: contents wrappers, so the grid layout is unchanged and the table has real rows */}
+        <div role="row" className="votes-row">
+          <span role="columnheader"><span className="sr-only">Class</span></span>
+          {models.map((m) => <span key={m} role="columnheader" className="m">{m}</span>)}
+        </div>
+        {shown.map((r) => (
+          <div key={r.k} role="row" className="votes-row">
+            <span role="rowheader" className={`c ${r.top.some(Boolean) ? 'win' : ''}`}>{r.name}</span>
+            {r.shares.map((x, i) => {
+              const d = 4 + Math.sqrt(x) * 12;
+              return (
+                <span key={i} role="cell" className="dc" title={`${models[i]} · ${r.name} ${Math.round(x * 100)}%`}>
+                  <i className={`d ${r.top[i] ? 'top' : ''}`} style={{ width: d, height: d }} aria-hidden />
+                  <span className="sr-only">{Math.round(x * 100)}%</span>
+                </span>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </>
   );
@@ -193,7 +199,7 @@ function Lab({ modeTabs }) {
         <aside className="lh-side glass tl" style={{ '--i': 0 }}>
           {modeTabs}
           <div>
-            <h3>Views</h3>
+            <h2>Views</h2>
             <nav className="lh-views" aria-label="Signature lab sections">
               {SECTIONS.map(([id, name]) => (
                 <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{name}</a>
@@ -202,7 +208,7 @@ function Lab({ modeTabs }) {
             </nav>
           </div>
           <div>
-            <h3>Fault library</h3>
+            <h2>Fault library</h2>
             <div className="lh-lib">
               {Object.keys(FAULT_SOUND).map((id) => (
                 <div key={id} className={`f ${fault === id ? 'on' : ''}`} style={fault === id && tone ? { '--fc': tone } : undefined}>
