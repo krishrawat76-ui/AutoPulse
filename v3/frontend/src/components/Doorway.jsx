@@ -27,7 +27,7 @@ export default function Doorway({ page, go, mainRef }) {
   const body = useRef(null);
   const { h } = useSize(body);
 
-  // find this page's placeholder and follow it (resize, banner, scroll position inside .main)
+  // find this page's placeholder and follow it (resize, scroll position inside .main)
   useLayoutEffect(() => {
     const main = mainRef.current;
     if (!main || !at) { setPlace(null); return undefined; }

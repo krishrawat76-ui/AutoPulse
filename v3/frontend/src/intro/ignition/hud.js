@@ -68,7 +68,7 @@ export function orbitAt(ht) {
  *                      camera swings to the cockpit's turntable while the look ramps to the dashboard's (fog, bloom,
  *                      exposure); the labels fly into their cockpit chips; the panels materialise 60 ms apart
  *   verdict   2.0-2.4  the status headline types in, in the rung colour; the dashboard has the camera (the turntable)
- *   end       2.4      the hand-off: 'done', focus on the cockpit's heading, "Dashboard ready", the alarm banner
+ *   end       2.4      the hand-off: 'done', focus on the cockpit's heading, "Dashboard ready", the notification card
  */
 export const HUD = { lock: [0, 1.0], assemble: [0.8, 2.0], verdict: [2.0, 2.4], end: 2.4, parts: 4 };
 /**

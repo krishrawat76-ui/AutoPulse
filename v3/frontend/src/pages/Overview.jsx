@@ -148,7 +148,7 @@ export default function Overview() {
     { zone: 'tyre_fl', status: frontTyres, chip: chips.tyres },
   ];
   const top = L.top;
-  // the banner already shows the worst alarm and its first action: this tile carries only what comes after it
+  // the notification card shows the worst alarm and its first action: this tile carries only what comes after it
   const next = top?.actions?.slice(1) ?? [];
   const recRef = useRef(null);
   const guideRef = useRef(null);

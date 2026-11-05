@@ -1,9 +1,11 @@
 // Diagnosis: the engine verdict, once on the page in large type and in a driver's words, over the car's slot.
 // Under it, one line: how many models agree (the hover names them) and how long ago it was confirmed; then what to
-// do now. The card has its own Acknowledge / Guidance only while the banner shows a different alarm (spec 5B C2a).
+// do now. The card has its own Acknowledge / Guidance except while the notification card is showing this same alarm
+// (spec 5C §6): it hides them then and shows them again once the card has folded into the bell.
 import { Nums, Status } from '../../components/ui.jsx';
 import { Hint, Term } from '../../components/Term.jsx';
-import { engineWords, ladder, modelsOf, plainAlert } from '../../copy/ladder.js';
+import { engineWords, modelsOf, plainAlert } from '../../copy/ladder.js';
+import { useCardShows } from '../../components/notify/alarms.js';
 import { goTo } from '../../assistant/nav.js';
 import { acknowledge, useAcked } from '../../lib/acks.js';
 import { engineAlert } from './labStore.js';
@@ -25,8 +27,8 @@ export default function Verdict({ latest, frames }) {
   const held = start ? row.clock - start.clock + 1 : null;
   const alert = plainAlert(engineAlert(alerts));
   const status = alert?.status ?? (engine.status === 'unsure' ? 'info' : engine.status);
-  // the banner already offers Acknowledge / Guidance for its own alarm: no second pair for the same one
-  const inBanner = alert && ladder(latest)?.top?.raw === alert.raw;
+  // the notification card offers Acknowledge / Guidance for the alarm it shows: no second pair for the same one
+  const inCard = useCardShows(alert?.raw);
 
   const models = total > 0 && (
     <Term id="fusedModels" hover={`${names.join(', ')}: ${agree} of ${total} pick the same fault this second.`}>
@@ -49,7 +51,7 @@ export default function Verdict({ latest, frames }) {
         {alert?.sub && <p className="do">{alert.sub}</p>}
         {!isFault && engine.status === 'ok' && <p className="do quiet">Nothing to do.</p>}
       </div>
-      {alert && !inBanner && (
+      {alert && !inCard && (
         <div className="row">
           {!acked.has(alert.raw) && <Hint id="acknowledge"><GButton variant="filled" onClick={() => acknowledge(alert.raw)}>Acknowledge</GButton></Hint>}
           <Hint id="guidance"><GButton variant="clear" onClick={() => goTo({ page: 'drive' })}>Guidance</GButton></Hint>

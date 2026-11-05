@@ -8,7 +8,7 @@
 //     reduced   prefers-reduced-motion: no HUD, a 0.3 s cross-fade picture, the cockpit
 //     fallback  ?nanoFallbackAt=0.6 (dev): the cubes dropped mid-flip, the scan finishes the swap, the run still ends well
 //     skip      Esc during the flip: a 0.25 s cross-fade picture, the cockpit
-// Every run checks the end state: html.ign gone, focus on the cockpit's heading, "Dashboard ready", the alarm banner
+// Every run checks the end state: html.ign gone, focus on the cockpit's heading, "Dashboard ready", the notification card
 // alerting, no console errors. The live feed's car type is rewritten in this browser only (the vehicle node untouched).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,8 +55,8 @@ const END = () => ({
   ign: document.documentElement.classList.contains('ign'),
   focus: document.activeElement?.matches?.('h1.ck-title') ?? false,
   said: [...document.querySelectorAll('.sr-only[role="status"]')].map((e) => e.textContent).join('|'),
-  alert: !!document.querySelector('.banner[role="alert"]'),
-  banner: !!document.querySelector('.banner'),
+  alert: !!document.querySelector('.nt-card[role="alert"]'),
+  card: !!document.querySelector('.nt-card'),
   fadeLeft: document.querySelectorAll('.ign-fade').length,
 });
 

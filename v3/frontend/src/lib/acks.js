@@ -1,4 +1,4 @@
-// Acknowledged alarms (by the alert's raw title), shared by the banner and the Signature lab's diagnosis, so
+// Acknowledged alarms (by the alert's raw title), shared by the notification card, the bell and the Signature lab's diagnosis, so
 // acknowledging either one updates both. A tiny external store: no React context, no window events.
 import { useSyncExternalStore } from 'react';
 
@@ -8,6 +8,13 @@ const subs = new Set();
 export function acknowledge(raw) {
   if (raw == null || acked.has(raw)) return;
   acked = new Set(acked).add(raw);
+  subs.forEach((f) => f());
+}
+
+/** An alarm that has cleared and stayed away is forgotten, so if it comes back it is a new alarm to acknowledge. */
+export function forget(raw) {
+  if (!acked.has(raw)) return;
+  acked = new Set(acked); acked.delete(raw);
   subs.forEach((f) => f());
 }
 

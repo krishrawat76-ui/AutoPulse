@@ -280,7 +280,7 @@ export class Director {
       }
       return this.state;
     }
-    // at rest: idle motion, and keep following the slot (resize, banner) without a tween
+    // at rest: idle motion, and keep following the slot (resize) without a tween
     if (this.user || this.spec.shot === 'away') return this.state;   // away: hold still, invisible, paused
     const pose = poseFor(this.spec, ctx, this.state);
     const s = this.state;
