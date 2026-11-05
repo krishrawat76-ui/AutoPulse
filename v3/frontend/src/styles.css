@@ -173,7 +173,7 @@ a { color: var(--accent); text-decoration: none; }
 .flash { animation: flash 1s steps(1, end) infinite; }
 @media (prefers-reduced-motion: reduce) { .flash { animation: none; outline: 1px dashed currentColor; } }
 
-/* ---------- shell: icon rail, status bar, alarm banner ---------- */
+/* ---------- shell: icon rail, status bar ---------- */
 .shell { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); grid-template-rows: var(--bar-h) auto minmax(0, 1fr); height: 100%; }
 .rail { grid-row: 1 / span 3; display: flex; flex-direction: column; align-items: center; border-right: 1px solid var(--line); background: var(--bg-1); }
 .rail-logo { height: var(--bar-h); width: 100%; display: grid; place-items: center; border-bottom: 1px solid var(--line); }
@@ -204,13 +204,6 @@ a { color: var(--accent); text-decoration: none; }
 .page-title { font: 400 15px var(--sans); letter-spacing: 0; color: var(--text-1); white-space: nowrap; }
 .statusbar .kv b.car { font: 500 14px var(--sans); color: var(--text-1); }
 
-.banner { grid-column: 2; grid-row: 2; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--c);
-  background: color-mix(in srgb, var(--c) 14%, var(--bg-1)); animation: fade .24s var(--ease); }
-.banner b { font: 600 15px var(--cond); color: var(--text-max); letter-spacing: .02em; }
-.banner .act { color: var(--text-1); font-size: 13px; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.banner b { white-space: nowrap; }
-.banner .ack { flex: none; }
-.banner .ack { margin-left: auto; }
 
 .main { grid-column: 2; grid-row: 3; min-width: 0; min-height: 0; overflow: auto; }
 .content { padding: 16px 20px 24px; }
@@ -321,8 +314,7 @@ table.data td.num, table.data th.num { text-align: right; font-family: var(--mon
 .srow-spark { flex: 1 1 34px; min-height: 16px; max-height: 76px; display: flex; }
 .srow-spark svg { height: 100% !important; }
 /* the stage: label row, the car, footer row — text is never drawn over the car */
-.stage { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 0 18px;
-  background: radial-gradient(ellipse 46% 44% at 50% 58%, color-mix(in srgb, var(--glow, var(--accent)) 7%, transparent), transparent 72%); }
+.stage { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 0 18px; }
 .stage-top, .stage-bottom { flex: none; display: flex; gap: 16px; min-width: 0; }
 .stage-top { align-items: flex-start; }
 .stage-bottom { align-items: flex-end; padding-bottom: 4px; }

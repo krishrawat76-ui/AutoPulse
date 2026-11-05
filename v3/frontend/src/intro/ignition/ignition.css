@@ -102,7 +102,5 @@ html.ign.ign-assemble body { background: var(--bg-0); transition: background-col
 /* painted once while the intro is still (Ignition.jsx, at 'ready'), too faint to see: the assemble's first frame doesn't
    pay for it */
 html.ign.ign-prepaint .shell, html.ign.ign-prepaint .backdrop { opacity: .003 !important; }
-/* the alarm banner keeps its place during the HUD, unseen and unannounced (App.jsx); it alerts at the hand-off */
-.banner.is-held { visibility: hidden; }
 /* the hand-off moves focus to the cockpit's heading (a landmark for screen readers, not a control): no focus ring */
 h1.ck-title[tabindex="-1"]:focus { outline: none; }

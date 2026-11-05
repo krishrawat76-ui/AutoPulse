@@ -50,7 +50,7 @@ export default function LiveDrive() {
         <div className="ld-big"><span className="label">Speed</span><b>{fmt(row.speed_kph)}</b><small>km/h</small></div>
         <div className="ld-big"><span className="label">Engine</span><b>{fmt(row.rpm)}</b><small>rpm</small></div>
         {hint && (
-          // the alarm's name is in the banner and the alert list: the driving tile is only the action, large
+          // the alarm's name is in the notification card and the alert list: the driving tile is only the action, large
           <div className="ld-hint" style={{ '--c': hintTone }}>
             <b>{hint}</b>
           </div>

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { cssVar } from '../theme.js';
 import { Director, homeAz, poseFor } from './director.js';
-import { abortScene, applyLayers, buildCar, clipCar, disposeCar, geometryOf, loadScene, makeFloor, palette, styleCar, xrayUrl } from './carModel.js';
+import { abortScene, applyLayers, buildCar, carLength, clipCar, disposeCar, geometryOf, loadScene, makeFloor, palette, styleCar, xrayUrl } from './carModel.js';
 import { createIntro } from '../intro/introScene.js';
 import { createIgnition } from '../intro/ignition/scene.js';
 import { applyMatch, matchFootprint, poseInCar, poseInWorld } from '../intro/ignition/footprint.js';
@@ -63,7 +63,10 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
   // fog fades lines with depth (alpha, not tint); the floor follows the theme
   useEffect(() => {
     scene.fog = new THREE.Fog(cssVar('--car-fog') || '#000', 6, 14);
-    const f = makeFloor(palette());
+    const f = makeFloor(palette(), theme);
+    const here = cars.current[cars.current.length - 1];
+    if (here) f.fitTo(carLength(here.geo));            // the theme changed under a car: the new floor is fitted to it at once
+    f.mood(store.mood ?? 'ok');
     scene.add(f.group);
     floor.current = f;
     return () => { scene.remove(f.group); f.dispose(); scene.fog = null; };
@@ -101,6 +104,8 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
       const list = cars.current;
       const cur = list[list.length - 1];
       const entry = { built, geo: geometryOf(built), type, alpha: 1, target: 1 };
+      floor.current?.fitTo(carLength(entry.geo));      // the grid and the pool are sized in car lengths
+      store.carGeo = entry.geo;                         // debug / e2e: the paired car's box, forward and side
       if (cur && cur.type === type) {              // the same car again (should not happen): swap in place
         disposeCar(cur.built);
         list[list.length - 1] = entry;
@@ -212,7 +217,11 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     for (let i = list.length - 2; i >= 0; i--) {
       if (list[i].alpha <= 0) { disposeCar(list[i].built); list.splice(i, 1); }
     }
-    if (floor.current) floor.current.set((s ? (1 - 0.75 * s.xray) * s.opacity : 0) * (cur?.alpha ?? 0));
+    if (floor.current) {
+      floor.current.mood(store.mood ?? 'ok');            // the car's health tints the floor pool (eases over ~600 ms)
+      if (floor.current.tick(dt)) fading = true;
+      floor.current.set((s ? (1 - 0.75 * s.xray) * s.opacity : 0) * (cur?.alpha ?? 0));
+    }
 
     writePins(store, cur, s, camera, tmp, W, H);
     writeBackdrop(store, director, ctx);
