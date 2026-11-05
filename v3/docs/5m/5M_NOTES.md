@@ -201,3 +201,82 @@ cause is the card's own animation code, not the refraction filter being rebuilt.
 after step 2.
 
 Checks: `npm test` 237 pass (2 new director tests: the idle stop and hold), `npm run build` clean.
+
+## Step 3: glass and the progressive blur (§1a–1b)
+
+### What step 2 left, and why
+With the stage resting, Cockpit idle still held the GPU at ~53 %, and it was the same with no stage at all. A trace
+showed Chrome drawing only ~1 frame a second: the 1 Hz live data. Each of those frames re-ran about 5 full-window blur
+passes, and that alone kept the GPU over 50 %.
+
+| Cockpit at rest, no car | Chrome frames/s | blur passes/s | GPU | WindowServer CPU |
+|---|---|---|---|---|
+| with glass | 1.1 | 5.6 | 56–65 % | 1.8 % |
+| `noglass` | 1.1 | 0 | 12 % | 2.0 % |
+
+In Chrome, any change inside or under an element with `backdrop-filter` re-runs its blur. Every card shows live
+numbers, so every card re-blurred every second. Nothing animated: the cost was the steady glass itself.
+
+### What changed
+- **Baked frost** (`glass.css`): the same tint, edge light and shadow, with **no `backdrop-filter`**, on:
+  - the cards, the rail and the doorway;
+  - the small controls: pills, buttons, tab rows, chips, and the library's `.lg-glass` tab rows and buttons;
+  - the floating things: popovers, tooltips, drawers, the island card, the connection notice. Those are 86 % opaque, so
+    a blur under them didn't show anyway.
+
+  The page behind the cards is a smooth gradient, where a blur barely shows. The chips over the car get a denser tint
+  (`--g-tint-chip`), because the car's lines are no longer blurred behind them.
+- **Real blur is left only on the two surfaces that float over the page for a moment:** the notification card and the
+  assistant drawer. These are also the only ones that refract: `Refractor` handles exactly these two, at most 2. Before,
+  every card of at least 160 × 120 refracted, with no limit.
+  - `Refractor` no longer rescans on scroll and no longer measures every card.
+  - It also stops for the older intro (`html.intro-running`), not only the ignition intro.
+- **`--g-blur` 22 → 16 px.** **TopBlur: 6 layers → 2** (12 px over the top band, 3 px fading out below it).
+- **`prefers-reduced-transparency`** gets solid glass: nothing blurs or bends, and that includes the card, the drawer
+  and the bar.
+- **Crops (before on the left, camera pinned):**
+  - `5m-step3-overview-dark.jpg`, `5m-step3-overview-light.jpg`, `5m-step3-signatures-dark.jpg`,
+    `5m-step3-signatures-light.jpg`;
+  - `5m-step3-bar-notify-signatures-{dark,light}.jpg`: the lab scrolled 260 px under the bar, with an alarm's card open.
+  - The cards, chips, tab rows and bar read the same.
+  - In both builds the before shot was taken before the card had appeared, so the card itself has no before to compare.
+
+### Numbers (battery)
+Raw numbers are in `measure/step3/`; the Cockpit runs after the chip fix are in `measure/step3b/`.
+
+| Scenario | Baseline | Step 2 | **Step 3** |
+|---|---|---|---|
+| **Cockpit idle**: fps / p95 | 49.4 / 33.4 | 59.7 / 17.4 | **60.0 / 18.2** |
+| … CPU page + GPU process | 40 + 56 | 7.7 + 6.2 | **5.5 + 2.3** |
+| … GPU util (idle ~6 %) | 99 % | 53 % | **8–19 %** across the Cockpit runs with the stage (run-to-run noise ±5) |
+| **Cockpit, no stage**: GPU util (target ≤ 25 %) | 53 % | 54–60 % | **9 %** (`noglass`: 6 %) |
+| **Signature lab idle**: CPU page + GPU process | 48 + 71 | 16 + 17 | **8.9 + 6.5** |
+| … GPU util | 99 % | 65 % | **24 %** |
+| Turntable turning (30 fps): CPU / GPU util | (40 + 56 / 99 %) | 24 + 33 / 85 % | 24 + 25 / 71 % |
+| Signature lab, knock (fault pulse at 30 fps) | 41 + 63, GPU 99 % | 28 + 40, 74 % | 26 + 22, 69 % |
+| Notification animating: fps, lowest 1 s | 48.4, 36 | 54.4, 48 | **60.0, 60** |
+| … CPU / GPU util | 42 + 59 / 99 % | 36 + 46 / 82 % | 25 + 25 / 70 % |
+| Elements with backdrop-filter on screen (Cockpit) | 32 (5 refracting) | 32 (5) | **2** (the bar's layers) |
+
+**Long tasks (> 50 ms), as asked:**
+
+| Scenario | Baseline | Step 2 | **Step 3** |
+|---|---|---|---|
+| Notification animating (15 s) | 5, max 224 ms | 4, max 112 ms | **0** |
+| Knock arriving | 1, 202 ms | 0 | **0** |
+
+**The refraction rebuild is ruled out** as the cause (step 2: `refract=off` left the notification's 4 long tasks as
+they were). The freezes went away with the baked glass. The exact mechanism isn't isolated; the likeliest is the
+main-thread paint and commit work for the 30-odd blurred layers on every frame of the card's animation.
+
+**The intro, against the 50 fps target:** 53.3 fps average, **lowest 1-second average 32 fps**. Baseline 24, step 2 31.
+Still 5 long tasks (max 177 ms). It doesn't meet the target yet. Memory 5 s after the hand-off: 112 geometries,
+3 textures, 7 programs.
+
+**Also found:** `?glass=solid` (the WebKit fallback) now costs *more* GPU than the baked frost: 36–46 % against
+8–19 %. Its sheen and SVG-noise images on every card are re-drawn with each 1 Hz update. This matters for Safari. It
+goes on the step-5 list, along with the pins drawing above the notification card (a stacking bug that predates 5M:
+`.car-pins` at z 2 sits above the whole `.shell` at z 1).
+
+Checks: `npm test` 238 pass (the refraction test rewritten for the 2-surface cap; a new test for the baked glass),
+`npm run build` clean.
