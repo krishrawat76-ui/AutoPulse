@@ -1,6 +1,6 @@
 // Spec 5B §A2: kill switches for bisecting rendering artefacts (dev builds, or any build with ?debug). Each URL flag
 // removes one suspect; debug.css holds the overrides, keyed on html.dbg-<flag>.
-//   ?noglass   every backdrop-filter        ?noblobs  the garage light (the colour blobs are gone)
+//   ?noglass   every backdrop-filter        ?noblobs  the garage light and the grain (the colour blobs are gone)
 //   ?nofilter  every CSS filter             ?nocanvas the 3-D stage canvas (display: none)
 //   ?always    the stage renders every frame and never hides its canvas
 //   ?nopins    the 3-D pins, leader lines and label chips

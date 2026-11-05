@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { useNavTarget } from '../assistant/nav.js';
 import { useApi } from '../api.js';
+import Pending from '../components/Pending.jsx';
 import LineChart from '../components/charts/LineChart.jsx';
 import { HBars } from '../components/charts/Bars.jsx';
 import { useSize } from '../components/charts/useWidth.js';
@@ -49,8 +50,9 @@ function Num({ label, value, unit, sub }) {
 }
 
 function Baseline() {
-  const { data } = useApi('/baseline');
-  if (!data) return <div className="muted">Simulating 8 months of one car…</div>;
+  const req = useApi('/baseline');
+  const { data } = req;
+  if (!data) return <Pending req={req}>Simulating 8 months of one car…</Pending>;
   const band = [{ x0: data.fault_day, x1: 239, label: 'valve wear begins', tip: 'valve wear under way' }];
   const chart = (ctx, title) => {
     const c = data.contexts[ctx];
@@ -86,8 +88,9 @@ function Baseline() {
 }
 
 function Wear() {
-  const { data } = useApi('/wear');
-  if (!data) return <div className="muted">Loading…</div>;
+  const req = useApi('/wear');
+  const { data } = req;
+  if (!data) return <Pending req={req}>Loading the wear forecast…</Pending>;
   const b = data.battery;
   return (
     <div className="ins-wear">

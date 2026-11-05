@@ -790,3 +790,21 @@ pre.vib-code { font: 12px var(--mono); background: var(--surface-2); border-radi
   outline: 1px solid color-mix(in srgb, var(--pin, var(--text-2)) 30%, transparent); outline-offset: 7px; }
 .s-info { --pin: var(--p4); } .s-warning { --pin: var(--p2); } .s-critical { --pin: var(--p1); }
 .car-leaders path.s-info { color: var(--p4); } .car-leaders path.s-warning { color: var(--p2); } .car-leaders path.s-critical { color: var(--p1); }
+
+/* 5K: the live data is cut off (components/ConnectionNotice.jsx). Bottom centre, so the alarm banner stays readable; the
+   live screens' readings dim so frozen values never pass for live ones (Insights and Evidence are not live: untouched). */
+.conn-notice { position: fixed; left: calc(50% + var(--rail-w) / 2); bottom: 72px; transform: translateX(-50%); z-index: 45;
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 18px; max-width: min(560px, calc(100vw - var(--rail-w) - 32px));
+  color: var(--text-1); box-shadow: 0 10px 30px var(--shadow); }
+.conn-notice > svg { color: var(--p2); flex: none; }
+.conn-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.conn-text b { font-weight: 500; color: var(--text-max); }
+.conn-notice .btn { flex: none; }
+:root.is-offline:is([data-page="overview"], [data-page="check"], [data-page="drive"], [data-page="signatures"]) .content .page { opacity: .5; transition: opacity .3s ease; }
+@media (prefers-reduced-motion: reduce) { .conn-notice .spin { animation: none; } }
+/* 5K: loading and failed states (components/Pending.jsx) */
+.pending { display: flex; align-items: center; gap: 8px; color: var(--text-dim); padding: 4px 0; }
+.pending.is-error { flex-direction: column; align-items: flex-start; gap: 6px; max-width: 520px; padding: 16px 18px; border-radius: 18px; color: var(--text-1); }
+.pending.is-error b { font-weight: 500; color: var(--text-max); }
+.pending.is-error .btn { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .pending .spin { animation: none; } }

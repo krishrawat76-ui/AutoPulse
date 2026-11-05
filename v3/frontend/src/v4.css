@@ -101,6 +101,12 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 /* 5I: the three ambient colour blobs are gone (no radial colour gradients behind the cards). The page is its own colour
    (body, --bg-0); the car's floor pool and grid are part of the 3-D stage. */
 .backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+/* the page's grain (from 5K): one tiled image, no blend mode and no filter (5B: cheap in WebKit); on every page, with or without the car */
+.backdrop { --grain-a: .5;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+:root[data-theme="light"] .backdrop { --grain-a: .6;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2  0 0 0 0 .16  0 0 0 0 .1  0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.bd-grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 180px 180px; opacity: var(--grain-a); }
 .bd-garage { position: absolute; inset: 0; display: none; }
 :root:not([data-theme="light"]) .bd-garage { display: block; }
 /* the strip light, its cable, its cone and the pool and spill under the car hang from the top of the page as one piece: they
