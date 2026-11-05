@@ -12,6 +12,7 @@ import { Classification, hz, hzTick, num } from './VibrationAnalysis.jsx';
 import { initialStream, reduceStream } from '../vibStreamState.js';
 import { connectVibration, vibrationUrl } from '../vibSocket.js';
 import { Caption } from '../components/details.jsx';
+import { GButton } from '../components/glass/Glass.jsx';
 
 const COLORS = { accel_x: 'var(--s1)', accel_y: 'var(--s2)', accel_z: 'var(--s3)', vibration: 'var(--s1)' };
 const DEFAULTS = { fault: 'healthy', severity: 0.8, rpm: 1500, condition: 'warm', fs: 4000, speed: 1, window_s: 4, seed: 0, envelope: false };
@@ -66,11 +67,11 @@ export default function VibrationLive({ source = 'simulator' }) {
           <span className="chip" style={{ height: 'auto', padding: '2px 10px' }}>{connected ? STATUS_TEXT[st] : 'Connecting to API…'}</span>
           <span className="note">{state ? `elapsed ${state.elapsed_s.toFixed(1)} s · ${state.samples.toLocaleString()} samples` : ''}</span>
           <span className="spacer" />
-          <button className="btn primary" disabled={!connected || active} onClick={start}><Play size={14} />{st === 'stopped' ? 'Start new run' : 'Start'}</button>
-          <button className="btn" disabled={!running} onClick={() => send({ cmd: 'pause' })}><Pause size={14} />Pause</button>
-          <button className="btn" disabled={!paused} onClick={() => send({ cmd: 'resume' })}><Play size={14} />Resume</button>
-          <button className="btn" disabled={!active} onClick={() => send({ cmd: 'stop' })}><Square size={14} />Stop</button>
-          <button className="btn ghost" disabled={!connected || st === 'idle'} onClick={() => send({ cmd: 'reset' })}><RotateCcw size={14} />Reset</button>
+          <GButton variant="filled" disabled={!connected || active} onClick={start}><Play size={14} />{st === 'stopped' ? 'Start new run' : 'Start'}</GButton>
+          <GButton variant="glass" disabled={!running} onClick={() => send({ cmd: 'pause' })}><Pause size={14} />Pause</GButton>
+          <GButton variant="glass" disabled={!paused} onClick={() => send({ cmd: 'resume' })}><Play size={14} />Resume</GButton>
+          <GButton variant="glass" disabled={!active} onClick={() => send({ cmd: 'stop' })}><Square size={14} />Stop</GButton>
+          <GButton variant="clear" disabled={!connected || st === 'idle'} onClick={() => send({ cmd: 'reset' })}><RotateCcw size={14} />Reset</GButton>
         </div>
         {!isVehicle && (
           <div className="vib-form">

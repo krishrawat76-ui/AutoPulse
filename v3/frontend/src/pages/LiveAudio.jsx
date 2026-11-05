@@ -10,6 +10,7 @@ import { Status } from '../components/ui.jsx';
 import { RingBuffer, level, pushBounded } from '../liveaudio/buffer.js';
 import { MicCapture } from '../liveaudio/mic.js';
 import { LiveAnalyzer, fetchLiveStatus } from '../liveaudio/analyzer.js';
+import { GButton } from '../components/glass/Glass.jsx';
 
 const HISTORY_MAX = 20;
 const BUFFER_S = 4; // rolling buffer: the analysis window plus headroom for the waveform view
@@ -127,11 +128,11 @@ export default function LiveAudio({ autoStart = false }) {
         <div className="panel panel-pad">
           <div className="row" style={{ flexWrap: 'wrap', gap: 14 }}>
             {!active ? (
-              <button className="btn primary" onClick={start} disabled={mic.state === 'requesting'}>
+              <GButton variant="filled" onClick={start} disabled={mic.state === 'requesting'}>
                 <Mic size={16} />Listen
-              </button>
+              </GButton>
             ) : (
-              <button className="btn" onClick={stop}><MicOff size={16} />Stop microphone</button>
+              <GButton variant="glass" onClick={stop}><MicOff size={16} />Stop microphone</GButton>
             )}
             <span className={`status ${active ? 'ok' : mic.state === 'error' ? 'critical' : 'pending'}`}>
               <span className={`la-dot ${active ? 'on' : ''}`} />{MIC_WORD[mic.state]}

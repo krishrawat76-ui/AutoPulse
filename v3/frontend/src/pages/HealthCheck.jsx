@@ -6,6 +6,7 @@ import { Ring, Status, StatusIcon, UnsureBanner } from '../components/ui.jsx';
 import { displaySystems, ladder, modelsOf } from '../copy/ladder.js';
 import { carName } from '../cars.js';
 import { useLive } from '../live.jsx';
+import { GButton } from '../components/glass/Glass.jsx';
 
 // What each check reads and how, so a click explains the verdict (shown under the list).
 const EXPLAIN = {
@@ -73,7 +74,7 @@ export default function HealthCheck() {
               <div className="kpi-label">Health score {revealed && <span className="live-tag">live</span>}</div>
               <div style={{ fontSize: 20, fontWeight: 600, margin: '4px 0 2px' }}>{revealed ? L.headline : 'Scanning…'}</div>
               <div className="note" style={{ marginBottom: 8 }}>{revealed ? L.note : ' '}</div>
-              <button className="btn" onClick={run}>{revealed ? <RotateCcw size={15} /> : <Play size={15} />}{revealed ? 'Scan again' : 'Scanning'}</button>
+              <GButton variant="glass" onClick={run}>{revealed ? <RotateCcw size={15} /> : <Play size={15} />}{revealed ? 'Scan again' : 'Scanning'}</GButton>
             </div>
           </div>
         </div>

@@ -5,7 +5,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Link2, Wrench } from 'lucide-react';
 import { RANGES, Sparkline, outside, prio, prioColor } from '../components/hmi.jsx';
-import { Tabs } from '../components/ui.jsx';
+
 import { Hint, Term } from '../components/Term.jsx';
 import { glossaryText } from '../copy/glossary.js';
 import BarPills from '../components/BarPills.jsx';
@@ -18,6 +18,7 @@ import Recorder from './lab/Recorder.jsx';
 import { useSize } from '../components/charts/useWidth.js';
 import { agreeText, displaySystems, displayZones, ladder, modelsOf, recognitionName } from '../copy/ladder.js';
 import { CarPins, useCarShot } from '../stage/stage.jsx';
+import { GlassTabs } from '../components/glass/Glass.jsx';
 
 const SIG_VIEWS = [['time', 'Waveform'], ['spectrum', 'Spectrum'], ['spectrogram', 'Spectrogram'], ['orders', 'Orders'], ['crank', 'Crank']];
 // each view's one-line caption is its glossary hover (the same words as the Signature lab's Signals)
@@ -264,7 +265,7 @@ export default function Overview() {
 
       {/* BELOW THE CAR: the live signature */}
       <section className="ck-sig glass tl" style={{ '--i': 3 }} data-spot="signature">
-        <div className="head"><h2>Engine signature</h2><Tabs value={view} onChange={setView} items={SIG_VIEWS} /></div>
+        <div className="head"><h2>Engine signature</h2><GlassTabs inline value={view} onChange={setView} items={SIG_VIEWS} /></div>
         <div className="sig-body" ref={sigBody} style={{ flex: 1, minHeight: 0, display: 'flex', paddingTop: 6 }}>
           {sig ? (sigH > 60 && <div style={{ flex: 1, minWidth: 0 }}><Plot view={view} d={sig} height={sigH} firing /></div>)
             : <p className="note muted" style={{ margin: 'auto' }}>Start the engine on the vehicle laptop to see its signature.</p>}

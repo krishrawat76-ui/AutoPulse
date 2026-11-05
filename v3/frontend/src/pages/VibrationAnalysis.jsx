@@ -6,8 +6,9 @@ import { analyzeVibration } from '../api.js';
 import LineChart from '../components/charts/LineChart.jsx';
 import Heatmap from '../components/charts/Heatmap.jsx';
 import { HBars } from '../components/charts/Bars.jsx';
-import { Stat, Status, Tabs } from '../components/ui.jsx';
+import { Stat, Status } from '../components/ui.jsx';
 import { Caption } from '../components/details.jsx';
+import { GButton, GlassTabs } from '../components/glass/Glass.jsx';
 
 const TIME_COLS = ['timestamp', 'time', 't', 'time_s', 'timestamp_s', 'seconds', 'time_ms'];
 const AXIS_GUESS = /^(accel_[xyz]|acc_[xyz]|a[xyz]|accelerometer_[xyz]|a_[xyz])$/i;
@@ -74,7 +75,7 @@ export default function CsvAnalysis() {
               <FileUp size={15} />Choose CSV
               <input type="file" accept=".csv,text/csv" hidden onChange={(e) => pick(e.target.files[0] || null)} />
             </label>
-            <button type="button" className="btn ghost" onClick={useSample}>Use synthetic sample</button>
+            <GButton variant="clear"  onClick={useSample}>Use synthetic sample</GButton>
             <span className="note">{file ? `${file.name} · ${size(file.size)}` : 'No file selected'}</span>
           </div>
           <Caption id="vib.csv" title="CSV format" short="A header row, then accel_x, accel_y, accel_z. Max 25 MB."
@@ -126,9 +127,9 @@ export default function CsvAnalysis() {
         </label>
         <label className="vib-axes"><input type="checkbox" checked={f.envelope} onChange={set('envelope')} />Compute envelope spectrum (upper half of the band)</label>
         <div className="row">
-          <button className="btn primary" type="submit" disabled={busy || !file}>
+          <GButton variant="filled" type="submit" disabled={busy || !file}>
             {busy ? <><LoaderCircle size={15} className="spin" />Analysing…</> : 'Analyse recording'}
-          </button>
+          </GButton>
           <span className="note">CSV upload analyses recorded data; it is not a live sensor connection.</span>
         </div>
         {error && <div className="vib-error" role="alert">{error}</div>}
@@ -175,7 +176,7 @@ function Results({ res }) {
       <div className="grid2 vib-grid" style={{ gridTemplateColumns: '1.6fr 1fr', alignItems: 'start' }}>
         <div className="panel panel-pad">
           <div className="row" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
-            <Tabs items={views} value={view} onChange={setView} />
+            <GlassTabs inline items={views} value={view} onChange={setView} />
             <span className="spacer" />
             {chans.length > 1 && (
               <select aria-label="Axis" style={{ width: 'auto' }} value={ch} onChange={(e) => setCh(e.target.value)}>
@@ -215,8 +216,8 @@ function Results({ res }) {
             <HBars items={feats.bands.map((b) => ({ label: `${hz(b.lo_hz)}–${hz(b.hi_hz)} Hz`, value: b.fraction ?? 0 }))}
               fmt={(v) => `${(v * 100).toFixed(1)}%`} />
             <div className="row" style={{ marginTop: 14 }}>
-              <button className="btn" type="button" onClick={() => download(`${rec.filename}.features.json`, JSON.stringify(summary(res), null, 2), 'application/json')}><Download size={14} />JSON</button>
-              <button className="btn" type="button" onClick={() => download(`${rec.filename}.features.csv`, featuresCsv(res), 'text/csv')}><Download size={14} />CSV</button>
+              <GButton variant="glass" onClick={() => download(`${rec.filename}.features.json`, JSON.stringify(summary(res), null, 2), 'application/json')}><Download size={14} />JSON</GButton>
+              <GButton variant="glass" onClick={() => download(`${rec.filename}.features.csv`, featuresCsv(res), 'text/csv')}><Download size={14} />CSV</GButton>
             </div>
           </div>
         </div>
