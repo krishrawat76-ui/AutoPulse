@@ -40,10 +40,12 @@ try {
 
   await ask('Acknowledge it.');
   await page.waitForSelector('.agent-confirm');
-  assert.equal(await page.$$eval('.banner .ack-state', (b) => b.length), 0, 'nothing acknowledged before the click');
+  const badge = () => page.$$eval('.bell-badge', (b) => b.map((x) => x.textContent).join(''));
+  assert.equal(await badge(), '1', 'nothing acknowledged before the click (the bell still counts the alarm)');
   await shot('3-confirm');
   await page.click('.agent-confirm .agent-btn.primary');
-  assert.equal(await page.$$eval('.banner .ack-state', (b) => b.length), 1, 'the click acknowledges');
+  await page.waitForTimeout(100);
+  assert.equal(await badge(), '', 'the click acknowledges (it drops out of the bell)');
   assert.ok((await page.$$eval('.agent-receipt', (r) => r.map((x) => x.textContent))).includes('Acknowledged: Puncture · front-left tyre'));
 
   await page.fill('.agent-input textarea', 'Is it safe to keep driving?');
