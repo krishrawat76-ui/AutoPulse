@@ -1,7 +1,7 @@
 // Printable vehicle health report (Parth's, from the single-laptop app, moved onto the live feed): one sheet
 // that pulls the subsystem scan, the drive telemetry of this session, the engine-signature vote and component
 // wear together. Opens as a preview; Print (or Save as PDF) prints only the sheet.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Moon, Printer, Sun, X } from 'lucide-react';
 import { useApi } from '../api.js';
@@ -150,18 +150,23 @@ export default function Report({ onClose }) {
   const [paper, setPaper] = useState(() => new URLSearchParams(window.location.search).get('paper') || (theme === 'light' ? 'light' : 'dark'));
   const [now] = useState(() => new Date());
 
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
+  const closeRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {                                       // 5K a11y: focus moves into the preview and back to where it was
+    const prev = document.activeElement;
+    closeRef.current?.focus();
+    const onKey = (e) => e.key === 'Escape' && onCloseRef.current();
     window.addEventListener('keydown', onKey);
     document.body.classList.add('rp-open');
-    return () => { window.removeEventListener('keydown', onKey); document.body.classList.remove('rp-open'); };
-  }, [onClose]);
+    return () => { window.removeEventListener('keydown', onKey); document.body.classList.remove('rp-open'); prev?.focus?.(); };
+  }, []);
 
   const rows = history.filter((r) => r.ignition !== false);
   const ready = latest && rows.length > 1 && wear.data;
 
   return createPortal(
-    <div className="report-root" data-paper={paper}>
+    <div className="report-root" data-paper={paper} role="dialog" aria-modal="true" aria-label="Health report preview">
       <div className="rp-toolbar">
         <div className="rp-toolbar-title">Report preview</div>
         <div className="spacer" />
@@ -169,7 +174,7 @@ export default function Report({ onClose }) {
           {paper === 'dark' ? <Sun size={15} /> : <Moon size={15} />}{paper === 'dark' ? 'Ink saver' : 'Dark sheet'}
         </button>
         <button className="btn primary" onClick={() => window.print()} disabled={!ready}><Printer size={15} />Print / Save PDF</button>
-        <button className="btn ghost" onClick={onClose} aria-label="Close report"><X size={16} /></button>
+        <button ref={closeRef} className="btn ghost" onClick={onClose} aria-label="Close report"><X size={16} aria-hidden /></button>
       </div>
       {wear.error ? <div className="rp-wait">Could not build the report: {String(wear.error.message || wear.error)}</div>
         : !latest ? <div className="rp-wait">Connect a vehicle first: the report is built from its live data.</div>
@@ -430,7 +435,7 @@ function Sheet({ latest, rows, events, wr, now }) {
               return (
                 <div key={c.id} className="rp-wear-row">
                   <span>{c.name}</span>
-                  <span className="rp-cells" aria-label={`${Math.round(c.health)}%`}>
+                  <span className="rp-cells" role="img" aria-label={`${Math.round(c.health)}%`}>
                     {[...Array(20).keys()].map((i) => <i key={i} style={i < Math.round(c.health / 5) ? { background: COL[ws] } : null} />)}
                   </span>
                   <span className="mono rp-wear-num">{Math.round(c.health)}%</span>

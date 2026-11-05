@@ -52,6 +52,16 @@ export default function PairDrawer({ onClose }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(link.state === 'error' ? link.error : null);
   const codeRef = useRef(null);
+  const closeRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;                            // a new function every render: read it, don't depend on it
+  useEffect(() => {                                        // 5K a11y: a modal dialog: focus moves in, Escape closes, focus goes back
+    const prev = document.activeElement;
+    closeRef.current?.focus();
+    const onKey = (e) => e.key === 'Escape' && onCloseRef.current();
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); prev?.focus?.(); };
+  }, []);
 
   useEffect(() => { if (!connectedNow) setPicking(true); }, [connectedNow]);
 
@@ -111,14 +121,14 @@ export default function PairDrawer({ onClose }) {
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <aside className="drawer vl" role="dialog" aria-label="Vehicle link">
+      <div className="drawer vl" role="dialog" aria-modal="true" aria-label="Vehicle link">
         <div className="row">
           <div>
             <div className="eyebrow accent">Vehicle link</div>
             <div className="vl-h">{picking ? 'Connect to a vehicle' : 'Vehicle connected'}</div>
           </div>
           <div className="spacer" />
-          <button className="btn ghost" onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <button ref={closeRef} className="btn ghost" onClick={onClose} aria-label="Close the vehicle link"><X size={16} aria-hidden /></button>
         </div>
 
         {!picking ? (
@@ -199,7 +209,7 @@ export default function PairDrawer({ onClose }) {
             </details>
           </form>
         )}
-      </aside>
+      </div>
     </>
   );
 }

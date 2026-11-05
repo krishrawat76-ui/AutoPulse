@@ -71,7 +71,7 @@ export function AlertCard({ a, compact = false }) {
   return (
     <div className={`alert fade-in ${compact ? 'compact' : ''}`} style={{ '--c': `var(${SEV_VAR[status]})` }}>
       <Status status={status} />
-      <h4>{a.title}</h4>
+      <h3>{a.title}</h3>
       {!compact && <p>{a.detail ?? a.message}</p>}
       {actions?.length > 0 && <ul>{actions.map((x) => <li key={x}>{x}</li>)}</ul>}
       {a.maps_url && <a className="maps" href={a.maps_url} target="_blank" rel="noreferrer"><MapPin size={13} />Nearest help on maps</a>}
