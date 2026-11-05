@@ -156,27 +156,47 @@ Dev: `window.__notify(severity, title, action)` injects an alarm (a higher sever
 
 `AlarmShape` (`components/hmi.jsx`) draws shape + number (`--on-alarm` text colour). Health colour is used on dots, rings, the alarm card and the faulty part only. Contrast (computed on `#151311`, on solid wine `#4B262F`): red 6.5:1 / 4.6:1, amber 9.8:1 / 6.8:1.
 
-## 9. Liquid Glass controls (Signature lab)
+## 9. Liquid Glass (the whole app)
 
 Library: **https://github.com/zakisheriff/Liquid-Glass**, npm `@zakisheriff/liquid-glass` (`^0.3.10`). It bends the backdrop with an SVG filter inside `backdrop-filter`, which only **Chromium** runs.
-`lib/refraction.js` exports `REFRACTS` = Chromium/Edge, not iOS Chrome/Firefox, `GLASS_MODE === 'frosted'`, not `?noglass`. `pages/lab/Glass.jsx` is the only wrapper; everywhere else the lab renders its own `.btn` / `.tabs` / `.car-chip` with the **same props**, so a screen written against the wrapper works in every browser.
-`?glass=solid` or `?noglass` turn the refraction off in Chromium too.
+Since `release-final` the glass is **app-wide**: every tab and the shell use it, with no lab-only gate.
 
-Used: `GlassButton` (`variant` `filled` = the blue accent, `clear`, `glass`; `size` `sm`) as **`GButton`**; `GlassSegmented` (`size="sm"`) as **`GlassTabs`** (the lab's tab rows, centred in their card); `GlassCard` (`variant="clear"`, `radius="999px"`, `intensity={6}`) as **`GChip`**
-(the sensor chips over the car; the pins measure the chip's element). Available in the library but unused: `GlassInput`, `GlassSheet`, `GlassSlider`, `GlassSwitch`, the menu. The library's stylesheet is imported once in `Glass.jsx`.
-Glass is used in the lab only; shared components keep their plain look. Keep any `position` rule on a chip's children below the library's layers (`.lg-glass.g-chip > * { position: relative; z-index: 1 }` in `lab.css`).
+**One set of tokens: `src/glass.css`.** It is the only place glass values live, and `tests/glass.test.js` fails if another stylesheet defines them. The older names (`--glass`, `--edge`, `--hi`, `--drop`, `--soft`, `--softEdge`) point at these tokens. The library's `--lg-*` variables are mapped onto them at `:root`, which is where 5L's toned-down white now lives, for every control.
 
-**White glow is toned down** (end of `pages/lab/lab.css`, scoped to `.lab`, so a control outside the lab keeps the library's look). The library's glow has three parts, each a variable it reads:
+| token | dark | light | used for |
+|---|---|---|---|
+| `--g-tint` | rgba(21,19,17,.62) | rgba(255,253,248,.55) | surfaces: cards, rail, doorway |
+| `--g-tint-chart` | rgba(19,17,15,.76) | rgba(255,253,248,.80) | cards holding a chart (crisper lines) |
+| `--g-tint-frost` | rgba(18,16,14,.38) | rgba(255,255,255,.62) | pills, buttons, tab rows, chips |
+| `--g-tint-pop` | rgba(26,24,22,.86) | rgba(255,253,248,.92) | popovers, hover cards, tooltips, drawers |
+| `--g-blur` / `--g-blur-sm` / `--g-sat` | 22px / 12px / 140% | same | backdrop blur and saturation |
+| `--g-edge`, `--g-hi`, `--g-shadow`, `--g-radius` (22) / `-md` (14) / `-sm` (10) | | | edge line, top highlight, drop, corners |
 
-| | library (dark) | ours |
-|---|---|---|
-| rim highlight `--lg-rim-opacity` (bright edge ring) | 0.62 | **0.30** |
-| pointer glow `--lg-glow` on hover/press | 0.16 (filled buttons 0.24) | **0.07** (filled **0.10**) |
-| inset edge `--lg-edge` | 0.09 | **0.05** |
-| tab control's selection lens `--lg-selection-lens-fill` / `-edge` | 0.09 / 0.25 | **0.05 / 0.12** |
+Every text token keeps **4.5:1** on every tint in both themes. The test (`tests/contrast.test.js`) checks it over the page, the strongest tint, the 5K gradient's brightest band and the floor pool.
 
-Light theme (the library is whiter there): rim 1.0 → **0.55**, glow 0.55 → **0.28** (filled **0.16**). Refraction, blur, shapes and the filled blue are untouched. Chips ignore these (the library's "host" card draws fill, tint and rim as one layer); they were already faint.
-**When using Liquid Glass elsewhere:** put the same variable block on that screen's container, keep the buttons on a surface that is not itself filtered, and test over both themes.
+**Components: `components/glass/Glass.jsx`.** `pages/lab/Glass.jsx` re-exports them.
+
+- **`GlassTabs`** is the library's `GlassSegmented`. It centres in its card; with `inline` it sits at its own width in page headers. Segments are equal width because the lens slides by index.
+- **`GButton`** is plain frosted glass (`.btn` on the tokens). `refract` gives the library's refracting `GlassButton`. Only the main actions use it: **Acknowledge** (notification card, lab diagnosis). The ignition **Start** button and the landing's **Launch dashboard** refract too, through `useRefract` (`landing/glass.ts` on the landing).
+- **`GChip`** is frosted.
+- **`GlassSurface`** is a large glass card that refracts.
+- **`<Refractor />`** is mounted once in the shell. It gives refraction to the large surfaces on screen: `.main .panel`, `.main .glass`, `.rail`, `.doorway`, the notification card's `.nt-bg`, and the assistant drawer `.agent`.
+  - Smaller than 160×120 px: no refraction.
+  - Scrolled off screen: no refraction; the surface keeps its frosted glass.
+  - While the ignition intro plays: no refraction at all.
+  - The blur runs before the bend, so text behind glass never shows sharp. The card and the drawer re-bake when their morph settles.
+  - The library's rim image is not used, because it would replace the surfaces' own backgrounds.
+
+**Gate.** `lib/refraction.js` `REFRACTS` = Chromium/Edge (not iOS Chrome/Firefox), `GLASS_MODE === 'frosted'`, not `?noglass`, not `?refract=off`. Elsewhere everything is the same frosted glass. WebKit and `?glass=solid` get the solid fallback (`html.glass-solid` in `v4.css`). Use `?refract=off` to compare frame rates.
+
+**Where:**
+- Cards on every tab, including Insights' sections.
+- Tab rows and buttons on every page.
+- The shell:
+  - the rail refracts
+  - the top bar stays the 5C progressive blur, with frosted pills and island pop-ups on it
+  - tooltips, hover cards, popovers, the pairing and details drawers, the connection notice and the demo bar are pop-up glass
+  - the notification card and the assistant drawer refract
 
 ## 10. Controls
 
