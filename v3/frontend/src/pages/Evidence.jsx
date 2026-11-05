@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { sentence } from '../copy/sentence.js';
 import { useApi } from '../api.js';
+import Pending from '../components/Pending.jsx';
 import { SourceTag, Stat, Tabs } from '../components/ui.jsx';
 import LineChart from '../components/charts/LineChart.jsx';
 import Heatmap from '../components/charts/Heatmap.jsx';
@@ -30,8 +31,9 @@ function Section({ id, title, kind, tagLabel, sub, note, children }) {
 }
 
 export default function Evidence() {
-  const { data } = useApi('/results');
-  if (!data) return <div className="muted">Loading results…</div>;
+  const req = useApi('/results');
+  const { data } = req;
+  if (!data) return <Pending req={req}>Loading results…</Pending>;
   const r = data.real;
   return (
     <div className="stack tl-auto" style={{ gap: 28 }} data-spot="evidence-panel">

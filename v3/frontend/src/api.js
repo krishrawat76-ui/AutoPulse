@@ -28,22 +28,31 @@ export async function classifyAudio(blob, name = 'clip.wav') {
   return body;
 }
 
-/** useApi('/startup', scenario) -> { data, loading, error }. Keeps the previous data while
- *  refetching, so charts dim instead of flashing empty. */
+/** useApi('/startup', scenario) -> { data, loading, error, retry }. Keeps the previous data while
+ *  refetching, so charts dim instead of flashing empty. A failed request tries again by itself every few seconds
+ *  (the server may still be starting, or restarting) until it answers; retry() tries at once. */
+export const RETRY_MS = 4000;
 export function useApi(path, body) {
   const [state, setState] = useState({ data: null, loading: true, error: null });
+  const [attempt, setAttempt] = useState(0);
   const key = JSON.stringify(body ?? null);
   const seq = useRef(0);
   useEffect(() => {
     const id = ++seq.current;
+    let timer;
     setState((s) => ({ ...s, loading: true, error: null }));
     call(path, body).then(
       (data) => id === seq.current && setState({ data, loading: false, error: null }),
-      (error) => id === seq.current && setState((s) => ({ ...s, loading: false, error })),
+      (error) => {
+        if (id !== seq.current) return;
+        setState((s) => ({ ...s, loading: false, error }));
+        timer = setTimeout(() => setAttempt((a) => a + 1), RETRY_MS);
+      },
     );
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, key]);
-  return state;
+  }, [path, key, attempt]);
+  return { ...state, retry: () => setAttempt((a) => a + 1) };
 }
 
 /** Multipart upload for /api/vibration/analyze. Resolves to the JSON body; rejects with Error(message, {code}). */

@@ -241,6 +241,7 @@ export default function Overview() {
             ))}
           </div>
         )}
+        {!running && <p className="note muted t-secondary">The models listen while the engine runs. Start it on the vehicle laptop.</p>}
         {engine.state === 'running' && engine.anomaly != null && (
           <div className="dev" data-spot="deviation">
             <div className="row"><span className="label"><Term id="deviation">Vs this car's normal</Term></span><span className="spacer" />
