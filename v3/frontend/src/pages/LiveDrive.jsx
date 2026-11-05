@@ -3,6 +3,7 @@
 // No gear readout: the frame carries no gear, and the dashboard does not invent one.
 import { useRef, useState } from 'react';
 import { useNavTarget } from '../assistant/nav.js';
+import { useReportView } from '../assistant/where.js';
 import { CircleCheck } from 'lucide-react';
 import LineChart from '../components/charts/LineChart.jsx';
 import { useSize } from '../components/charts/useWidth.js';
@@ -28,6 +29,7 @@ export default function LiveDrive() {
   const [view, setView] = useState('coolant');
   const [win, setWin] = useState('300');
   useNavTarget('drive', 'tab', setView);
+  useReportView('drive', view);                // and tells Ask AutoPulse which view is open
   const body = useRef(null);
   const { h } = useSize(body);
   const { row, alerts, engine } = latest;

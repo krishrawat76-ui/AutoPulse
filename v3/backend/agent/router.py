@@ -5,6 +5,7 @@ flags off-topic questions and the reply language. Its word lists follow frontend
 import re
 from dataclasses import dataclass, field
 
+from .tools import VIEWS
 from .ladder import ladder
 
 HINGLISH = {"gaadi", "gadi", "theek", "thik", "hai", "kya", "kaisi", "kaise", "kyun", "kyon", "mera", "meri", "abhi", "chal",
@@ -97,10 +98,19 @@ def route(question, latest, context=None):
         elif engine_on and (latest.get("engine") or {}).get("fault") not in (None, "healthy", "unsure"):
             r.tools += [("highlight", {"zone": "engine"}), ("open_view", {"tab": "signature_lab", "view": "diagnosis"})]
         return r
+    if _has(q, ["this chart", "this graph", "this plot", "this view", "this screen", "this page", "looking at", "this one",
+                "yeh kya", "ye kya"]) and context and (context.get("view") or context.get("tab")):
+        cv = context.get("view") or context.get("tab")
+        label = VIEWS["tabs"].get(context.get("tab") or "", {}).get("views", {}).get(cv) or VIEWS["tabs"].get(cv, {}).get("label") or cv
+        label = re.sub(r"\s+(chart|and guidance)$", "", label)
+        r.intent, r.term, r.tools = "explain", label, [("explain_term", {"term": label})]
+        return r
     if defining:
         term = next((t for t in TERMS if t in q), None)
         if term:
             r.intent, r.term, r.tools = "explain", term, [("explain_term", {"term": term})]
+            if view and view[1]:                 # a chart is easier to see than to read: open it too
+                r.tools.append(("open_view", {"tab": view[0], "view": view[1]}))
             return r
     if _has(q, ["what does this alarm", "this alarm", "this alert", "the alarm", "the alert", "alarm", "alert", "warning",
                 "what should i do", "what do i do", "what now", "next step"]):

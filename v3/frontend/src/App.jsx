@@ -243,7 +243,7 @@ function Shell() {
               <Stethoscope size={15} aria-hidden />Stethoscope
             </button>
           </Hint>
-          <Ask page={page} />
+          <Ask page={page} held={ignOn} />
           <Bell />
           <button className="ask-trigger" onClick={() => setReport(true)} aria-label="Health report" title="Printable health report for this car">
             <Printer size={16} />
