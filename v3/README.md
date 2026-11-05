@@ -39,6 +39,10 @@ The TorqueTwin landing page is at **http://localhost:5173/**; its *Launch dashbo
 
 The vehicle window prints its **address** and a 4-digit **pairing code**. Both laptops must be on the same network. The first time, Windows asks whether Python may use the network: allow it on **private** networks. **Ctrl+C** stops everything.
 
+**Demo mode (dev server only).** With role 3 running, `http://localhost:5173/dashboard?demo=1` adds a *Run demo* bar that plays a scripted
+90-second story through the vehicle node's control endpoints: healthy, knock injected, alarm, acknowledged, puncture, repair all. It
+has a step indicator, Pause and Reset (`src/demo/`). Without the flag, or in a production build, it does not exist.
+
 <details>
 <summary><strong>Manual run</strong> (developers)</summary>
 
