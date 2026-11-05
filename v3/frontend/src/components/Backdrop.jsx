@@ -1,41 +1,47 @@
-// Behind everything (spec 03 §3; the blobs' places per tab are in v4.css, keyed on <html data-page>): three large soft colour blobs (radial gradients) tinted by the car's state, and in the dark
-// theme the night garage: an overhead strip light on a cable, its light cone and the pool on the floor.
-// The light follows the car: the stage writes --car-x / --car-y here and sets data-car / data-stage on
-// <html> for each tab transition, so the CSS turns it off with the car and flickers it back on with it.
+// Behind everything (spec 03 §3, revised by 5K): a plain page colour with a trace of grain, one floor-light pool under
+// the car tinted by its health, and a faint perspective grid floor under it that fades out toward the horizon and the
+// sides. In the dark theme the night garage hangs above it: an overhead strip light on a cable and its light cone.
+// Everything follows the car: the stage writes --car-x / --car-y here and sets data-car / data-stage on <html> for each
+// tab transition, so the CSS turns the light, the pool and the floor off with the car and brings them back with it.
 import { useEffect, useState } from 'react';
 import { useLive } from '../live.jsx';
 import { useTheme } from '../theme.js';
-import { ladder } from '../copy/ladder.js';
+import { ladder, zoneStatus } from '../copy/ladder.js';
 import { useStage } from '../stage/stage.jsx';
 
-const BLOBS = {
-  dark: { knock: '#5A1E10', belt: '#4A3510', healthy: '#26351E', a: '#3A2A1C', b: '#1C2430' },
-  light: { knock: '#F2C6AE', belt: '#F0D9A8', healthy: '#D9E6BE', a: '#EBDCC4', b: '#DCE3D2' },
+/** The pool's tint at its centre, per theme and health (healthy, warning, critical). */
+export const POOL = {
+  dark: { healthy: 'rgba(222, 236, 206, .17)', warning: 'rgba(240, 196, 120, .20)', critical: 'rgba(255, 112, 72, .22)' },
+  light: { healthy: 'rgba(126, 159, 47, .17)', warning: 'rgba(196, 136, 30, .17)', critical: 'rgba(196, 80, 30, .16)' },
 };
-const SPILL = { knock: 'rgba(255, 90, 54, .30)', belt: 'rgba(233, 179, 90, .22)', healthy: 'rgba(168, 208, 141, .10)' };
+
+/** Health for the light, in the status colours the banner and the car use (zoneStatus); advisory is not an alarm. */
+export function poolMood(L) {
+  const s = L ? zoneStatus(L.rung) : 'ok';
+  return s === 'critical' ? 'critical' : s === 'warning' ? 'warning' : 'healthy';
+}
+
 export default function Backdrop() {
   const { latest } = useLive();
   const theme = useTheme() === 'light' ? 'light' : 'dark';
   const stage = useStage();
   const [boot, setBoot] = useState(true);              // the strip light flickers on once, on page load
   useEffect(() => { const t = setTimeout(() => setBoot(false), 2200); return () => clearTimeout(t); }, []);
-  const L = ladder(latest);
-  const mood = !L || L.rung === 'none' || L.rung === 'advisory' ? 'healthy' : L.rung === 'warning' ? 'belt' : 'knock';
-  const C = BLOBS[theme];
-  const colours = [C[mood], C.a, C.b];
+  const mood = poolMood(ladder(latest));
   return (
-    <div className="backdrop" aria-hidden ref={(el) => { if (stage) stage.backdrop = el; }} style={{ '--spill': SPILL[mood] }}>
-      {colours.map((c, i) => <i key={i} className={`bd-blob b${i}`} style={{ '--blob': c }} />)}
-      <div className={`bd-garage ${boot ? 'boot' : ''}`}>
-        <div className="bd-lamp">
-          <div className="bd-pool" />
-          <div className="bd-spill" />
+    <div className={`backdrop ${boot ? 'boot' : ''}`} aria-hidden ref={(el) => { if (stage) stage.backdrop = el; }}
+      data-mood={mood} style={{ '--pool': POOL[theme][mood] }}>
+      <div className="bd-lamp">
+        <div className="bd-floor"><div className="bd-grid" /></div>
+        <div className="bd-pool" />
+        <div className="bd-garage">
           <div className="bd-cone" />
           <div className="bd-cable" />
           <div className="bd-fixture"><div className="bd-tube" /></div>
         </div>
-        <div className="bd-vignette" />
       </div>
+      <div className="bd-vignette" />
+      <div className="bd-grain" />
     </div>
   );
 }
