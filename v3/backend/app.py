@@ -34,6 +34,8 @@ from autopulse.realdata import estimate_rpm
 from autopulse.vibclassify import make_classifier
 from autopulse.vibstream import run_session
 from backend.live import LiveHub, build_sig
+from backend.agent.events import EventLog
+from backend.agent.route import make_router as agent_router
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / "models"
@@ -79,6 +81,12 @@ def meta():
 # ------------------------------------------------------------------ live link to the vehicle
 hub = LiveHub(models)
 
+# ------------------------------------------------------------------ Ask AutoPulse, the agent (spec 5I, backend/agent)
+agent_events = EventLog()
+hub.on_frame.append(agent_events.observe)
+agent = agent_router(lambda: (hub.latest, list(hub.history), agent_events))
+app.include_router(agent)
+
 
 class Pair(BaseModel):
     host: str
@@ -115,6 +123,7 @@ async def unpair():
 @app.post("/api/serviced")
 def serviced():
     hub.serviced()
+    agent_events.serviced()
     return {"ok": True}
 
 
@@ -355,6 +364,7 @@ async def warm():
     threading.Thread(target=lambda: (models(), real_audio.load_real_models(), _life(), live_model()), daemon=True).start()
     hub.loop = asyncio.get_running_loop()
     hub.start_discovery()
+    agent.client.warm()                                   # load the local model now so the first question is quick
     auto = os.environ.get("AUTOPULSE_AUTOPAIR")          # "host:port:code", set by run.bat in the Both role
     if auto:
         host, port, code = auto.rsplit(":", 2)
