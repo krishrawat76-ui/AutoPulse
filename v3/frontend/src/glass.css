@@ -8,13 +8,21 @@
      charts    a card holding a chart: --g-tint-chart, a little more opaque so lines and labels stay crisp
      frost     small things (pills, buttons, tab rows, chips) and floating ones (popovers, hover cards, tooltips, dialogs):
                plain frosted glass, never refraction (cheap, and text on them stays readable)
-   ?glass=solid (and WebKit) keeps the solid fallback in v4.css; ?noglass removes every backdrop-filter (debug.css). */
+   ?glass=solid (and WebKit) keeps the solid fallback in v4.css; ?noglass removes every backdrop-filter (debug.css).
+
+   Spec 5M (performance): in Chrome, any change inside or under an element with backdrop-filter re-runs its blur, and every
+   card shows live numbers, so the whole page re-blurred every second. That alone held a MacBook's GPU over 50 % with
+   nothing moving. So the steady glass is "baked": the same tint, edge light and shadow, no backdrop-filter (the page behind
+   the cards is a smooth gradient, where a blur barely shows). A real blur is left only where something floats over the
+   page for a moment: the notification card and the assistant drawer (which also refract: at most these two), and the bar's
+   progressive blur (TopBlur, two layers). --g-blur is 16 px (was 22: the cost grows with the radius). */
 :root {
-  --g-blur: 22px; --g-blur-sm: 12px; --g-sat: 140%;
+  --g-blur: 16px; --g-blur-sm: 12px; --g-sat: 140%;
   --g-tint: rgba(21, 19, 17, .62);                /* surfaces (the Cockpit's 5K card tone, now on every tab) */
   --g-tint-chart: rgba(19, 17, 15, .76);           /* charts: more opaque */
   --g-tint-frost: rgba(18, 16, 14, .38);           /* pills, buttons, tab rows (dark enough for --text-dim over the 5K gradient) */
   --g-tint-pop: rgba(26, 24, 22, .86);             /* popovers, hover cards, tooltips, dialogs, drawers */
+  --g-tint-chip: rgba(21, 19, 17, .74);            /* 5M: the chips over the car (no blur behind them now) */
   --g-edge: rgba(255, 245, 230, .09); --g-edge-frost: rgba(255, 255, 255, .08);
   --g-hi: rgba(255, 245, 230, .08); --g-drop: rgba(0, 0, 0, .9);
   --g-radius: 22px; --g-radius-md: 14px; --g-radius-sm: 10px;
@@ -33,6 +41,7 @@
   --g-tint-chart: rgba(255, 253, 248, .80);
   --g-tint-frost: rgba(255, 255, 255, .62);
   --g-tint-pop: rgba(255, 253, 248, .92);
+  --g-tint-chip: rgba(255, 253, 248, .82);
   --g-edge: rgba(255, 255, 255, .78); --g-edge-frost: rgba(35, 32, 27, .08);
   --g-hi: rgba(255, 255, 255, .9); --g-drop: rgba(80, 50, 20, .38);
   --g-shadow-pop: inset 0 1px 0 var(--g-hi), 0 18px 44px -14px rgba(80, 50, 20, .3);
@@ -41,10 +50,10 @@
 .lg-button--filled { --lg-glow: rgb(255 255 255 / .1); }
 :root[data-theme="light"] .lg-button--filled { --lg-glow: rgb(255 255 255 / .16); }
 
-/* ---------- surfaces ---------- */
+/* ---------- surfaces: baked frost (5M) ---------- */
 .glass, .panel, .rail, .doorway {
   border-radius: var(--g-radius); background-color: var(--g-tint); border: 1px solid var(--g-edge); box-shadow: var(--g-shadow);
-  -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* charts sit on more opaque glass */
 .main :is(.glass, .panel):has(.chart, .chart-hover, .ns, .sm, .lab-opmap) { background-color: var(--g-tint-chart); }
 /* refraction (Chromium only): the Refractor marks large surfaces .g-refract and the library writes --lg-filter. The blur comes
@@ -61,18 +70,26 @@
   box-shadow: var(--g-shadow-pop); -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
 .agent.g-refract[data-lg-refract] { backdrop-filter: blur(var(--g-blur)) var(--lg-filter) saturate(var(--g-sat)); }
 
-/* ---------- frost: small controls ---------- */
+/* ---------- frost: small controls (5M: a tint is enough at this size, no blur) ---------- */
 .hpill, .pill-btn, .btn:not(.primary), .tabs, .chip, .g-frost, .ask-trigger:hover, .ask-trigger.on, .bell:hover, .rail-logo:hover,
 .rail nav button.on, .agent-chip, .agent-starters button, .agent-btn:not(.primary), .nt-chip {
   background-color: var(--g-tint-frost); border: 1px solid var(--g-edge-frost);
-  -webkit-backdrop-filter: blur(var(--g-blur-sm)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur-sm)) saturate(var(--g-sat)); }
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* the chips over the car (the lab's GChip and the Cockpit's own): the car's lines are no longer blurred behind them, so a
+   denser tint keeps the text clean */
+.car-chip, .car-chip.g-frost { background-color: var(--g-tint-chip); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* the library's tab rows and buttons (.lg-glass): the same, no blur and no bend (only the lens being dragged keeps its
+   faint lift, without the bend) */
+.glass-tabs .lg-glass, .g-btn.lg-glass, .g-btn .lg-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.glass-tabs .lg-track[data-lifted] .lg-track__lens.lg-glass[data-lg-refract] {
+  -webkit-backdrop-filter: blur(0.3px) saturate(1.5); backdrop-filter: blur(0.3px) saturate(1.5); }
 .btn.ghost { background-color: transparent; }
 .btn.g-frost, .g-frost.btn { border-radius: 999px; }
 
-/* ---------- frost: floating things (more opaque, for reading) ---------- */
+/* ---------- frost: floating things (more opaque, for reading; 5M: 86 % opaque, a blur under that doesn't show: baked) ---------- */
 .csel-pop, .term-card, .rail nav button .tip, .rail-tools button .tip, .ask-pop, .drawer, .lab-drawer, .conn-notice, .island-bg {
   background-color: var(--g-tint-pop); border-color: var(--g-edge); box-shadow: var(--g-shadow-pop);
-  -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
 .csel-pop, .term-card, .ask-pop { border-radius: var(--g-radius-md); }
 .rail nav button .tip, .rail-tools button .tip { border-radius: var(--g-radius-sm); }
 
@@ -84,8 +101,13 @@
 .glass-tabs.inline { display: inline-flex; align-self: auto; justify-content: flex-start; }
 
 @media (prefers-reduced-transparency: reduce) {
-  :root { --g-tint: rgba(24, 22, 20, .94); --g-tint-chart: rgba(24, 22, 20, .96); --g-tint-frost: rgba(40, 37, 34, .95); }
-  :root[data-theme="light"] { --g-tint: rgba(255, 253, 248, .96); --g-tint-chart: rgba(255, 253, 248, .98); --g-tint-frost: rgba(255, 255, 255, .96); }
+  :root { --g-tint: rgba(24, 22, 20, .94); --g-tint-chart: rgba(24, 22, 20, .96); --g-tint-frost: rgba(40, 37, 34, .95); --g-tint-chip: rgba(24, 22, 20, .95); }
+  :root[data-theme="light"] { --g-tint: rgba(255, 253, 248, .96); --g-tint-chart: rgba(255, 253, 248, .98); --g-tint-frost: rgba(255, 255, 255, .96); --g-tint-chip: rgba(255, 253, 248, .97); }
+  /* 5M: the solid glass, so nothing blurs or bends: the notification card, the drawer and the bar's blur too */
+  .nt-bg, .agent, .g-refract[data-lg-refract], .nt-bg.g-refract[data-lg-refract], .agent.g-refract[data-lg-refract] { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .nt-bg { background-color: rgb(var(--bg-rgb) / .96); }
+  .top-blur > i { display: none; }
+  .top-blur > b { background: rgb(var(--bg-rgb) / .94); }
 }
 /* tab rows in page headers: the library's segments are equal width (its lens slides by index), so keep them tight */
 .glass-tabs.inline .lg-track { --lg-item-w: 44px; }

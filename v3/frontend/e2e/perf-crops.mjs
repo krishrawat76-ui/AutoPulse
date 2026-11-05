@@ -3,7 +3,7 @@
 // (the before build's pose is pinned in both with the stage's debugPose), then one composite JPEG per page and theme:
 // the whole frame of each, and a detail crop of each at 1:1.
 //   node e2e/perf-crops.mjs --name step2 [--before http://localhost:4174] [--after http://localhost:4173]
-//     [--pages overview,signatures] [--themes dark,light] [--detail 560,150,560,380] [--alerts] [--qs nostage]
+//     [--pages overview,signatures] [--themes dark,light] [--detail 560,150,560,380] [--alerts] [--qs nostage] [--scroll 240]
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { launchChromium } from './browser.mjs';
@@ -18,6 +18,7 @@ const THEMES = arg('themes', 'dark,light').split(',');
 const [dx, dy, dw, dh] = arg('detail', '560,150,560,380').split(',').map(Number);
 const QS = arg('qs', '');
 const ALERTS = process.argv.includes('--alerts');
+const SCROLL = Number(arg('scroll', 0));   // px the page is scrolled (content under the bar's blur)
 const OUT = resolve(arg('out', join(import.meta.dirname, '../../docs/5m')));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(OUT, { recursive: true });
@@ -34,6 +35,7 @@ async function shot(base, page, theme, pose) {
   const stage = !QS.includes('nostage');
   if (stage) await p.waitForFunction(() => window.__apTiming?.full, null, { timeout: 30000 }).catch(() => {});
   await sleep(2500);
+  if (SCROLL) { await p.evaluate((y) => { document.querySelector('.main').scrollTop = y; }, SCROLL); await sleep(900); }
   let used = pose;
   if (stage) {
     used = pose ?? await p.evaluate(() => ({ ...window.__stageState }));
