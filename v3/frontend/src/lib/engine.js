@@ -15,5 +15,6 @@ export const GLASS_MODE = (() => {
   return IS_WEBKIT ? 'solid' : 'frosted';
 })();
 
-/** The canvas's pixel-ratio ceiling: 1.5 in WebKit (a smaller GPU buffer for its tighter budget), else 2. */
-export const MAX_DPR = IS_WEBKIT ? 1.5 : 2;
+/** The canvas's pixel-ratio ceiling: 1.5 everywhere (spec 5M: 2.0 drew 78 % more pixels on Retina for lines that look
+ *  the same; stage/carModel.js scales line widths so their weight on screen doesn't change). WebKit already had 1.5. */
+export const MAX_DPR = 1.5;

@@ -1,0 +1,86 @@
+{
+ "id": "c-nostage-noanim",
+ "scenario": "Cockpit idle · nostage&noanim",
+ "flag": "nostage&noanim",
+ "url": "http://localhost:4173/dashboard.html?page=overview&intro=0&nostage&noanim&perf=1&debug",
+ "label": "step2b",
+ "at": "2026-11-05T19:19:09.261Z",
+ "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 53%; discharging; 8:40 remaining present: true",
+ "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+ "ready": true,
+ "perf": {
+  "secs": 15,
+  "frames": {
+   "frames": 899,
+   "fps": 59.944922685064356,
+   "avgMs": 16.681979977749744,
+   "p95Ms": 18.600000000000364,
+   "maxMs": 33.29999999999973,
+   "over20": 1,
+   "min1s": 60,
+   "perSecond": [
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60
+   ]
+  },
+  "longTasks": {
+   "count": 0,
+   "maxMs": 0,
+   "totalMs": 0
+  },
+  "gl": [],
+  "filters": {
+   "backdrop": 32,
+   "backdropOnScreen": 32,
+   "svgFilter": 6,
+   "svgFilterOnScreen": 5,
+   "refract": 5,
+   "ms": 1.8
+  },
+  "heapMB": 15,
+  "overlayMs": 15.1,
+  "htmlClass": "dbg-noanim dbg-nostage glass-frosted"
+ },
+ "cpu": {
+  "renderer": 8.1,
+  "gpu": 5.9,
+  "browser": 0.3,
+  "utility": 0.1,
+  "total": 14.4
+ },
+ "gpuUtil": {
+  "samples": [
+   63,
+   52,
+   61,
+   61,
+   61,
+   51,
+   61,
+   61,
+   51,
+   61,
+   54,
+   51,
+   52,
+   59,
+   52
+  ],
+  "avg": 56.7,
+  "max": 63,
+  "idleBaseline": 3.1
+ },
+ "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+ "errors": []
+}

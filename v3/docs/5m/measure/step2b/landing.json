@@ -1,0 +1,102 @@
+{
+ "id": "landing",
+ "scenario": "Landing page scroll",
+ "flag": "none",
+ "url": "http://localhost:4173/?perf=1&debug",
+ "label": "step2b",
+ "at": "2026-11-05T19:11:44.582Z",
+ "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 53%; discharging; (no estimate) present: true",
+ "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+ "perf": {
+  "secs": 15.15,
+  "frames": {
+   "frames": 909,
+   "fps": 60.03407875096233,
+   "avgMs": 16.657205720575337,
+   "p95Ms": 17.5,
+   "maxMs": 17.799999999999272,
+   "over20": 0,
+   "min1s": 60,
+   "perSecond": [
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60
+   ]
+  },
+  "longTasks": {
+   "count": 0,
+   "maxMs": 0,
+   "totalMs": 0
+  },
+  "gl": [
+   {
+    "name": "landing",
+    "drawsPerSec": 60,
+    "drawnFrames": 909,
+    "frames": 909,
+    "callsPerDraw": 63,
+    "trisPerDraw": 17705,
+    "maxCalls": 108,
+    "memory": {
+     "geometries": 85,
+     "textures": 48
+    },
+    "programs": 35,
+    "pixelRatio": 2
+   }
+  ],
+  "filters": {
+   "backdrop": 6,
+   "backdropOnScreen": 1,
+   "svgFilter": 2,
+   "svgFilterOnScreen": 1,
+   "refract": 2,
+   "ms": 1.7
+  },
+  "heapMB": 26.6,
+  "overlayMs": 12,
+  "htmlClass": "has-cursor lenis lenis-scrolling lenis-smooth"
+ },
+ "cpu": {
+  "renderer": 28.6,
+  "gpu": 27.3,
+  "browser": 1.3,
+  "utility": 0.1,
+  "total": 57.3
+ },
+ "gpuUtil": {
+  "samples": [
+   77,
+   84,
+   82,
+   86,
+   85,
+   81,
+   83,
+   85,
+   80,
+   83,
+   78,
+   84,
+   84,
+   85,
+   88
+  ],
+  "avg": 83,
+  "max": 88,
+  "idleBaseline": 9.4
+ },
+ "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+ "errors": []
+}

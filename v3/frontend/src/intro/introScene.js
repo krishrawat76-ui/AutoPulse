@@ -114,8 +114,12 @@ export function createIntro(opts) {
   pool.scale.set(7.5, 4.6, 1);
   group.add(pool);
   const pmrem = new THREE.PMREMGenerator(gl);
-  const env = keep(pmrem.fromScene(new RoomEnvironment(), 0.04).texture);
+  // 5M: the render target kept, not only its texture (three frees a target's texture only with the target), and the
+  // room freed now (scene.js had the same fix)
+  const room = new RoomEnvironment();
+  const env = keep(pmrem.fromScene(room, 0.04)).texture;
   pmrem.dispose();
+  room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   scene.environment = env;
   scene.environmentIntensity = 0;
 
