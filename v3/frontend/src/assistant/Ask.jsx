@@ -113,10 +113,20 @@ export default function Ask({ page, held = false }) {
   useEffect(() => {
     if (!open) return;
     setTimeout(() => input.current?.focus(), 0);
-    agentStatus().then((s) => setMode((m) => m ?? (s?.available ? 'model' : 'offline')));
+    statusNow().then((s) => setMode((m) => m ?? (s?.available ? 'model' : 'offline')));
   }, [open]);
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [turns]);
   useEffect(() => () => { ctl.current?.abort(); rec.current?.abort?.(); }, []);
+
+  // the model's status, at most 10 s old (the backend caches its own check for 10 s): with no model the question goes
+  // straight to the offline answers, without a request that can only answer 503
+  const status = useRef({ at: 0, value: null });
+  const statusNow = async () => {
+    if (Date.now() - status.current.at < 10000) return status.current.value;
+    const value = await agentStatus();
+    status.current = { at: Date.now(), value };
+    return value;
+  };
 
   const patch = (id, fn) => setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, ...fn(t) } : t)));
 
@@ -134,6 +144,8 @@ export default function Ask({ page, held = false }) {
     const context = { ...where(page), acked: [...acked], car_id: L.latest ? `${L.latest.vehicle.car_type}/${L.latest.vehicle.unit}` : null,
       theme: document.documentElement.dataset.theme || null };
     try {
+      const st = await statusNow();
+      if (st && st.available === false) throw new AgentUnavailable('model_unavailable');
       await askAgent({
         messages: [...history, { role: 'user', content: text }], context, signal: c.signal,
         onEvent: (ev) => {

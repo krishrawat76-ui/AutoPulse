@@ -2,6 +2,7 @@
 // provider per page (App.jsx); a card's Details button calls open('<section id>'), a hover card's "Details →" calls
 // open('<term id>'), and the drawer scrolls to it. Live numbers in a detail come from useDetailVars() on the card.
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { DETAILS } from '../copy/details.js';
 import { glossaryText } from '../copy/glossary.js';
@@ -83,7 +84,8 @@ function DetailsDrawer({ sections, notes, at, vars, onClose }) {
     el?.scrollIntoView({ block: 'start' });
   }, [at]);
 
-  return (
+  // on <body>: the page (.main) is its own stacking context, under the top bar; the drawer belongs over everything
+  return createPortal(
     <>
       <div className="scrim" onClick={onClose} />
       <aside className="drawer lab-drawer" role="dialog" aria-modal="true" aria-labelledby="details-title" ref={body}>
@@ -115,6 +117,7 @@ function DetailsDrawer({ sections, notes, at, vars, onClose }) {
           </section>
         ))}
       </aside>
-    </>
+    </>,
+    document.body,
   );
 }
