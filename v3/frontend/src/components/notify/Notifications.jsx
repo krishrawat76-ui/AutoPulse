@@ -16,6 +16,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { AlarmShape, PRIORITY, prio } from '../hmi.jsx';
 import { Hint } from '../Term.jsx';
 import { acknowledge } from '../../lib/acks.js';
+import { GButton } from '../glass/Glass.jsx';
 import { notifier } from '../../lib/notify.js';
 import { KILL } from '../../lib/killSwitch.js';
 import { DEBUG } from '../../lib/debugFlags.js';
@@ -233,8 +234,8 @@ function NotifyCard({ id, bell, onGuidance }) {
               {v.expanded && (
                 <div className="nt-more" data-in="more">
                   <div className="nt-btns">
-                    <Tip on={!v.list} id="acknowledge"><button type="button" className="btn primary" onClick={() => { acknowledge(main.raw); notifier.close('ack'); }}>Acknowledge</button></Tip>
-                    <Tip on={!v.list} id="guidance"><button type="button" className="btn ghost" onClick={onGuidance}>Guidance</button></Tip>
+                    <Tip on={!v.list} id="acknowledge"><GButton variant="filled" refract className="nt-ack" onClick={() => { acknowledge(main.raw); notifier.close('ack'); }}>Acknowledge</GButton></Tip>
+                    <Tip on={!v.list} id="guidance"><GButton variant="glass" onClick={onGuidance}>Guidance</GButton></Tip>
                   </div>
                 </div>
               )}
@@ -244,7 +245,7 @@ function NotifyCard({ id, bell, onGuidance }) {
                     <li key={a.raw} className="nt-row" style={{ '--c': colorOf(a) }}>
                       <AlarmShape priority={prio(a.status)} size={15} />
                       <span className="nt-rowtitle">{a.title}</span>
-                      <button type="button" className="btn ghost" onClick={() => acknowledge(a.raw)}>Acknowledge</button>
+                      <GButton variant="glass" onClick={() => acknowledge(a.raw)}>Acknowledge</GButton>
                     </li>
                   ))}
                 </ul>

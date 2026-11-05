@@ -53,7 +53,7 @@ export default function Verdict({ latest, frames }) {
       </div>
       {alert && !inCard && (
         <div className="row">
-          {!acked.has(alert.raw) && <Hint id="acknowledge"><GButton variant="filled" onClick={() => acknowledge(alert.raw)}>Acknowledge</GButton></Hint>}
+          {!acked.has(alert.raw) && <Hint id="acknowledge"><GButton variant="filled" refract onClick={() => acknowledge(alert.raw)}>Acknowledge</GButton></Hint>}
           <Hint id="guidance"><GButton variant="clear" onClick={() => goTo({ page: 'drive' })}>Guidance</GButton></Hint>
         </div>
       )}

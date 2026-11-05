@@ -206,12 +206,4 @@
 .sm-legend i { width: 120px; height: 6px; border-radius: 3px; }
 .sm-legend .spacer { flex: 1; }
 
-/* 5L: the glass controls' white glow, toned down across the lab (the library's defaults in the dark theme: rim highlight at 62 %,
-   pointer glow .16 and .24 on filled buttons, inset edge .09; the library's lens in the tab control .09 fill / .25 edge). The refraction,
-   the blur and the shapes are untouched; only the white that sits on top of them is lowered. */
-.lab { --lg-rim-opacity: .3; --lg-glow: rgb(255 255 255 / .07); --lg-edge: rgb(255 255 255 / .05);
-  --lg-selection-lens-fill: rgb(255 255 255 / .05); --lg-selection-lens-edge: rgb(255 255 255 / .12); }
-.lab .lg-button--filled { --lg-glow: rgb(255 255 255 / .1); }
-/* the light theme's library values are whiter still (rim 100 %, glow .55) */
-:root[data-theme="light"] .lab { --lg-rim-opacity: .55; --lg-glow: rgb(255 255 255 / .28); }
-:root[data-theme="light"] .lab .lg-button--filled { --lg-glow: rgb(255 255 255 / .16); }
+/* 5L's toned-down glass white now applies app-wide: see glass.css (the library's --lg-* mapped to the shared tokens). */

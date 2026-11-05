@@ -7,8 +7,8 @@
   color-scheme: dark;
   /* v4 "night garage" (spec 03 §3): warm ink on near-black, orange accent, frosted glass */
   --bg: #0B0B0C; --ink: #EEEAE3; --mute: #A29B90; --ok: #A8D08D; --amber: #E9B35A;
-  --glass: rgba(255, 250, 242, .045); --edge: rgba(255, 245, 230, .09); --hi: rgba(255, 245, 230, .08); --drop: rgba(0, 0, 0, .9);
-  --soft: rgba(255, 255, 255, .05); --softEdge: rgba(255, 255, 255, .08); --wash: rgba(255, 255, 255, .06); --on: rgba(255, 255, 255, .07);
+  --glass: var(--g-tint); --edge: var(--g-edge); --hi: var(--g-hi); --drop: var(--g-drop);      /* glass.css tokens */
+  --soft: var(--g-tint-frost); --softEdge: var(--g-edge-frost); --wash: rgba(255, 255, 255, .06); --on: rgba(255, 255, 255, .07);
   --normal: rgba(168, 208, 141, .14);
   /* neutrals (the names the v3 screens use) */
   --bg-0: #0B0B0C; --bg-rgb: 11 11 12;
@@ -93,8 +93,8 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #F3EEE4; --ink: #23201B; --mute: #675F53; --ok: #7E9F2F; --amber: #B97A12;
-  --glass: rgba(255, 253, 248, .55); --edge: rgba(255, 255, 255, .78); --hi: rgba(255, 255, 255, .9); --drop: rgba(80, 50, 20, .38);
-  --soft: rgba(255, 255, 255, .62); --softEdge: rgba(35, 32, 27, .08); --wash: rgba(35, 32, 27, .06); --on: rgba(255, 255, 255, .8);
+  --glass: var(--g-tint); --edge: var(--g-edge); --hi: var(--g-hi); --drop: var(--g-drop);      /* glass.css tokens */
+  --soft: var(--g-tint-frost); --softEdge: var(--g-edge-frost); --wash: rgba(35, 32, 27, .06); --on: rgba(255, 255, 255, .8);
   --normal: rgba(122, 154, 46, .16);
   --bg-0: #F3EEE4; --bg-rgb: 243 238 228;
   --bg-1: #FBF8F2;
