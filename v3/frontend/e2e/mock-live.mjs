@@ -6,7 +6,7 @@
 // The frames carry what the Cockpit, the Health check, the top bar and the Signature lab read (the vibration views are
 // synthetic: a wave, a smooth spectrum, flat-ish orders).
 // Spec 5M additions: `mock.fault = 'knock'` turns the engine to a confirmed knock (label, alarm, energy in the 5.5–8 kHz
-// band); `mock.loopAlerts(ms)` toggles a critical alarm on and off so the notification card keeps animating.
+// band; `mock.knockAnomaly = 1.7` keeps its overall deviation under the line, as on the real stack); `mock.loopAlerts(ms)` toggles a critical alarm on and off so the notification card keeps animating.
 
 const CLASSES = ['Healthy', 'Misfire', 'Knock / detonation', 'Belt squeal', 'Valve tick', 'Bearing whine', 'Imbalance'];
 
@@ -43,7 +43,7 @@ function sigOf(seq, rpm, fault) {
 
 export const KNOCK_ALERT = alert('warning', 'Engine knock (detonation)', ['Ease off. Shift up.'], 'Knock / detonation detected in the 5.5–8 kHz band. Model confidence 93%.');
 
-function frame(seq, alerts, fault = null) {
+function frame(seq, alerts, fault = null, { knockAnomaly = null } = {}) {
   const knock = fault === 'knock';
   const clock = 1000 + seq, t = 300 + seq;
   const rpm = 2458 + Math.round(120 * Math.sin(seq / 3));
@@ -57,7 +57,7 @@ function frame(seq, alerts, fault = null) {
   return {
     type: 'frame', seq, vehicle: { car_type: 'sedan', unit: 8, name: 'Sedan' }, row,
     engine: knock ? {
-      state: 'running', status: 'warning', label: 'Knock / detonation', fault: 'knock', confidence: 0.93, healthy_p: 0.04, anomaly: +(anomaly + 3).toFixed(2),
+      state: 'running', status: 'warning', label: 'Knock / detonation', fault: 'knock', confidence: 0.93, healthy_p: 0.04, anomaly: knockAnomaly ?? +(anomaly + 3).toFixed(2),
       threshold: 3.5, learned: 34, context: 'warm_mid', classes: CLASSES, source: 'simulated',
       ensemble: [0.04, 0.01, 0.93, 0.005, 0.005, 0.005, 0.005], votes: {},
     } : {
@@ -78,7 +78,7 @@ function frame(seq, alerts, fault = null) {
 }
 
 export async function mockLive(page, { alerts = [], fault = null } = {}) {
-  const mock = { alerts, fault, seq: 0, ws: null, push: null, loop: null };
+  const mock = { alerts, fault, knockAnomaly: null, seq: 0, ws: null, push: null, loop: null };
   /** Toggle a critical alarm on and off every `ms` (pushing a frame at once), so the notification card keeps moving. */
   mock.loopAlerts = (ms = 2500, a = alert('critical', 'Rapid pressure loss - front-left tyre', ['Slow down and stop safely.'])) => {
     clearInterval(mock.loop);
@@ -89,7 +89,7 @@ export async function mockLive(page, { alerts = [], fault = null } = {}) {
   await page.routeWebSocket(/\/api\/ws\/live/, (ws) => {
     mock.ws = ws;
     const link = frame(0, []).link;
-    mock.push = () => { mock.seq++; const f = frame(mock.seq, mock.alerts, mock.fault); ws.send(JSON.stringify(f)); };
+    mock.push = () => { mock.seq++; const f = frame(mock.seq, mock.alerts, mock.fault, mock); ws.send(JSON.stringify(f)); };
     mock.seq = 1;
     ws.send(JSON.stringify({ type: 'hello', link, history, latest: frame(1, mock.alerts, mock.fault) }));
     const id = setInterval(mock.push, 1000);

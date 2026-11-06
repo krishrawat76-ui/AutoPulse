@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FEATURE_IDS, NFEAT, computeFeatures } from '../src/pages/lab/charts/features.js';
-import { addStats, directionWord, distanceWord, distances, furthest, newStats, risingFor, trackOf } from '../src/pages/lab/charts/stats.js';
+import { addStats, directionWord, distanceWord, distances, furthest, newStats, risingFor, stableRows, trackOf } from '../src/pages/lab/charts/stats.js';
 import { FREQ_TICKS, NROWS as SPEED_ROWS, addSpeed, clusterBoxes, contextsForRpm, followsEngine, levelWord, logHz, logPos, newSpeed, onOrderLine, orderHz, pixelBins, relativeLevel, rpmRange, rpmRow, speedFill, speedMean, visitedRows } from '../src/pages/lab/charts/speedmap.js';
 import { NCOLS, NROWS, TARGET, addCover, cellOf, cellState, newCover, shade } from '../src/pages/lab/charts/coverage.js';
 import { fusedOf, stackRuns, topClasses } from '../src/pages/lab/charts/stack.js';
@@ -349,4 +349,20 @@ test('a cell is judged against the same pitch at the other speeds, not against t
   const flat = newSpeed(2);
   addSpeed(flat, 1000, [-50, -50]);
   assert.equal(relativeLevel(flat, 10, 0), 0.5, 'one speed only: nothing to compare with');
+});
+
+test('Detectors: the furthest-from-normal rows re-order only when one clearly overtakes another', () => {
+  const r = (id, z) => ({ id, z });
+  const ids = (rows) => rows.map((x) => x.id);
+  assert.deepEqual(ids(stableRows(null, [r('a', 3), r('b', 5), r('c', 4)])), ['b', 'c', 'a'], 'first time: furthest first');
+  assert.deepEqual(ids(stableRows(['b', 'c', 'a'], [r('a', 3), r('b', 4), r('c', 4.3)])), ['b', 'c', 'a'], 'a small lead does not re-order');
+  assert.deepEqual(ids(stableRows(['b', 'c', 'a'], [r('a', 3), r('b', 4), r('c', 6)])), ['c', 'b', 'a'], 'a clear overtake does');
+  assert.deepEqual(ids(stableRows(['b', 'c', 'a'], [r('a', 3), r('b', 4)])), ['b', 'a'], 'a row that no longer qualifies goes');
+  const five = ['a', 'b', 'c', 'd', 'e'];
+  const now = [r('a', 9), r('b', 8), r('c', 7), r('d', 6), r('e', 3)];
+  assert.deepEqual(ids(stableRows(five, [...now, r('f', 3.3)])), five, 'a newcomer just past the last row stays out');
+  assert.deepEqual(ids(stableRows(five, [...now, r('f', 8)])), ['a', 'b', 'c', 'f', 'd'], 'a clear newcomer comes in at its place');
+  // the passes always end, whatever the order: a reversed list of 20, each clearly apart, sorts out
+  const many = Array.from({ length: 20 }, (_, i) => r(`s${i}`, 2 * 1.5 ** i));
+  assert.deepEqual(ids(stableRows(many.map((x) => x.id), many, { max: 20 })), ids([...many].reverse()));
 });

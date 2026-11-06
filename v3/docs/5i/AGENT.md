@@ -72,6 +72,15 @@ Candidates, in the order the spec asks to try them:
 | `qwen2.5:7b-instruct` | ~4.7 GB | default; needs ~8 GB of free RAM (or a GPU with 6 GB+) |
 | `qwen2.5:3b-instruct` | ~1.9 GB | the 7B is too slow on this laptop |
 | `llama3.1:8b` | ~4.9 GB | an alternative with tool calling |
+| `qwen3:4b-instruct` | ~2.5 GB | a smaller model with tool calling; the one pulled on Krish's laptop |
+
+**Which one answers.** Without `AUTOPULSE_AGENT_MODEL`, the backend uses the first of `qwen2.5:7b-instruct`,
+`qwen2.5:3b-instruct`, `qwen3:4b-instruct` and `llama3.1:8b` that is pulled (`MODEL_CHOICES` in
+`backend/agent/llm.py`). `/api/agent/status` shows which one it picked. Setting `AUTOPULSE_AGENT_MODEL` pins one model;
+if that model isn't pulled, the chat uses the offline answers.
+
+Before this fallback, the backend asked only for `qwen2.5:7b-instruct`. On a laptop with only `qwen3:4b-instruct`
+pulled, `/api/agent/status` said `available: false` while Ollama was running, and every question got the offline answer.
 
 ```bash
 ollama pull qwen2.5:3b-instruct

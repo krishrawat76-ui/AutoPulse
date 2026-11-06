@@ -1,6 +1,6 @@
 // End-to-end smoke test of the dashboard against a running stack (run.command 3 / run.bat 3: vehicle +
 // dashboard API + Vite, already paired). Drives the installed Google Chrome with a fake microphone.
-//   node e2e/smoke.mjs [--base http://localhost:5173] [--shots <dir>]
+//   node e2e/smoke.mjs [--base http://localhost:5173] [--shots <dir>] [--only <regex>]   (--only: just the steps it matches)
 // Every step prints PASS / FAIL; the exit code is the number of failures. With --shots, every tab is also
 // captured in both themes at 1440 x 900.
 import { mkdirSync } from 'node:fs';
@@ -11,12 +11,14 @@ import { chromium } from 'playwright';
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
 const BASE = arg('base', 'http://localhost:5173');
 const SHOTS = arg('shots', null);
+const ONLY = arg('only', null) && new RegExp(arg('only'), 'i');
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SAMPLE_WAV = join(HERE, '..', 'public', 'samples', 'misfire_072.wav');
 const TABS = ['overview', 'check', 'drive', 'signatures', 'insights', 'evidence'];
 
 let failures = 0;
 async function step(name, fn) {
+  if (ONLY && !ONLY.test(name)) return;
   const t0 = Date.now();
   try {
     const note = await fn();
@@ -179,12 +181,20 @@ await step('Evidence tables load', async () => {
 });
 
 await step('Ask AutoPulse answers', async () => {
+  // the 5I drawer: the local model when Ollama has one pulled, else the built-in offline answers (both must answer)
   await go('overview');
   await page.getByRole('button', { name: 'Ask AutoPulse' }).click();
-  await page.getByPlaceholder(/why is the score low/i).fill('What is knock?');
-  await page.keyboard.press('Enter');
-  await page.locator('.ask-a').first().waitFor({ timeout: 10000 });
-  return (await page.locator('.ask-a').first().innerText()).slice(0, 60);
+  const box = page.getByRole('textbox', { name: 'Your question' });
+  await box.fill('What is knock?');
+  await box.press('Enter');
+  const answer = page.locator('.agent-a .agent-text').first();
+  await answer.waitFor({ timeout: 40000 });                                 // a cold model takes ~10 s for its first words
+  await page.waitForFunction(() => !document.querySelector('.agent-a .agent-caret'), null, { timeout: 40000 });
+  const text = (await answer.innerText()).trim();
+  ok(text.length > 20, `answer too short: "${text}"`);
+  const mode = await page.locator('.agent-mode').first().getAttribute('class').catch(() => '');
+  await page.keyboard.press('Escape');
+  return `${/is-model/.test(mode) ? 'model' : 'offline'}: ${text.slice(0, 60)}`;
 });
 
 await step('Health report opens', async () => {

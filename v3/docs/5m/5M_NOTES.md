@@ -665,3 +665,99 @@ elements that are already painted, so they cost nothing at rest.
 - Two e2e failures, both present on release-final too:
   - **smoke**, "Ask AutoPulse answers": needs the backend, which the preview server doesn't have.
   - **glass-check**, light theme tab pass: 1–2 dark flashes mid-page (2 on release-final, 1 here), nowhere near the rail.
+
+## release-final: the Detectors card holds still; the two old e2e failures fixed
+
+### The Detectors card (Signature lab)
+**What was wrong.** The card's height came from its content. The first-screen grid row was
+`minmax(min-content, 1fr)` (B16). So opening Why?, rows coming and going (0–5), long names wrapping and the
+"2 more / Fewer" button all resized the card, and Model votes and the Doorway below it moved.
+
+**What it does now:**
+- **A fixed height from the grid.** The row is `minmax(500px, 1fr)` and the card's cell has `contain: size`, so content
+  can't size it. The card is 624 px at 1440×900 and 544 px at 1280×800, the same in every state.
+- **Three zones:**
+  - **Top**, static: the header, the two meters and Why?.
+  - **Middle**, scrolling: the Why? list, or with Why? closed the hint "Open Why? to see which signals are furthest from
+    normal."
+    - The list is `overflow-y: auto` with `overscroll-behavior: contain`, so page scrolling isn't trapped.
+    - `overflow-anchor: none` keeps the scroll position when rows re-order.
+    - It has a thin scrollbar, and a 16 px mask fade at an edge only while there is more to scroll that way.
+    - It is reachable by keyboard (`tabindex="0"`, an aria-label).
+  - **Bottom**, pinned: the sentence (room for 3 lines) and Mark serviced.
+- **The rows:**
+  - All rows show (up to 5). The "N more / Fewer" button is gone.
+  - Each row is 36 px: the name on one line with an ellipsis (the full name in the hover and in `title`), then the
+    track.
+- **Calm ordering.** `stableRows` in `charts/stats.js` handles it:
+  - a row passes the one above only when it is clearly further (more than ×1.2 and more than 0.5 apart);
+  - a newcomer has to beat the last shown row by the same margin to get in.
+  - Moves are a FLIP slide (transform only, 260 ms), and new rows fade in. Under reduced motion nothing animates.
+- **The sentence.** When a fault is confirmed, the overall deviation is under its line and a shown row reads "much
+  higher", the sentence is: "Knock confirmed. Overall the sound is still inside this car's normal range, but a few
+  signals are well above it."
+  - It says "well below it" if every far row reads "much lower".
+  - The rows behind it are worked out whether or not Why? is open, so opening Why? never changes the sentence.
+  - It holds for 3 s after the last far row, so a signal at the cut-off doesn't flip it every second.
+
+**Check: `e2e/detectors-check.mjs`.**
+- **Setup:** the live mock learns the car's normal, then a knock is injected with an overall deviation of 1.7 (under
+  the 3.5 line, as on the real stack). Why? is open, and the run lasts 30 s.
+- **Measured:** a rAF loop records the card, Model votes, the Doorway, the bottom row and the first card below, every
+  frame.
+
+| | frames | largest move of anything | card height in every state |
+|---|---|---|---|
+| 1440×900 dark | 1815 | 0.00 px | 624 |
+| 1440×900 light | 1587 | 0.00 px | 624 |
+| 1280×800 dark | 1829 | 0.00 px | 544 |
+| 1280×800 light | 1573 | 0.00 px | 544 |
+
+- **Card states compared:** learning, healthy, Why? closed, the knock with 0 rows and with 5 rows.
+- **1280×800:** the list has 123 px for 219 px of rows, so it scrolls. Scrolled to the bottom, it stayed at 96.5 px
+  across the updates.
+- **Fit, at both sizes:** Mark serviced and the top zone stay inside the card. Model votes and the Doorway end inside
+  the window and clip nothing.
+- **Re-orders:** the mock's knock rows don't compete, so the run saw no same-length re-orders. The ordering rule is
+  covered by unit tests: a small lead, a clear overtake, a row dropping out, a newcomer at the edge, and that the
+  passes always end.
+- **Files:**
+  - card crops `5m-detectors-{1440x900,1280x800}-{dark,light}-{open,closed}.png`;
+  - full window `…-page.jpg`;
+  - the 30 s clip of the card, `detectors-knock-30s.webm` (1440×900 dark).
+
+### smoke, "Ask AutoPulse answers": two causes
+1. **The test was stale.** It still looked for the pre-5I assistant: a placeholder matching "why is the score low" and
+   an `.ask-a` answer. The 5I drawer has a textarea named "Your question" and answers in `.agent-a .agent-text`. The
+   assistant answered all along; the test couldn't find it. The step now drives the current drawer, waits for the
+   streamed answer to finish (a cold model takes about 10 s) and reports whether the model or the offline answers
+   replied. Use `--only <regex>` to run a single step.
+2. **With Ollama running, it still answered offline.** The backend asked Ollama only for `qwen2.5:7b-instruct`. This
+   laptop has only `qwen3:4b-instruct` pulled, so `/api/agent/status` said `available: false` with Ollama up.
+   - **Fix:** without `AUTOPULSE_AGENT_MODEL`, the backend uses the first pulled of `MODEL_CHOICES` (qwen2.5 7b,
+     qwen2.5 3b, qwen3 4b, llama3.1 8b). The start-up warm-up loads that same model. Setting the variable still pins one
+     model. There is a test in `tests/test_agent_loop.py`, and `docs/5i/AGENT.md` explains it.
+- **Results:**
+  - **Offline** (the running backend on :8000 has the old code): pass, "Fuel detonating instead of burning smoothly…",
+    1.7–3.8 s.
+  - **Model** (the agent dev server with the fallback, no variable set): it picked `qwen3:4b-instruct` and passed with
+    "Knock means the engine fuel is exploding too early…". It used two tool calls and took 9.6–10.4 s from cold.
+  - **The full smoke** on the running stack: 16/16.
+- **To get model answers in `./run.command`, restart it.** The backend process that is running started before this
+  change.
+
+### glass-check, the light-theme "dark flash": the Doorway's chart, one frame at 200 px
+- **What flashed:** the Doorway, switching from Signature lab to the Cockpit, about 0.1 s into its morph.
+- **Why:** the Cockpit's `LineChart` mounts in place of the lab's chart. `useWidth` measured only through a
+  ResizeObserver in a plain effect, so the first frame painted at the chart's 200 px fallback inside a 602 px card. On
+  the light card that squeezed trace and knock band were the "dark" box (48×88 px at 1304,712). A per-frame probe showed
+  the svg width going 602 → **200** → 602.
+- **Fix:** `useWidth` and `useSize` measure the content box once in a layout effect, before the first paint, then follow
+  the observer. This fixes every chart's first frame, not only the Doorway's. The probe now reads 602 → 602.
+- **Result:** glass-check passes in both themes, with 0 flashes in scroll, tabs and idle. With `--out`, it now saves
+  the frames before and after each flash, and `--themes` limits the run to one theme.
+
+### Also seen, present on the build before this change too (not fixed here)
+- **layout-check:** the Diagnosis "evidence" line over the car is under 4.5:1 at 1280×800 (both themes) and 1440×900
+  light, on both builds. This change measured 4.46 / 3.19 / 3.77; the build before it measured 3.50 / 3.09 / 3.57.
+- **notify-check, "hover expands it":** fails on both builds. It passed in the previous session.
