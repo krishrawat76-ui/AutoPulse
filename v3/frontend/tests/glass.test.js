@@ -1,6 +1,6 @@
 // release-final: Liquid Glass across the whole app, from ONE set of glass tokens (src/glass.css). These keep it that way:
-// no glass values copied into other stylesheets, no lab-only gate, refraction only on large surfaces and the main
-// actions, and the Chromium gate with its solid fallback intact.
+// no glass values copied into other stylesheets, no lab-only gate, refraction on at most the two floating surfaces (5M),
+// steady glass baked (5M), and the Chromium gate with its solid fallback intact.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -48,23 +48,61 @@ test('every tab uses the shared glass components', () => {
   assert.match(read('App.jsx'), /<Refractor \/>/);
 });
 
-test('refraction: large surfaces, and only the main actions among the buttons', () => {
+test('5M: refraction on at most two surfaces, the ones that float over the page for a moment', () => {
   const glass = read('components/glass/Glass.jsx');
-  const sel = glass.match(/REFRACT_SELECTOR = \[([^\]]+)\]/)[1];
-  for (const s of ['.main .panel', '.main .glass', '.rail', '.doorway', '.nt-bg', '.agent']) assert.ok(sel.includes(s), s);
-  for (const s of ['.hpill', '.btn', '.chip', '.tip', '.term-card']) assert.ok(!sel.includes(s), `${s} must not refract`);
-  // GButton is frosted unless asked: `refract` appears only on the main actions
+  assert.match(glass, /REFRACT_SELECTOR = '\.nt-bg, \.agent'/);
+  assert.match(glass, /REFRACT_MAX = 2/);
+  assert.match(glass, /\.slice\(0, REFRACT_MAX\)/);
+  // the main actions keep the library's button (its look), without a blur or a bend behind it (glass.css)
   const users = walk(SRC).filter((p) => /\.(jsx|tsx)$/.test(p)).map((p) => [p, readFileSync(p, 'utf8')]);
   const refracting = users.flatMap(([p, s]) => (s.match(/<GButton[^>]*\brefract\b[^>]*>[^<]*/g) ?? []).map((m) => `${p.split('/src/')[1]}: ${m.split('>').pop().trim()}`));
   assert.deepEqual(refracting.map((r) => r.split(': ')[1]).sort(), ['Acknowledge', 'Acknowledge']);
+  assert.match(read('glass.css'), /\.g-btn\.lg-glass[^{]*\{[^}]*backdrop-filter: none/);
   assert.match(read('intro/ignition/Ignition.jsx'), /ref=\{startRef\} className=\{`ign-start g-refract/);
   assert.match(read('landing/Landing.tsx'), /ref=\{launchHero\}[^>]*g-refract/);
 });
 
-test('the Chromium gate and the solid fallback stay', () => {
+test('5M: steady glass is baked (no backdrop blur): cards, the rail, the doorway, small controls, floating things', () => {
+  const g = read('glass.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  // every rule in glass.css that still blurs is one of the floating, refracting surfaces or the dragged tab lens
+  const blurring = [...g.matchAll(/([^{}]+)\{[^}]*backdrop-filter:\s*(?!none)[^;]*blur\(/g)].map((m) => m[1].trim());
+  for (const sel of blurring) assert.match(sel, /^(\.nt-bg|\.agent|\.g-refract|\.glass-tabs \.lg-track\[data-lifted\])/, `${sel} still blurs`);
+  for (const sel of ['.glass, .panel, .rail, .doorway', '.hpill, .pill-btn', '.csel-pop, .term-card']) {
+    const rule = g.slice(g.indexOf(sel), g.indexOf('}', g.indexOf(sel)));
+    assert.match(rule, /backdrop-filter: none/, `${sel} is baked`);
+  }
+  assert.match(g, /--g-blur: 16px/);
+  assert.match(read('components/TopBlur.jsx'), /const RADII = \[3, 12\]/);
+  assert.match(g, /prefers-reduced-transparency[\s\S]*\.nt-bg[^{]*\{[^}]*backdrop-filter: none/);
+});
+
+test('the Chromium gate stays; ?glass=solid and Safari use the same glass, no sheen or noise on the cards (5M 3c)', () => {
   const r = read('lib/refraction.js');
   assert.match(r, /Chrom\(e\|ium\)/);
   assert.match(r, /GLASS_MODE === 'frosted'/);
   assert.match(read('lib/engine.js'), /'solid'/);
-  assert.match(read('v4.css'), /html\.glass-solid \.main \.glass/);
+  const v4 = read('v4.css');
+  assert.doesNotMatch(v4, /html\.glass-solid[^{]*\{[^}]*background-image/);
+  assert.doesNotMatch(v4, /html\.glass-solid[^{]*\{[^}]*backdrop-filter: blur/);
+});
+
+test('5M 3c: cards over the stage get the light tint, in both themes, and fade only while the frost comes and goes', () => {
+  const g = read('glass.css');
+  assert.match(g, /--g-tint-stage: rgb\(var\(--bg-rgb\) \/ \.34\)/);   // --bg-rgb is light in the light theme
+  assert.match(g, /html\.frost-stage \.main :is\(\.glass, \.panel\):not\(\.car-panel\)[^{]*\{[^}]*var\(--g-tint-stage\)/);
+  assert.match(g, /html\.frost-anim [^{]*\{[^}]*transition: background-color \.3s/);
+  assert.match(g, /prefers-reduced-motion: reduce\)[\s\S]*html\.frost-anim[^{]*\{[^}]*transition: none/);
+  assert.match(g, /prefers-reduced-transparency[\s\S]*--g-tint-stage: var\(--g-tint\)/);
+  const stage = read('stage/StageCanvas.jsx');
+  assert.match(stage, /KILL\.frost/);
+  assert.match(stage, /prefers-reduced-transparency: reduce/);
+});
+
+test('5M §1f: the Low quality level is solid glass; the pins sit under the shell', () => {
+  const g = read('glass.css');
+  assert.match(g, /html\.q-low \{[^}]*--g-tint: rgba\(24, 22, 20, \.94\)/);
+  assert.match(g, /html\.q-low :is\(\.nt-bg, \.agent, \.g-refract\[data-lg-refract\]\) \{[^}]*backdrop-filter: none/);
+  assert.match(g, /html\.q-low \.top-blur > i \{ display: none; \}/);
+  assert.match(read('styles.css'), /\.car-pins \{[^}]*z-index: 0;/);
+  assert.match(read('stage/StageCanvas.jsx'), /quality\.tier !== 'low'/);
 });

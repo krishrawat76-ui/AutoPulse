@@ -44,7 +44,9 @@ function SensorRow({ label, value, range, values, priority, spot, ago, name }) {
         <span className="rail-l" />
         <span className="nb" style={{ left: pct(range.normal[0]), width: `calc(${pct(range.normal[1])} - ${pct(range.normal[0])})` }} />
         {limit != null && <span className="lim" style={{ left: pct(limit) }} />}
-        {ok && <span className={`mk ${out ? 'out' : ''}`} style={{ left: pct(value) }} />}
+        {/* 5M step 6: the marker rides a full-width runner moved by a transform (composited); a `left` transition laid
+            out and repainted the page on every frame for half of each second, on real data that moves every second */}
+        {ok && <span className="mk-run" style={{ transform: `translateX(${pct(value)})` }}><span className={`mk ${out ? 'out' : ''}`} /></span>}
       </div>
       <div className="spk"><Sparkline values={values} range={range} priority={priority} height={22} ago={ago} label={name} /></div>
     </div>
@@ -237,7 +239,7 @@ export default function Overview() {
               <div key={r.k} className={`pbar ${i === 0 ? 'top' : ''}`} style={{ '--c': i === 0 && engineP ? prioColor(engineP) : undefined }}>
                 <span className="n">{r.c}</span>
                 <span className="v">{Math.round(r.v * 100)}%</span>
-                <div className="bar"><div style={{ width: `${r.v * 100}%` }} /></div>
+                <div className="bar"><div style={{ transform: `scaleX(${Math.max(0, Math.min(1, r.v))})` }} /></div>
               </div>
             ))}
           </div>

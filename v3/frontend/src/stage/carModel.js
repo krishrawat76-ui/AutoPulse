@@ -262,6 +262,14 @@ function addLines(built, o, geo, role, zone, { child = true, phase2 = false, ord
  * Colour the car for these zone statuses and this palette: line widths, opacities and colours, which passes
  * show, the alarm fills, the skins. Cheap: nothing is rebuilt (zone changes and theme switches call it).
  */
+/**
+ * Spec 5M: line widths are in device pixels (worldUnits: false), and the look was drawn at the pixel ratio the canvas
+ * used to get (min(devicePixelRatio, 2)). The stage now draws at a lower ratio (1.5 on Retina, 1 while the camera
+ * sweeps), so widths are scaled by ratio / that, and the lines keep their weight on screen.
+ */
+let lineScale = 1;
+export function setLineScale(k) { lineScale = k; }
+
 export function styleCar(built, zones, C = palette()) {
   built.zones = zones; built.C = C;
   const statusOf = (z) => (z ? zones?.[z] || 'ok' : 'ok');
@@ -272,7 +280,7 @@ export function styleCar(built, zones, C = palette()) {
     e.obj.visible = !!st;
     e.bad = bad;
     if (!st) continue;
-    e.m.linewidth = st[0];
+    e.m.linewidth = st[0] * lineScale;
     e.base = st[1];
     e.m.color.set(bad ? C.status[status] || C.status.warning : C[INK[e.role]]);
   }
@@ -284,6 +292,8 @@ export function styleCar(built, zones, C = palette()) {
   }
   for (const f of built.lightFills) f.m.color.set(C[f.role]);
   for (const sk of built.skins) sk.m.uniforms.color.value.set(C[sk.role]);
+  // spec 5M: the faulty parts pulse (applyLayers), so the stage keeps drawing (at its slow rate) while any are shown
+  built.pulsing = built.lines.some((e) => e.bad && e.obj.visible) || built.fills.some((f) => f.bad);
 }
 
 /**

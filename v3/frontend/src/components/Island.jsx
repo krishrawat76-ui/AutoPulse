@@ -12,7 +12,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ISLAND, NEIGHBOUR } from '../lib/spring.js';
 import { KILL } from '../lib/killSwitch.js';
-import { DEBUG } from '../lib/debugFlags.js';
+import { DEBUG_ON } from '../lib/debugFlags.js';
 
 // ---- one open at a time
 let openId = null;
@@ -25,7 +25,7 @@ export const islands = {
   get: () => openId,
 };
 const useOpenId = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => openId, () => null);
-if (typeof window !== 'undefined' && DEBUG) window.__island = islands;
+if (typeof window !== 'undefined' && DEBUG_ON) window.__island = islands;
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const R_OPEN = 18;              // px: the expanded surface's corner radius
@@ -126,7 +126,9 @@ export function Island({ id, label, children, className = '' }) {
       return;
     }
     pushNeighbours(s, before);
-    run(lbl.current, [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(6px)' }], { duration: OUT, easing: 'ease-in', fill: 'forwards' });
+    // 5M step 4: no fill: the inline opacity 0 above already holds the end, and a held blur(6px) filter stayed on the label
+    // for as long as the island was open
+    run(lbl.current, [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(6px)' }], { duration: OUT, easing: 'ease-in' });
     const { frames, duration } = surfaceFrames(w0, h0, w1, h1, false);
     run(bg.current, frames, { duration, easing: 'linear', fill: 'backwards' });
     run(body.current, [{ opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0px)' }],

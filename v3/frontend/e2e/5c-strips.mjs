@@ -25,7 +25,7 @@ await ctx.addInitScript((t) => localStorage.setItem('ap-theme', t), THEME);
 const page = await ctx.newPage();
 page.setDefaultTimeout(30000);
 await mockLive(page);
-await page.goto(`${BASE}/dashboard?page=overview&nostage&intro=0`, { waitUntil: 'domcontentloaded' });
+await page.goto(`${BASE}/dashboard?page=overview&nostage&intro=0&debug`, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('.bell');
 await page.waitForTimeout(2500);
 

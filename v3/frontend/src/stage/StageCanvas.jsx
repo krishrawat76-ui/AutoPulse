@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { cssVar } from '../theme.js';
 import { Director, homeAz, poseFor } from './director.js';
-import { abortScene, applyLayers, buildCar, carLength, clipCar, disposeCar, geometryOf, loadScene, makeFloor, palette, styleCar, xrayUrl } from './carModel.js';
+import { abortScene, applyLayers, buildCar, carLength, clipCar, disposeCar, geometryOf, loadScene, makeFloor, palette, setLineScale, styleCar, xrayUrl } from './carModel.js';
 import { createIntro } from '../intro/introScene.js';
 import { createIgnition } from '../intro/ignition/scene.js';
 import { applyMatch, matchFootprint, poseInCar, poseInWorld } from '../intro/ignition/footprint.js';
@@ -17,6 +17,11 @@ import { BASE_RATE, createClock, targetRate } from '../intro/ignition/nano/clock
 import { DEBUG } from '../lib/debugFlags.js';
 import { MAX_DPR } from '../lib/engine.js';
 import { mark } from '../lib/timing.js';
+import { registerRenderer } from '../lib/perfOverlay.js';
+import { KILL } from '../lib/killSwitch.js';
+import { createFrost } from './frost.js';
+import { createFrostRects } from './frostRects.js';
+import { DPR as TIER_DPR, quality } from '../lib/qualityApp.js';
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // a direct load of a tab without the car downloads nothing early (dashboard.html skips its preload too)
@@ -34,6 +39,66 @@ const FADE_SKIP = 250, FADE_REDUCED = 300;
 /** How much further round the assemble swing takes the camera than the lock-on left it (rad, the turntable's way). */
 const SWING_TURN = 0.25;
 const ZONE_R = { engine: 0.42, cooling: 0.3, fuel: 0.24, battery: 0.2, tyre: 0.36 };
+/**
+ * Spec 5M, render on demand: the canvas draws only when something asks. 'fast' (every display frame) while a transition,
+ * the intro, a drag or a fade runs; 'slow' (SLOW_MS apart, ~30 fps) while the idle motion turns the car or a faulty part
+ * pulses; otherwise nothing until store.wake(), an input, or the layout watch sees the car's slot or a pin's chip move.
+ */
+const SLOW_MS = 20;                     // a timeout this long lands on the second display frame at 60 Hz: ~30 fps
+const WATCH_MS = 250;
+/** The camera sweeps that draw at pixel ratio 1 (the full-screen orbits, where the motion hides it). */
+const SWEEPS = new Set(['dive', 'pullout']);
+/** The pixel ratio the look was drawn at (before 5M the canvas used min(devicePixelRatio, 2)): line widths scale from it. */
+const LOOK_DPR = Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, 2);
+// spec 5M §1f: the quality level caps it further (High 1.5, Balanced 1.25, Low 1)
+const restDpr = () => Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, MAX_DPR, TIER_DPR[quality.tier] ?? MAX_DPR);
+/**
+ * Spec 5M step 3c: the cards over the car are frosted by the stage itself (stage/frost.js): a blurred copy of the scene
+ * inside their rounded rects, drawn only when the stage draws anyway. Off with ?nofrost and for reduced transparency
+ * (solid cards there). While it is on, html.frost-stage gives the cards their light tint (glass.css); it fades in and out
+ * over FROST_FADE ms (instant with reduced motion).
+ */
+const FROST_ON = !KILL.frost && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-transparency: reduce)').matches);
+const FROST_FADE = 300;
+let frostAnimTimer = 0;
+function setFrostClass(on) {
+  const html = document.documentElement.classList;
+  if (html.contains('frost-stage') === on) return;
+  html.add('frost-anim');                              // the tint's transition, only while it fades (glass.css)
+  html.toggle('frost-stage', on);
+  clearTimeout(frostAnimTimer);
+  frostAnimTimer = setTimeout(() => html.remove('frost-anim'), FROST_FADE + 60);
+}
+
+/**
+ * Spec 5M: after the intro, release the shader programs the dashboard's materials compiled under the intro's renderer
+ * state (tone mapping, clipping, no fog): three keeps every variant a material ever used until that material is disposed,
+ * so a dashboard after the intro held 27 programs against 6 without it. Each material keeps only the program it draws
+ * with now. (WebGLPrograms.releaseProgram, which three runs on dispose, does the same: drop it from the program list at
+ * zero users and destroy it.) Returns how many references were dropped.
+ */
+function pruneStalePrograms(gl, scene) {
+  const programs = gl.info.programs;
+  let n = 0;
+  scene.traverse((o) => {
+    const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of mats) {
+      const p = gl.properties.get(m);
+      if (!p?.programs || !p.currentProgram) continue;
+      for (const [key, prog] of p.programs) {
+        if (prog === p.currentProgram) continue;
+        p.programs.delete(key);
+        n++;
+        if (--prog.usedTimes === 0) {
+          const i = programs.indexOf(prog);
+          if (i >= 0) { programs[i] = programs[programs.length - 1]; programs.pop(); }
+          prog.destroy();
+        }
+      }
+    }
+  });
+  return n;
+}
 
 /** The transition to play when a shot changes without a tab switch (pairing, a Health check selection…). */
 function inferred(prev, next) {
@@ -45,8 +110,8 @@ function inferred(prev, next) {
   return { kind: 'glide', dur: 1200 };
 }
 
-function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
-  const { scene, camera, size, gl } = useThree();
+function Scene({ store, type, hint, zonesKey, theme, want }) {
+  const { scene, camera, size, gl, invalidate, setDpr } = useThree();
   const intro = useRef(null);          // the launch intro while it plays: { ctl, mode, start, handed }
   const [introOn, setIntroOn] = useState(false);
   const director = useMemo(() => new Director(), []);
@@ -57,7 +122,21 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
   const camWorld = useMemo(() => new THREE.Vector3(), []);
   const tmp = useMemo(() => new THREE.Vector3(), []);
   const xrayPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(1, 0, 0), -1e4), []);   // the HUD scan's, on the x-ray car
-  const loopOn = useRef(true);
+  const shown = useRef(true);          // 5M: the canvas is visible (hidden while nothing is on it, B15)
+  const timer = useRef(0);             // 5M: the next slow frame
+  const dprNow = useRef(0);            // 0: the first frame applies the rest ratio (the Canvas starts at its own 1.5)
+  const pruneIn = useRef(0);           // 5M: frames until the intro's stale programs are released
+  const lastFrame = useRef({ t: 0, expected: 1000 / 60 });   // 5M §1f: frame times for the quality level
+  const frost = useRef({ target: 0, mix: 0 });   // 5M 3c: the stage's frost, fading 0..1
+  const frostRects = useRef(null);     // 5M 3c: the cards it frosts (stage/frostRects.js)
+  // 5M step 4: the frost pass lives as long as the stage and compiles at once, in the background: created on its first
+  // frame (after the intro) its three programs stalled the dashboard's first frames
+  const frostPass = useMemo(() => (FROST_ON ? createFrost(gl) : null), [gl]);
+  useEffect(() => {
+    if (!frostPass) return undefined;
+    frostPass.prepare().then(() => invalidate(), () => {});
+    return () => frostPass.dispose();
+  }, [frostPass, invalidate]);
   const clock = useRef(0);
 
   // fog fades lines with depth (alpha, not tint); the floor follows the theme
@@ -153,7 +232,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     // the launch intro plays first, in this same canvas, and owns the camera until it hands over:
     // spec 5A's ignition intro (store.intro.kind === 'ignition'), or spec 02's
     if (store.intro && !store.intro.finished) {
-      if (store.intro.kind === 'ignition' ? ignitionFrame(now, W, H, cur, ctx) : introFrame(now, dt, W, H, cur, ctx)) return;
+      if (store.intro.kind === 'ignition' ? ignitionFrame(now, W, H, cur, ctx) : introFrame(now, dt, W, H, cur, ctx)) { schedule('fast'); return; }
     }
 
     // a new shot (tab switch, slot, selection): start its transition from wherever the camera is now
@@ -226,27 +305,130 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
     writePins(store, cur, s, camera, tmp, W, H);
     writeBackdrop(store, director, ctx);
 
-    // nothing moving and nothing visible: stop rendering until the next shot (spec 01 §7)
-    const busy = director.active || fading || store.dirty || DEBUG.always;   // ?always: never pause (5B bisect)
-    if (busy !== loopOn.current) {
-      loopOn.current = busy;
-      setLoop(busy);
-      // B15: a canvas that stops rendering is hidden, so the compositor never shows a stale or cleared frame under
-      // the glass (it only stops once nothing is visible: the car is away and still)
-      gl.domElement.style.visibility = busy ? '' : 'hidden';
+    // 5M: what the next frame needs. Before, a visible car kept the loop at every display frame; now a car standing
+    // still draws nothing, the idle motion and the fault pulse draw at ~30 fps, and only real motion at full rate.
+    const visible = !!s && s.opacity > 0.001;
+    const introOn = !!store.intro && !store.intro.finished;
+    if (director.spec?.rect && director.spec.shot !== 'away') {      // the car scrolled out of view: nobody's looking
+      const r = director.spec.rect;
+      scrolledAway.current = r.y + r.h < 0 || r.y > H;
     }
+    // 5M §1f: the turntable's idle spin is High only (Balanced and Low: ambient motion off)
+    director.hold = hidden.current || scrolledAway.current || quality.tier !== 'high';
+    // 5M: two frames after the intro is done, the dashboard has drawn with its own state: drop the intro's variants
+    if (pruneIn.current > 0 && --pruneIn.current === 0) {
+      const n = pruneStalePrograms(gl, scene);
+      if (import.meta.env.DEV) console.info(`[stage] released ${n} intro program references; ${gl.info.programs.length} programs left`);
+    }
+    // 5M 3c: the frost (and the cards' light tint) while the car is on screen and no intro owns the canvas
+    const frostWant = FROST_ON && quality.tier !== 'low' && visible && !introOn ? 1 : 0;   // Low: solid glass, no frost
+    if (FROST_ON) { frost.current.target = frostWant; setFrostClass(frostWant === 1); }
+    const frostFading = frost.current.mix !== frost.current.target;
+    const fast = introOn || !!director.anim || director.user || fading || frostFading || store.dirty || pruneIn.current > 0;
+    const slow = visible && (director.idleMoving || (!!cur?.built.pulsing && quality.tier !== 'low'));   // Low: no pulse
+    schedule(fast ? 'fast' : slow ? 'slow' : 'off');
+    // 5M §1f: this frame's time for the quality level (the interval it was scheduled for: a display frame, or the slow slot)
+    if (!introOn) {
+      const lf = lastFrame.current;
+      if (lf.t) quality.frame(now, now - lf.t, lf.expected);
+      lf.t = now;
+      lf.expected = fast ? 1000 / 60 : slow ? 2000 / 60 : Infinity;
+    }
+    // the full-screen sweeps draw at pixel ratio 1, everything else at the rest ratio (never during the intro: its
+    // composer is sized to the canvas)
+    const dpr = !introOn && director.anim && SWEEPS.has(director.anim.kind) ? 1 : restDpr();
+    if (dpr !== dprNow.current) applyDpr(dpr);
+    // B15: a canvas with nothing on it is hidden, so the compositor never shows a stale or cleared frame under the glass
+    const show = visible || fast;
+    if (show !== shown.current) { shown.current = show; gl.domElement.style.visibility = show ? '' : 'hidden'; }
     if (s) {
       window.__stageState = s;
     }
     attachControls(ctl.current, director, camera);
   });
 
-  // the frame loop restarts whenever the store has something new
+  /** 5M: ask for the next frame: now ('fast'), in SLOW_MS ('slow'), or not at all ('off': wait for a wake). */
+  function schedule(mode) {
+    clearTimeout(timer.current);
+    if (DEBUG.always) return;                            // ?always: the loop draws every frame anyway (5B bisect)
+    if (mode === 'fast') invalidate();
+    else if (mode === 'slow') timer.current = setTimeout(() => invalidate(), SLOW_MS);
+  }
+
+  /** 5M: a new pixel ratio, with the line widths scaled so the lines keep their weight on screen. */
+  function applyDpr(dpr) {
+    dprNow.current = dpr;
+    setDpr(dpr);
+    setLineScale(dpr / LOOK_DPR);
+    for (const c of cars.current) if (c.built.zones) styleCar(c.built, c.built.zones, c.built.C);
+  }
+  useEffect(() => { setLineScale(restDpr() / LOOK_DPR); }, []);
+
+  // 5M §1f: a new quality level: draw (the pixel ratio, the spin and the frost follow it in the frame)
+  useEffect(() => quality.subscribe(() => invalidate()), [invalidate]);
+
+  // the store has something new (a shot, a style, the model): draw
   useEffect(() => {
-    const wake = () => { if (!loopOn.current) { loopOn.current = true; gl.domElement.style.visibility = ''; setLoop(true); } };
+    const wake = () => { shown.current = true; gl.domElement.style.visibility = ''; invalidate(); };
     store.wakers.add(wake);
     return () => store.wakers.delete(wake);
-  }, [store, setLoop, gl]);
+  }, [store, gl, invalidate]);
+
+  // 5M: any input restarts the idle motion (and draws, if the stage was resting); a hidden tab or a blurred window stops
+  // it at once (Chrome already stops drawing a hidden tab; this also stops it for a window in the background)
+  const hidden = useRef(typeof document !== 'undefined' && (document.hidden || !document.hasFocus()));
+  const scrolledAway = useRef(false);
+  useEffect(() => {
+    const poke = () => {
+      const resting = !director.idleMoving || director.motion < 1;
+      director.poke(performance.now());
+      if (resting) invalidate();
+    };
+    const look = () => { hidden.current = document.hidden || !document.hasFocus(); if (!hidden.current) poke(); else invalidate(); };
+    const opts = { passive: true, capture: true };
+    const evs = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart'];
+    evs.forEach((e) => window.addEventListener(e, poke, opts));
+    window.addEventListener('focus', look);
+    window.addEventListener('blur', look);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      evs.forEach((e) => window.removeEventListener(e, poke, opts));
+      window.removeEventListener('focus', look);
+      window.removeEventListener('blur', look);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, [director, invalidate]);
+
+  // 5M: while the stage rests, a cheap watch (4 Hz) on what the pins and the garage light follow: the car's slot and the
+  // pins' chips. A card above growing moves them without a scroll or a resize; then one frame puts everything back.
+  useEffect(() => {
+    let last = '';
+    const id = setInterval(() => {
+      if (document.hidden) return;
+      const r = director.spec?.shot !== 'away' ? director.spec?.measure?.() : null;
+      let key = r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.w)},${Math.round(r.h)}` : '-';
+      for (const p of store.pins) {
+        const c = p.chip?.current?.getBoundingClientRect();
+        if (c) key += `|${Math.round(c.left)},${Math.round(c.top)}`;
+      }
+      if (key !== last) { last = key; invalidate(); }
+      frostRects.current?.check();                     // 3c: a card moved by something that isn't a card (a banner above)
+    }, WATCH_MS);
+    return () => clearInterval(id);
+  }, [director, store, invalidate]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  // 5M 3c: the cards the frost is drawn under; a frame only when one of them really moved
+  useEffect(() => {
+    if (!FROST_ON) return undefined;
+    const fr = createFrostRects({
+      slot: () => (director.spec && director.spec.shot !== 'away' ? director.spec.rect ?? null : null),
+      onChange: () => { if (frost.current.mix > 0 || frost.current.target > 0) invalidate(); },
+    });
+    frostRects.current = fr;
+    store.frost = fr;                                   // debug / e2e (window.__stage.frost)
+    return () => { fr.dispose(); frostRects.current = null; store.frost = null; setFrostClass(false); };
+  }, [director, store, invalidate]);
 
   useEffect(() => () => ctl.current.controls?.dispose(), []);
   useEffect(() => { intro.current?.ctl?.setSize(size.width, size.height); }, [size.width, size.height]);
@@ -592,6 +774,7 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
         .then(() => (gl.compileAsync ? gl.compileAsync(scene, camera) : gl.compile(scene, camera)))
         .then(() => ctlr.compileNano())
         .then(() => ctlr.compileDashboard())
+        .then(() => ctlr.compileGlows?.())
         .then(() => {
           // first draws and uploads now, not on the flip's first frame or the swing's (scene.js warm)
           const c = cars.current[cars.current.length - 1];
@@ -600,6 +783,13 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
             if (c) { c.built.root.visible = on; if (on) applyLayers(c.built, 0, 1, 0.5); }
             floor.current?.set(on ? 1 : 0);
           });
+        })
+        .then(() => frostPass?.prepared)
+        .then(() => {
+          // 5M step 4: three runs a program's first use (its uniforms and attributes, a wait on the GPU process) on its
+          // first draw; for the variants first drawn at the hand-off and the end that was 60-110 ms in the middle of the
+          // run. Do it for every program now, behind the veil.
+          for (const p of gl.info.programs) { p.getUniforms(); p.getAttributes(); }
         })
         .then(() => { I.ready = true; S.emit?.('ready'); }, (e) => { console.warn('ignition model failed to load', e); I.failed = true; });
       ctlr.setSize(W, H);
@@ -730,10 +920,33 @@ function Scene({ store, type, hint, zonesKey, theme, want, setLoop }) {
       store.pending = null;
     }
     S.finished = true;
+    pruneIn.current = 3;                                // 5M: see pruneStalePrograms
+    invalidate();
     S.emit(skipped ? 'skipped' : 'done');
   }
 
-  return introOn ? <IntroRender intro={intro} store={store} /> : null;
+  if (introOn) return <IntroRender intro={intro} store={store} />;
+  return frostPass ? <FrostRender pass={frostPass} frost={frost} rects={frostRects} theme={theme} /> : null;
+}
+
+/**
+ * 5M 3c: outside the intro, the stage's own render (a priority above 0 replaces r3f's): the scene, then the frost inside
+ * the cards' rects (stage/frost.js). The fade advances here, a frame at a time (the frame loop keeps drawing while it runs).
+ */
+function FrostRender({ pass, frost, rects, theme }) {
+  useFrame((state, dt) => {
+    state.gl.render(state.scene, state.camera);
+    const f = frost.current;
+    if (f.mix !== f.target) {
+      const step = reducedMotion() ? 1 : Math.min(0.05, dt) / (FROST_FADE / 1000);
+      f.mix = f.target > f.mix ? Math.min(f.target, f.mix + step) : Math.max(f.target, f.mix - step);
+    }
+    const fr = rects.current;
+    if (!fr || f.mix <= 0) return;
+    if (fr.dirty) fr.measure();                        // a scroll: measured in this frame, so the frost stays under the card
+    if (fr.n) pass.render(fr.list, fr.n, f.mix * f.mix * (3 - 2 * f.mix), state.size.width, state.size.height, theme === 'light' ? 'light' : 'dark');
+  }, 1);
+  return null;
 }
 
 /** While the intro plays, it renders through its own composer (bloom). A priority above 0 replaces r3f's render. */
@@ -864,9 +1077,7 @@ function syncControls(c, director, camera, now, ctx) {
 }
 
 export default function StageCanvas({ store, type, hint, zonesKey, theme }) {
-  const [loop, setLoopState] = useState('always');
   const [want, setWant] = useState(false);
-  const setLoop = (on) => setLoopState(on ? 'always' : 'demand');
   // the model is fetched only once a page with the car asks for it (?page=evidence fetches nothing)
   useEffect(() => {
     const check = () => { if (store.spec.shot !== 'away') setWant(true); };
@@ -875,18 +1086,19 @@ export default function StageCanvas({ store, type, hint, zonesKey, theme }) {
     return () => store.wakers.delete(check);
   }, [store]);
   return (
-    <Canvas className="car-stage" frameloop={loop} dpr={[1, MAX_DPR]}
+    <Canvas className="car-stage" frameloop={DEBUG.always ? 'always' : 'demand'} dpr={[1, MAX_DPR]}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       camera={{ fov: 30, near: 0.05, far: 100, position: [10, 3, 10] }}
       onCreated={({ gl, scene }) => {
         gl.setClearColor(0x000000, 0);
         store.renderer = gl;                         // debug / e2e: renderer.info.memory
         store.scene = scene;                         // debug / e2e: what is drawn
+        registerRenderer(gl);                        // spec 5M: the ?perf=1 overlay's WebGL numbers
         gl.domElement.setAttribute('role', 'img');
         gl.domElement.setAttribute('aria-label', 'The paired car, drawn as a see-through technical illustration');
       }}
       style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0 }}>
-      <Scene store={store} type={type} hint={hint} zonesKey={zonesKey} theme={theme} want={want} setLoop={setLoop} />
+      <Scene store={store} type={type} hint={hint} zonesKey={zonesKey} theme={theme} want={want} />
     </Canvas>
   );
 }

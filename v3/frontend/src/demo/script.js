@@ -31,7 +31,7 @@ export function stepAt(t) {
   return i;
 }
 
-/** Only with the flag, and only in a dev build: the demo must never run on its own. */
+/** Only with the flag, and only in a dev build (or one made for the demo: App.jsx ALLOW_DEMO): never on its own. */
 export function demoEnabled(search, dev) {
   return !!dev && new URLSearchParams(search).get('demo') === '1';
 }

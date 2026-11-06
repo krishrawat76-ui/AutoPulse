@@ -19,7 +19,7 @@ import { acknowledge } from '../../lib/acks.js';
 import { GButton } from '../glass/Glass.jsx';
 import { notifier } from '../../lib/notify.js';
 import { KILL } from '../../lib/killSwitch.js';
-import { DEBUG } from '../../lib/debugFlags.js';
+import { DEBUG_ON } from '../../lib/debugFlags.js';
 import Bell from './Bell.jsx';
 import { clearAlarms, injectAlarm, useAlarms, useCard } from './alarms.js';
 import { bodyIn, enterFrames, exitFrames, sizeFrames, SIZE_MS } from './motion.js';
@@ -44,7 +44,7 @@ export default function Notifications({ held = false, onGuidance }) {
   useEffect(() => { if (!held) notifier.update(open, all.map((a) => a.raw)); }, [open, all, held]);
 
   useEffect(() => {
-    if (!DEBUG) return undefined;
+    if (!DEBUG_ON) return undefined;
     const fn = (severity, title, action) => injectAlarm(severity, title, action);
     window.__notify = Object.assign(fn, {
       clear: clearAlarms, close: () => notifier.close('dev'), state: notifier.getState, remaining: notifier.remaining,
@@ -162,7 +162,7 @@ function NotifyCard({ id, bell, onGuidance }) {
 
   // ---- dev: pause and seek the enter / exit animation
   useEffect(() => {
-    if (!DEBUG) return undefined;
+    if (!DEBUG_ON) return undefined;
     window.__notifySeek = (t) => {
       if (t == null) { notifier.release('seek'); anims.current.forEach((a) => a.play()); return; }
       notifier.hold('seek');

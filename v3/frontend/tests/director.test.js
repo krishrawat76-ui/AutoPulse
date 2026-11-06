@@ -142,3 +142,44 @@ test('Health check focus keeps the target on the car centre and turns the zone t
   const t = poseFor({ shot: 'inspect', rect }, CTX);
   assert.ok(p.dist >= 0.75 * t.dist - 1e-9);
 });
+
+// spec 5M: the idle motion stops 30 s after the last input, so a still dashboard draws nothing
+test('5M: the turntable eases to a stop after IDLE_STOP without input, and starts again on input', async () => {
+  const { IDLE_STOP } = await import('../src/stage/director.js');
+  const d = new Director();
+  d.set({ shot: 'turntable', rect: SLOT, anchor: 0.68 }, null, CTX, 0);
+  let t = 0;
+  const run = (ms) => { for (const end = t + ms; t < end; t += 16) d.update(t, 0.016, CTX); };
+  run(1000);
+  assert.ok(d.active && d.idleMoving);              // the user is around: it turns
+  const az0 = d.state.az;
+  run(IDLE_STOP + 5000);                            // nobody for 30 s: it eases out (~3.7 s)
+  assert.equal(d.motion, 0);
+  assert.equal(d.active, false);                    // a visible car standing still: the stage may rest
+  const az1 = d.state.az;
+  assert.ok(az1 > az0);
+  run(2000);
+  assert.equal(d.state.az, az1);                    // stopped, not drifting
+  d.poke(t);                                        // any input
+  run(3000);
+  assert.ok(d.active && d.motion > 0.9 && d.state.az > az1);
+});
+
+test('5M: hold (tab hidden, window blurred, car scrolled away) stops the motion at once; the sway freezes in place', () => {
+  const d = new Director();
+  d.set({ shot: 'engine-dive', rect: SLOT, anchor: 0.68 }, null, CTX, 0);
+  let t = 0;
+  const run = (ms) => { for (const end = t + ms; t < end; t += 16) d.update(t, 0.016, CTX); };
+  run(500);
+  d.hold = true;
+  run(6000);
+  assert.equal(d.idleMoving, false);
+  const az = d.state.az;
+  run(1000);
+  assert.equal(d.state.az, az);
+  d.hold = false;
+  d.poke(t);
+  run(1500);
+  assert.ok(d.idleMoving);
+  assert.ok(Math.abs(d.state.az - az) < 0.2);      // picks up where it froze, no jump
+});

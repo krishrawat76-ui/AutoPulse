@@ -1,0 +1,300 @@
+{
+ "idle": [
+  {
+   "min": 0,
+   "heapMB": 22.4,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 9
+   },
+   "rss": {
+    "renderer": 460,
+    "gpu": 140,
+    "total": 935
+   }
+  },
+  {
+   "min": 1,
+   "heapMB": 23.7,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 9
+   },
+   "rss": {
+    "renderer": 438,
+    "gpu": 138,
+    "total": 915
+   }
+  },
+  {
+   "min": 2,
+   "heapMB": 24.6,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 9
+   },
+   "rss": {
+    "renderer": 439,
+    "gpu": 139,
+    "total": 920
+   }
+  },
+  {
+   "min": 3,
+   "heapMB": 25.3,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 9
+   },
+   "rss": {
+    "renderer": 440,
+    "gpu": 140,
+    "total": 924
+   }
+  },
+  {
+   "min": 4,
+   "heapMB": 25.1,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 9
+   },
+   "rss": {
+    "renderer": 441,
+    "gpu": 140,
+    "total": 926
+   }
+  },
+  {
+   "min": 5,
+   "heapMB": 25.2,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 9
+   },
+   "rss": {
+    "renderer": 441,
+    "gpu": 140,
+    "total": 926
+   }
+  },
+  {
+   "min": 6,
+   "heapMB": 25.2,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 9
+   },
+   "rss": {
+    "renderer": 442,
+    "gpu": 141,
+    "total": 928
+   }
+  },
+  {
+   "min": 7,
+   "heapMB": 25.2,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 9
+   },
+   "rss": {
+    "renderer": 441,
+    "gpu": 139,
+    "total": 926
+   }
+  },
+  {
+   "min": 8,
+   "heapMB": 25.3,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 9
+   },
+   "rss": {
+    "renderer": 441,
+    "gpu": 139,
+    "total": 926
+   }
+  },
+  {
+   "min": 9,
+   "heapMB": 25.6,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 9
+   },
+   "rss": {
+    "renderer": 441,
+    "gpu": 139,
+    "total": 926
+   }
+  },
+  {
+   "min": 10,
+   "heapMB": 25.7,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 9
+   },
+   "rss": {
+    "renderer": 441,
+    "gpu": 139,
+    "total": 926
+   }
+  }
+ ],
+ "replays": [
+  {
+   "replay": 1,
+   "heapMB": 24.5,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 10
+   },
+   "rss": {
+    "renderer": 469,
+    "gpu": 218,
+    "total": 1000
+   }
+  },
+  {
+   "replay": 2,
+   "heapMB": 25.4,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 10
+   },
+   "rss": {
+    "renderer": 483,
+    "gpu": 226,
+    "total": 1023
+   }
+  },
+  {
+   "replay": 3,
+   "heapMB": 25.4,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 10
+   },
+   "rss": {
+    "renderer": 497,
+    "gpu": 226,
+    "total": 1038
+   }
+  },
+  {
+   "replay": 4,
+   "heapMB": 25.4,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 10
+   },
+   "rss": {
+    "renderer": 501,
+    "gpu": 228,
+    "total": 1044
+   }
+  },
+  {
+   "replay": 5,
+   "heapMB": 25.4,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 10
+   },
+   "rss": {
+    "renderer": 505,
+    "gpu": 229,
+    "total": 1049
+   }
+  },
+  {
+   "replay": 6,
+   "heapMB": 25.2,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 10
+   },
+   "rss": {
+    "renderer": 508,
+    "gpu": 229,
+    "total": 1053
+   }
+  },
+  {
+   "replay": 7,
+   "heapMB": 25.2,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 10
+   },
+   "rss": {
+    "renderer": 508,
+    "gpu": 228,
+    "total": 1051
+   }
+  },
+  {
+   "replay": 8,
+   "heapMB": 25.2,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 10
+   },
+   "rss": {
+    "renderer": 512,
+    "gpu": 229,
+    "total": 1057
+   }
+  },
+  {
+   "replay": 9,
+   "heapMB": 25.2,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 10
+   },
+   "rss": {
+    "renderer": 499,
+    "gpu": 212,
+    "total": 1024
+   }
+  },
+  {
+   "replay": 10,
+   "heapMB": 25.1,
+   "gl": {
+    "geometries": 113,
+    "textures": 6,
+    "programs": 10
+   },
+   "rss": {
+    "renderer": 510,
+    "gpu": 215,
+    "total": 1039
+   }
+  }
+ ]
+}
