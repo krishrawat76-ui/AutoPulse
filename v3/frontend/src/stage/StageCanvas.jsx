@@ -18,6 +18,9 @@ import { DEBUG } from '../lib/debugFlags.js';
 import { MAX_DPR } from '../lib/engine.js';
 import { mark } from '../lib/timing.js';
 import { registerRenderer } from '../lib/perfOverlay.js';
+import { KILL } from '../lib/killSwitch.js';
+import { createFrost } from './frost.js';
+import { createFrostRects } from './frostRects.js';
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // a direct load of a tab without the car downloads nothing early (dashboard.html skips its preload too)
@@ -47,6 +50,23 @@ const SWEEPS = new Set(['dive', 'pullout']);
 /** The pixel ratio the look was drawn at (before 5M the canvas used min(devicePixelRatio, 2)): line widths scale from it. */
 const LOOK_DPR = Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, 2);
 const restDpr = () => Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, MAX_DPR);
+/**
+ * Spec 5M step 3c: the cards over the car are frosted by the stage itself (stage/frost.js): a blurred copy of the scene
+ * inside their rounded rects, drawn only when the stage draws anyway. Off with ?nofrost and for reduced transparency
+ * (solid cards there). While it is on, html.frost-stage gives the cards their light tint (glass.css); it fades in and out
+ * over FROST_FADE ms (instant with reduced motion).
+ */
+const FROST_ON = !KILL.frost && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-transparency: reduce)').matches);
+const FROST_FADE = 300;
+let frostAnimTimer = 0;
+function setFrostClass(on) {
+  const html = document.documentElement.classList;
+  if (html.contains('frost-stage') === on) return;
+  html.add('frost-anim');                              // the tint's transition, only while it fades (glass.css)
+  html.toggle('frost-stage', on);
+  clearTimeout(frostAnimTimer);
+  frostAnimTimer = setTimeout(() => html.remove('frost-anim'), FROST_FADE + 60);
+}
 
 /**
  * Spec 5M: after the intro, release the shader programs the dashboard's materials compiled under the intro's renderer
@@ -104,6 +124,8 @@ function Scene({ store, type, hint, zonesKey, theme, want }) {
   const timer = useRef(0);             // 5M: the next slow frame
   const dprNow = useRef(restDpr());
   const pruneIn = useRef(0);           // 5M: frames until the intro's stale programs are released
+  const frost = useRef({ target: 0, mix: 0 });   // 5M 3c: the stage's frost, fading 0..1
+  const frostRects = useRef(null);     // 5M 3c: the cards it frosts (stage/frostRects.js)
   const clock = useRef(0);
 
   // fog fades lines with depth (alpha, not tint); the floor follows the theme
@@ -286,7 +308,11 @@ function Scene({ store, type, hint, zonesKey, theme, want }) {
       const n = pruneStalePrograms(gl, scene);
       if (import.meta.env.DEV) console.info(`[stage] released ${n} intro program references; ${gl.info.programs.length} programs left`);
     }
-    const fast = introOn || !!director.anim || director.user || fading || store.dirty || pruneIn.current > 0;
+    // 5M 3c: the frost (and the cards' light tint) while the car is on screen and no intro owns the canvas
+    const frostWant = FROST_ON && visible && !introOn ? 1 : 0;
+    if (FROST_ON) { frost.current.target = frostWant; setFrostClass(frostWant === 1); }
+    const frostFading = frost.current.mix !== frost.current.target;
+    const fast = introOn || !!director.anim || director.user || fading || frostFading || store.dirty || pruneIn.current > 0;
     const slow = visible && (director.idleMoving || !!cur?.built.pulsing);
     schedule(fast ? 'fast' : slow ? 'slow' : 'off');
     // the full-screen sweeps draw at pixel ratio 1, everything else at the rest ratio (never during the intro: its
@@ -364,10 +390,23 @@ function Scene({ store, type, hint, zonesKey, theme, want }) {
         if (c) key += `|${Math.round(c.left)},${Math.round(c.top)}`;
       }
       if (key !== last) { last = key; invalidate(); }
+      frostRects.current?.check();                     // 3c: a card moved by something that isn't a card (a banner above)
     }, WATCH_MS);
     return () => clearInterval(id);
   }, [director, store, invalidate]);
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  // 5M 3c: the cards the frost is drawn under; a frame only when one of them really moved
+  useEffect(() => {
+    if (!FROST_ON) return undefined;
+    const fr = createFrostRects({
+      slot: () => (director.spec && director.spec.shot !== 'away' ? director.spec.rect ?? null : null),
+      onChange: () => { if (frost.current.mix > 0 || frost.current.target > 0) invalidate(); },
+    });
+    frostRects.current = fr;
+    store.frost = fr;                                   // debug / e2e (window.__stage.frost)
+    return () => { fr.dispose(); frostRects.current = null; store.frost = null; setFrostClass(false); };
+  }, [director, store, invalidate]);
 
   useEffect(() => () => ctl.current.controls?.dispose(), []);
   useEffect(() => { intro.current?.ctl?.setSize(size.width, size.height); }, [size.width, size.height]);
@@ -856,7 +895,31 @@ function Scene({ store, type, hint, zonesKey, theme, want }) {
     S.emit(skipped ? 'skipped' : 'done');
   }
 
-  return introOn ? <IntroRender intro={intro} store={store} /> : null;
+  if (introOn) return <IntroRender intro={intro} store={store} />;
+  return FROST_ON ? <FrostRender frost={frost} rects={frostRects} theme={theme} /> : null;
+}
+
+/**
+ * 5M 3c: outside the intro, the stage's own render (a priority above 0 replaces r3f's): the scene, then the frost inside
+ * the cards' rects (stage/frost.js). The fade advances here, a frame at a time (the frame loop keeps drawing while it runs).
+ */
+function FrostRender({ frost, rects, theme }) {
+  const gl = useThree((s) => s.gl);
+  const pass = useMemo(() => createFrost(gl), [gl]);
+  useEffect(() => () => pass.dispose(), [pass]);
+  useFrame((state, dt) => {
+    state.gl.render(state.scene, state.camera);
+    const f = frost.current;
+    if (f.mix !== f.target) {
+      const step = reducedMotion() ? 1 : Math.min(0.05, dt) / (FROST_FADE / 1000);
+      f.mix = f.target > f.mix ? Math.min(f.target, f.mix + step) : Math.max(f.target, f.mix - step);
+    }
+    const fr = rects.current;
+    if (!fr || f.mix <= 0) return;
+    if (fr.dirty) fr.measure();                        // a scroll: measured in this frame, so the frost stays under the card
+    if (fr.n) pass.render(fr.list, fr.n, f.mix * f.mix * (3 - 2 * f.mix), state.size.width, state.size.height, theme === 'light' ? 'light' : 'dark');
+  }, 1);
+  return null;
 }
 
 /** While the intro plays, it renders through its own composer (bloom). A priority above 0 replaces r3f's render. */

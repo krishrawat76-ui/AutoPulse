@@ -51,19 +51,21 @@ const RUNS = [
   // --custom "id=qs;id=qs": extra Cockpit-idle runs with any query string (bisecting); 'nooverlay' in qs drops ?perf=1
   // (then only the CPU and GPU numbers are recorded: the overlay's own cost is ruled out)
   ...(arg('custom', '') ? arg('custom').split(';').map((x) => {
-    // tokens: 'notify' (the looping alarm), 'knock' (the lab with a knock), 'nooverlay'; the rest is the query string
+    // tokens: 'notify' (the looping alarm), 'knock' (the lab with a knock), 'turning' (the first seconds, turntable going),
+    // 'nooverlay'; the rest is the query string
     const [id, qs = ''] = x.split('=');
     const toks = qs.split('&').filter(Boolean);
-    const bare = toks.includes('nooverlay'), notify = toks.includes('notify'), knock = toks.includes('knock');
-    const q = toks.filter((y) => !['nooverlay', 'notify', 'knock'].includes(y)).join('&');
+    const bare = toks.includes('nooverlay'), notify = toks.includes('notify'), knock = toks.includes('knock'), turning = toks.includes('turning');
+    const q = toks.filter((y) => !['nooverlay', 'notify', 'knock', 'turning'].includes(y)).join('&');
     const page = knock ? 'signatures' : 'overview';
-    const what = notify ? 'Notification card animating' : knock ? 'Signature lab, knock' : 'Cockpit idle';
+    const what = notify ? 'Notification card animating' : knock ? 'Signature lab, knock' : turning ? 'Cockpit, turntable turning' : 'Cockpit idle';
     return { id, group: 'custom', scenario: `${what} · ${q || 'baseline'}${bare ? ' · no overlay' : ''}`, flag: q || 'none', bare,
-      loop: notify ? 2500 : undefined, fault: knock ? 'knock' : undefined,
+      loop: notify ? 2500 : undefined, fault: knock ? 'knock' : undefined, turning: turning || undefined,
       path: bare ? `/dashboard.html?page=${page}&intro=0&debug${q ? `&${q}` : ''}` : dash(`page=${page}&intro=0${q ? `&${q}` : ''}`) };
   }) : []),
   ...(DEV ? [{ id: 'cockpit-dev', group: 'dev', scenario: 'Cockpit idle (dev server)', flag: 'none', base: DEV, path: '/dashboard?page=overview&intro=0&perf=1' }] : []),
-].filter((r) => !ONLY || ONLY.includes(r.group) || ONLY.includes(r.id));
+  // --only: a group or an id; '=id' matches that id alone (the group 'lab' and the run 'lab' share a name)
+].filter((r) => !ONLY || ONLY.includes(r.group) || ONLY.includes(r.id) || ONLY.includes(`=${r.id}`));
 
 // ---- machine probes -------------------------------------------------------------------------------------------------
 const cpuSecs = (t) => t.split(':').reduce((a, x) => a * 60 + Number(x), 0);   // ps TIME: [[h:]m]:ss.cc

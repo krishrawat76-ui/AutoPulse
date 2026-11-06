@@ -59,9 +59,7 @@ button 32 px high (lab glass buttons 36 px), header pill 30 px high. Focus ring:
 `.glass` / `.panel` (v4.css): `border-radius 22px`, `background var(--glass)`, `border 1px var(--edge)`, `box-shadow inset 0 1px 0 var(--hi), 0 24px 48px -30px var(--drop)`,
 `backdrop-filter: blur(22px) saturate(140%)`.
 
-In WebKit (`html.glass-solid`, from `lib/engine.js`) a backdrop blur over the live WebGL canvas misbehaves, so cards, pills, chips and the doorway become **solid glass**: `--glass-solid`
-(`rgba(20,19,18,.66)` dark / `rgba(255,253,248,.66)` light) + `--glass-sheen` (two soft white radial highlights) + `--glass-noise` (SVG grain, ~2.5 % alpha) + `--glass-rim`
-(`inset 1px 1px 0 rgba(255,255,255,.12)`, `inset -1px -1px 0 .035`, a 22 px inner glow). **That grain is the only grain**: the page itself has none.
+Spec 5M replaced the live blur on cards (see §9, "Performance"). WebKit and `?glass=solid` (`html.glass-solid`, from `lib/engine.js`) used to get a separate **solid glass** (`--glass-solid` + a sheen + an SVG noise on every card); since 5M step 3c they use the same glass as Chrome, minus refraction, because re-drawing that sheen and noise with every live update cost more GPU than the glass. `--glass-solid` / `--tip-solid` remain for tooltips (`.solid-glass`, `term.css`).
 
 `.hpill` (header pills): 30 px, `--soft` fill, `--softEdge` border, `backdrop-filter: blur(12px)`. `.car-panel` (Health check's car window) is deliberately transparent.
 
@@ -180,14 +178,18 @@ Every text token keeps **4.5:1** on every tint in both themes. The test (`tests/
 - **`GButton`** is plain frosted glass (`.btn` on the tokens). `refract` gives the library's refracting `GlassButton`. Only the main actions use it: **Acknowledge** (notification card, lab diagnosis). The ignition **Start** button and the landing's **Launch dashboard** refract too, through `useRefract` (`landing/glass.ts` on the landing).
 - **`GChip`** is frosted.
 - **`GlassSurface`** is a large glass card that refracts.
-- **`<Refractor />`** is mounted once in the shell. It gives refraction to the large surfaces on screen: `.main .panel`, `.main .glass`, `.rail`, `.doorway`, the notification card's `.nt-bg`, and the assistant drawer `.agent`.
-  - Smaller than 160×120 px: no refraction.
-  - Scrolled off screen: no refraction; the surface keeps its frosted glass.
-  - While the ignition intro plays: no refraction at all.
+- **`<Refractor />`** is mounted once in the shell. Since spec 5M it refracts **at most two surfaces**, the two that float over the page for a moment: the notification card's `.nt-bg` and the assistant drawer `.agent` (`REFRACT_SELECTOR`, `REFRACT_MAX`).
+  - While an intro plays (`html.ign`, `html.intro-running`): no refraction at all.
   - The blur runs before the bend, so text behind glass never shows sharp. The card and the drawer re-bake when their morph settles.
   - The library's rim image is not used, because it would replace the surfaces' own backgrounds.
 
-**Gate.** `lib/refraction.js` `REFRACTS` = Chromium/Edge (not iOS Chrome/Firefox), `GLASS_MODE === 'frosted'`, not `?noglass`, not `?refract=off`. Elsewhere everything is the same frosted glass. WebKit and `?glass=solid` get the solid fallback (`html.glass-solid` in `v4.css`). Use `?refract=off` to compare frame rates.
+**Performance (spec 5M).** In Chrome a `backdrop-filter` re-runs on any change inside or under it, and every card shows live numbers, so a blurred card is never "still". So:
+- **Steady glass is baked:** cards, the rail, the doorway, small controls and floating things are tint + edge + shadow, no `backdrop-filter` (`glass.css`).
+- **Frost composited by the stage** (step 3c, `stage/frost.js`, `stage/frostRects.js`): where the 3-D car is on screen, the stage draws a blurred copy of itself (¼ size, σ = 16 CSS px, bright spots soft-capped, weaker in the light theme) inside the cards' rounded rects, only when it draws anyway. Up to 16 cards, nearest the car first, re-measured only when a card resizes, is added or removed, or the page scrolls. While it runs, `html.frost-stage` gives the cards `--g-tint-stage` (34 % of the page colour; the Cockpit's doorway 50 % in the light theme, for 4.5:1 text). It fades over 300 ms when it comes and goes (instant with reduced motion). Pages without the car keep the baked tint. `?nofrost` turns it off.
+- **Real blur** is left on the notification card, the assistant drawer and the bar's progressive blur (two layers).
+- `e2e/frost-contrast.mjs` checks every text on a frosted card for 4.5:1 over the car (headlights and the knock glow behind); run it after touching the tints or the frost.
+
+**Gate.** `lib/refraction.js` `REFRACTS` = Chromium/Edge (not iOS Chrome/Firefox), `GLASS_MODE === 'frosted'`, not `?noglass`, not `?refract=off`. Elsewhere everything is the same glass, without the bend (WebKit and `?glass=solid` included, since 5M step 3c). Use `?refract=off` to compare frame rates.
 
 **Where:**
 - Cards on every tab, including Insights' sections.
@@ -209,11 +211,11 @@ Text ≥ 4.5:1 (large ≥ 3:1) on its real background in **both** themes, includ
 `aria-expanded` on disclosure buttons; `role="alert"` / `"status"` for alarms; labelled regions for expanded pills. `prefers-reduced-motion` → 120 ms fades, no spring, no blur. Overlays never change layout (check with a layout-shift observer).
 
 ## 12. Living with the 3-D canvas (so 2-D UI does not fight it)
-The car is one fixed WebGL canvas behind the shell (`z-index: 0`), shared by all tabs; pages mark an empty slot and never render a canvas. Consequences for the UI: cards that can sit over the car are **solid-ish** (the car's linework must not shine through text);
+The car is one fixed WebGL canvas behind the shell (`z-index: 0`), shared by all tabs; pages mark an empty slot and never render a canvas. Consequences for the UI: the car shows through cards only blurred, drawn by the stage itself (§9, "Performance"); text on them must keep 4.5:1 over it (`e2e/frost-contrast.mjs`);
 pin labels and chips are glass pills; a card with a CSS `filter` or an `opacity` animation must not wrap a `backdrop-filter`. The stage, the floor pool/grid and the intro are out of scope here.
 
 ## 13. Kill switches and dev hooks
-`?noblur` (progressive blur), `?noisland` (pill morph), `?nonotif` (card animation), `?glass=solid` / `?noglass` (Liquid Glass / every backdrop-filter), `?nostage` (no 3-D canvas: use it for screenshots on a machine without a GPU), `?debug` (enables the `__island`, `__notify`, `__notifySeek` hooks in a production build; they are always on in `vite dev`).
+`?noblur` (progressive blur), `?noisland` (pill morph), `?nonotif` (card animation), `?nofrost` (the stage's frost under the cards), `?glass=solid` / `?noglass` (Liquid Glass / every backdrop-filter), `?nostage` (no 3-D canvas: use it for screenshots on a machine without a GPU), `?debug` (enables the `__island`, `__notify`, `__notifySeek` hooks in a production build; they are always on in `vite dev`).
 
 ## 14. Where things live
 `src/styles.css` (tokens, v3 base) · `src/v4.css` (v4 look: glass, shell, pills, notification card `.nt-*`, gradient `.bd-grad`) · `src/components/Backdrop.jsx`, `TopBlur.jsx`, `Island.jsx`, `islands.jsx`, `hmi.jsx`, `Term.jsx` ·
