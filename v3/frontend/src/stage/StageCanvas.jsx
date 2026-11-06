@@ -126,6 +126,14 @@ function Scene({ store, type, hint, zonesKey, theme, want }) {
   const pruneIn = useRef(0);           // 5M: frames until the intro's stale programs are released
   const frost = useRef({ target: 0, mix: 0 });   // 5M 3c: the stage's frost, fading 0..1
   const frostRects = useRef(null);     // 5M 3c: the cards it frosts (stage/frostRects.js)
+  // 5M step 4: the frost pass lives as long as the stage and compiles at once, in the background: created on its first
+  // frame (after the intro) its three programs stalled the dashboard's first frames
+  const frostPass = useMemo(() => (FROST_ON ? createFrost(gl) : null), [gl]);
+  useEffect(() => {
+    if (!frostPass) return undefined;
+    frostPass.prepare().then(() => invalidate(), () => {});
+    return () => frostPass.dispose();
+  }, [frostPass, invalidate]);
   const clock = useRef(0);
 
   // fog fades lines with depth (alpha, not tint); the floor follows the theme
@@ -752,6 +760,7 @@ function Scene({ store, type, hint, zonesKey, theme, want }) {
         .then(() => (gl.compileAsync ? gl.compileAsync(scene, camera) : gl.compile(scene, camera)))
         .then(() => ctlr.compileNano())
         .then(() => ctlr.compileDashboard())
+        .then(() => ctlr.compileGlows?.())
         .then(() => {
           // first draws and uploads now, not on the flip's first frame or the swing's (scene.js warm)
           const c = cars.current[cars.current.length - 1];
@@ -760,6 +769,13 @@ function Scene({ store, type, hint, zonesKey, theme, want }) {
             if (c) { c.built.root.visible = on; if (on) applyLayers(c.built, 0, 1, 0.5); }
             floor.current?.set(on ? 1 : 0);
           });
+        })
+        .then(() => frostPass?.prepared)
+        .then(() => {
+          // 5M step 4: three runs a program's first use (its uniforms and attributes, a wait on the GPU process) on its
+          // first draw; for the variants first drawn at the hand-off and the end that was 60-110 ms in the middle of the
+          // run. Do it for every program now, behind the veil.
+          for (const p of gl.info.programs) { p.getUniforms(); p.getAttributes(); }
         })
         .then(() => { I.ready = true; S.emit?.('ready'); }, (e) => { console.warn('ignition model failed to load', e); I.failed = true; });
       ctlr.setSize(W, H);
@@ -896,17 +912,14 @@ function Scene({ store, type, hint, zonesKey, theme, want }) {
   }
 
   if (introOn) return <IntroRender intro={intro} store={store} />;
-  return FROST_ON ? <FrostRender frost={frost} rects={frostRects} theme={theme} /> : null;
+  return frostPass ? <FrostRender pass={frostPass} frost={frost} rects={frostRects} theme={theme} /> : null;
 }
 
 /**
  * 5M 3c: outside the intro, the stage's own render (a priority above 0 replaces r3f's): the scene, then the frost inside
  * the cards' rects (stage/frost.js). The fade advances here, a frame at a time (the frame loop keeps drawing while it runs).
  */
-function FrostRender({ frost, rects, theme }) {
-  const gl = useThree((s) => s.gl);
-  const pass = useMemo(() => createFrost(gl), [gl]);
-  useEffect(() => () => pass.dispose(), [pass]);
+function FrostRender({ pass, frost, rects, theme }) {
   useFrame((state, dt) => {
     state.gl.render(state.scene, state.camera);
     const f = frost.current;

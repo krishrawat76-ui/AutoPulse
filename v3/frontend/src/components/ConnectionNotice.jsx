@@ -9,7 +9,7 @@ import { useLive } from '../live.jsx';
 const ago = (s) => (s == null ? '' : s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`);
 
 export default function ConnectionNotice({ onPair }) {
-  const { down } = useLive();
+  const { down } = useLive('down');
   useEffect(() => {
     document.documentElement.classList.toggle('is-offline', !!down);
     return () => document.documentElement.classList.remove('is-offline');

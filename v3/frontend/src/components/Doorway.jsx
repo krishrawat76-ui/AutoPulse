@@ -54,7 +54,12 @@ export default function Doorway({ page, go, mainRef }) {
     ro.observe(main);
     const content = main.querySelector('.content:not(.leaving)');
     if (content) ro.observe(content);
-    const mo = new MutationObserver(soon);
+    // 5M step 4: only a placeholder coming or going matters here (a sub-tab); live numbers changing in the page used to
+    // re-measure on every frame. Moves without one are seen by the ResizeObservers.
+    const isDoor = (n) => n.nodeType === 1 && (n.matches('[data-doorway]') || !!n.querySelector('[data-doorway]'));
+    const mo = new MutationObserver((recs) => {
+      if (recs.some((m) => [...m.addedNodes].some(isDoor) || [...m.removedNodes].some(isDoor))) soon();
+    });
     mo.observe(main, { childList: true, subtree: true });
     window.addEventListener('resize', soon);
     return () => {
@@ -77,7 +82,7 @@ export default function Doorway({ page, go, mainRef }) {
   const answer = base ? answerFor(sig.spectrum.f, sig.spectrum.db, base.mean, base.std) : null;
   return (
     <section className={`doorway glass ${show ? '' : 'hidden'} ${first.current ? 'instant' : ''}`} aria-label={lab ? 'Is this sound normal for this speed?' : 'Signature lab'}
-      style={rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : { left: 0, top: 0, width: 0, height: 0 }}>
+      style={rect ? { translate: `${rect.left}px ${rect.top}px`, width: rect.width, height: rect.height } : { width: 0, height: 0 }}>
       <div className="door-head">
         <h2 className={`swap ${lab ? 'off' : ''}`}>Signature lab</h2>
         <h2 className={`swap ${lab ? '' : 'off'}`}>{lab ? <Term id="normalSpeed" /> : 'Spectrum'}</h2>

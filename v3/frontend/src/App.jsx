@@ -1,7 +1,7 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AudioWaveform, ChevronRight, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Stethoscope, Sun, TrendingUp } from 'lucide-react';
 import { setTheme, useTheme } from './theme.js';
-import { LiveProvider, useLive } from './live.jsx';
+import { LiveProvider, useLive, useLiveSelect } from './live.jsx';
 import { CAR_INFO, carName } from './cars.js';
 import PairDrawer from './components/PairDrawer.jsx';
 import Report from './components/Report.jsx';
@@ -70,7 +70,7 @@ function Logo({ size = 26 }) {
 /** Shown on live screens until a vehicle is streaming. Says which link is missing: the AutoPulse server itself (this
  *  page reconnects by itself), the vehicle (still trying), or no vehicle paired yet. */
 function NoVehicle({ onPair }) {
-  const { link, stale, api, replay } = useLive();
+  const { link, stale, api, replay } = useLive('link', 'stale', 'api', 'replay');
   const noServer = !replay && api !== 'open';
   const waiting = ['connecting', 'lost'].includes(link.state) || stale;
   const title = noServer ? 'Can’t reach the AutoPulse server…' : waiting ? 'Waiting for the vehicle…' : 'No vehicle connected';
@@ -118,12 +118,14 @@ function Shell() {
   const [report, setReport] = useState(() => new URLSearchParams(window.location.search).has('report'));
   const [tipsOff, setTipsOff] = useState(false);   // rail tooltips hide on click and after navigation
   const [credits, setCredits] = useState(false);
-  const live = useLive();
-  const { link, latest, ready } = live;
+  // 5M step 4: the shell reads only what it shows, so a live frame doesn't re-render the whole app from here
+  const hasLatest = useLiveSelect((s) => !!s.latest);
+  const ready = useLiveSelect((s) => s.ready);
+  const linkState = useLiveSelect((s) => s.link.state);
+  const v = useLiveSelect((s) => s.latest?.vehicle || s.link.vehicle, sameVehicle);
   const P = PAGES.find((p) => p.id === page);
-  const v = latest?.vehicle || link.vehicle;
   const carRef = useRef(false);
-  carRef.current = !!latest;
+  carRef.current = hasLatest;
 
   /** Every tab switch goes through here: the stage plays the matrix transition, the panels follow it. */
   const setPage = useCallback((to, { deepLink = false } = {}) => {
@@ -190,7 +192,7 @@ function Shell() {
 
   const renderPage = (id) => {
     const live = PAGES.find((x) => x.id === id)?.live;
-    if (live && !latest && id !== 'signatures') return <NoVehicle onPair={() => setDrawer(true)} />;
+    if (live && !hasLatest && id !== 'signatures') return <NoVehicle onPair={() => setDrawer(true)} />;
     switch (id) {
       case 'overview': return <Overview go={setPage} />;
       case 'check': return <HealthCheck />;
@@ -202,13 +204,13 @@ function Shell() {
   };
 
   useEffect(() => {                       // first visit with nothing paired: open the pairing drawer once
-    if (ready && link.state === 'unpaired' && !sessionStorage.getItem('ap-paired-once')) {
+    if (ready && linkState === 'unpaired' && !sessionStorage.getItem('ap-paired-once')) {
       sessionStorage.setItem('ap-paired-once', '1');
       if (INTRO_MODE === 'ignition') return;                // its hold offers Pair itself
       if (INTRO_MODE && INTRO_MODE !== 'reduced') setTimeout(() => setDrawer(true), 6500);   // after the launch intro
       else setDrawer(true);
     }
-  }, [ready, link.state]);
+  }, [ready, linkState]);
 
   return (
     <div className={`shell ${FIT.has(page) ? 'fit-page' : ''}`}>
@@ -242,7 +244,7 @@ function Shell() {
         <div className="bar-pills" id="bar-pills" />
         {!v ? <span className="hpill quiet">No vehicle</span> : !['overview', 'signatures'].includes(page) && (
           <span className="hpill quiet" title={CAR_INFO[v.car_type]?.spec}>{carName(v.car_type)} · unit {v.unit}
-            {latest && <> · {latest.row.ignition ? <span className="num">{mmss(latest.row.t)}</span> : 'engine off'}</>}</span>
+            <CarClock /></span>
         )}
         <div className="right">
           <Hint id="stethoscope">
@@ -297,15 +299,27 @@ function Shell() {
   );
 }
 
+const sameVehicle = (a, b) => a === b || (!!a && !!b && a.car_type === b.car_type && a.unit === b.unit);
+
+/** The trip clock in the bar's car pill: the only part of the shell that changes every second. */
+function CarClock() {
+  const row = useLiveSelect((s) => s.latest?.row ?? null);
+  return row ? <> · {row.ignition ? <span className="num">{mmss(row.t)}</span> : 'engine off'}</> : null;
+}
+
 /** The persistent car stage, fed the paired car and the zone colours the ladder gives the pages. */
 function StageRoot({ children }) {
-  const { latest, link } = useLive();
+  // 5M step 4: one string for what the stage shows (car, zone colours, mood): it re-renders only when that changes
+  const key = useLiveSelect((s) => {
+    const latest = s.latest;
+    const status = latest ? ladder(latest)?.status : 'ok';
+    return JSON.stringify([(latest?.vehicle || s.link.vehicle)?.car_type ?? null, latest ? displayZones(latest) : {},
+      status === 'critical' ? 'critical' : status === 'warning' ? 'warning' : 'ok', !!latest]);   // the floor pool's tint (advisory is neutral)
+  });
+  const [carType, zones, mood, hasLatest] = useMemo(() => JSON.parse(key), [key]);
+  const v = carType ? { car_type: carType } : null;
   const theme = useTheme();
-  const v = latest?.vehicle || link.vehicle;
-  const zones = latest ? displayZones(latest) : {};
-  const status = latest ? ladder(latest)?.status : 'ok';
-  const mood = status === 'critical' ? 'critical' : status === 'warning' ? 'warning' : 'ok';   // the floor pool's tint (advisory is neutral)
-  if (latest) mark('ws');
+  if (hasLatest) mark('ws');
   useEffect(() => {                       // the launch intro shows this car before the live link says which is paired
     if (v?.car_type) { try { localStorage.setItem('ap-last-car', v.car_type); } catch { /* storage blocked */ } }
   }, [v?.car_type]);

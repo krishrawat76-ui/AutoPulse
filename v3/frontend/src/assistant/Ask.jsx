@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowUp, ArrowUpRight, Check, CircleAlert, Loader2, MessageCircleQuestion, Mic, RotateCcw, X } from 'lucide-react';
-import { useLive } from '../live.jsx';
+import { liveStore, useLiveSelect } from '../live.jsx';
 import { acknowledge, useAcked } from '../lib/acks.js';
 import { ladder } from '../copy/ladder.js';
 import { AgentUnavailable, agentStatus, askAgent } from './agentClient.js';
@@ -80,9 +80,10 @@ function Answer({ turn, onConfirm, onDecline }) {
 }
 
 export default function Ask({ page, held = false }) {
-  const live = useLive();
   const acked = useAcked();
   const [open, setOpen] = useState(false);
+  // 5M step 4: the drawer follows the live data only while it is open; questions read the store when asked
+  const latest = useLiveSelect((s) => (open ? s.latest : null), Object.is, open);
   const [q, setQ] = useState('');
   const [turns, setTurns] = useState([]);
   const [mode, setMode] = useState(null);                   // 'model' | 'offline' | null (not known yet)
@@ -94,8 +95,6 @@ export default function Ask({ page, held = false }) {
   const logRef = useRef(null);
   const ctl = useRef(null);
   const rec = useRef(null);
-  const liveRef = useRef(live);
-  liveRef.current = live;
 
   const close = useCallback(() => { setOpen(false); setTimeout(() => trigger.current?.focus(), 0); }, []);
 
@@ -140,7 +139,7 @@ export default function Ask({ page, held = false }) {
     const history = turns.filter((t) => t.role === 'user' || t.text).map((t) => ({ role: t.role, content: t.text }));
     setTurns((ts) => [...ts, { id: id - 0.5, role: 'user', text }, { id, role: 'assistant', text: '', chips: [], receipts: [], status: 'streaming' }]);
     setQ('');
-    const L = liveRef.current;
+    const L = liveStore.get();
     const context = { ...where(page), acked: [...acked], car_id: L.latest ? `${L.latest.vehicle.car_type}/${L.latest.vehicle.unit}` : null,
       theme: document.documentElement.dataset.theme || null };
     try {
@@ -176,7 +175,7 @@ export default function Ask({ page, held = false }) {
       if (c.signal.aborted) { patch(id, () => ({ status: 'cancelled', chips: [] })); return; }
       if (!(e instanceof AgentUnavailable)) console.warn('Ask AutoPulse:', e);
       setMode('offline');
-      const a = await offlineAnswer(text, liveRef.current);
+      const a = await offlineAnswer(text, liveStore.get());
       if (a.nav) goTo(a.nav);
       const receipts = a.nav ? [{ kind: 'opened', label: a.nav.action === 'pair' ? 'Opened: Vehicle link' : `Opened: ${PAGE_NAME[a.nav.page] ?? 'view'}`, nav: a.nav }] : [];
       patch(id, (t) => {
@@ -222,7 +221,7 @@ export default function Ask({ page, held = false }) {
     r.start();
   };
 
-  const L = live.latest ? ladder(live.latest) : null;
+  const L = latest ? ladder(latest) : null;
   const busy = turns.some((t) => t.status === 'streaming');
   const empty = turns.length === 0;
 

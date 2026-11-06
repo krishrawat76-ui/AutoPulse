@@ -67,13 +67,15 @@
 .main :is(.glass, .panel):has(.chart, .chart-hover, .ns, .sm, .lab-opmap) { background-color: var(--g-tint-chart); }
 /* 5M 3c: the car is frosted under the cards by the stage (stage/frost.js): a light tint is enough over it */
 html.frost-stage .main :is(.glass, .panel):not(.car-panel), html.frost-stage :is(.rail, .doorway) { background-color: var(--g-tint-stage); }
-html.frost-anim .main :is(.glass, .panel):not(.car-panel), html.frost-anim :is(.rail, .doorway) { transition: background-color .3s ease; }
+html.frost-anim .main :is(.glass, .panel):not(.car-panel), html.frost-anim .rail { transition: background-color .3s ease; }
+html.frost-anim .doorway:not(.hidden):not(.instant) { transition: translate .8s cubic-bezier(.16, 1, .3, 1) .1s, width .8s cubic-bezier(.16, 1, .3, 1) .1s,
+  height .8s cubic-bezier(.16, 1, .3, 1) .1s, opacity .35s ease, background-color .3s ease; }
 /* the contrast check (e2e/frost-contrast.mjs: every text on a frosted card 4.5:1 over the blurred car, headlights and the
    knock glow behind) failed on one card only: the Cockpit's Signature lab doorway in the light theme ("Open", 4.3:1 at
    34 %). It alone gets 50 %, the most the check allows; every other card keeps 34 %. */
 :root[data-theme="light"].frost-stage .doorway { --g-tint-stage: rgb(var(--bg-rgb) / .5); }
 @media (prefers-reduced-motion: reduce) {
-  html.frost-anim .main :is(.glass, .panel):not(.car-panel), html.frost-anim :is(.rail, .doorway) { transition: none; }
+  html.frost-anim .main :is(.glass, .panel):not(.car-panel), html.frost-anim .rail { transition: none; }
 }
 /* refraction (Chromium only): the Refractor marks large surfaces .g-refract and the library writes --lg-filter. The blur comes
    first, so the bend works on already-softened content and text behind a card never shows through sharp. (The library's

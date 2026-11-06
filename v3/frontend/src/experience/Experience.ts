@@ -130,6 +130,14 @@ export class Experience {
   private running = false;
   private failed = false;
   private hidden = document.hidden;
+  /** Spec 5M step 4: the ambient motion rests IDLE_MS after the last input (the canvas keeps its last frame), and wakes on any. */
+  private lastInput = performance.now();
+  private resting = false;
+  private static readonly IDLE_MS = 30000;
+  private onInput = () => {
+    this.lastInput = performance.now();
+    if (this.resting) { this.resting = false; document.documentElement.classList.remove('tt-idle'); this.perf.hold(1); }
+  };
   private disposed = false;
   private section = -1;
   private fluidResizeTimer = 0;
@@ -279,6 +287,7 @@ export class Experience {
     window.addEventListener('pointermove', this.onPointerMove, { passive: true });
     window.addEventListener('click', this.onClick);
     document.addEventListener('visibilitychange', this.onVisibility);
+    for (const ev of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchstart', 'scroll']) window.addEventListener(ev, this.onInput, { passive: true, capture: true });
     gsap.ticker.lagSmoothing(0);
     gsap.ticker.add(this.tick);
     this.running = true;
@@ -387,6 +396,13 @@ export class Experience {
     if (this.disposed) return;
     this.scroll.lenis.raf(time * 1000);
     if (this.hidden) return;
+    // 5M step 4: nothing touched for IDLE_MS (and no intro, exit or scroll still running): rest until the next input
+    if (!this.resting && this.intro.value >= 1 && this.exitT < 0 && !this.scroll.lenis.isScrolling
+      && performance.now() - this.lastInput > Experience.IDLE_MS) {
+      this.resting = true;
+      document.documentElement.classList.add('tt-idle');
+    }
+    if (this.resting) return;
     const dt = Math.min(Math.max(deltaMs / 1000, 1 / 240), 1 / 30);
     this.perf.sample(deltaMs / 1000);
     if (this.perf.shouldDrop(deltaMs / 1000) && this.settings.tier > 0) this.dropTier();
@@ -804,6 +820,8 @@ export class Experience {
     this.prism?.dispose();
     this.handoff?.dispose();
     document.removeEventListener('visibilitychange', this.onVisibility);
+    for (const ev of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchstart', 'scroll']) window.removeEventListener(ev, this.onInput, { capture: true });
+    document.documentElement.classList.remove('tt-idle');
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
     this.scroll.dispose();
     this.pointer.dispose();

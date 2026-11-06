@@ -606,6 +606,21 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
     gl.autoClear = auto;
   }
   /**
+   * Spec 5M step 4: the lamp glows start hidden, so the scene's compile skipped them and their program compiled on their
+   * first light (a 70 ms stall mid-run). Compiled here as they draw: shown, into the composer's target.
+   */
+  function compileGlows() {
+    const rt = gl.getRenderTarget(), vis = glows.map((g) => g.visible), gv = group.visible;
+    glows.forEach((g) => { g.visible = true; });
+    group.visible = true;
+    gl.setRenderTarget(composer.inputBuffer);
+    const p = gl.compileAsync ? gl.compileAsync(glows[0], camera, scene) : (gl.compile(glows[0], camera, scene), Promise.resolve());
+    gl.setRenderTarget(rt);
+    glows.forEach((g, i) => { g.visible = vis[i]; });
+    group.visible = gv;
+    return p;
+  }
+  /**
    * The x-ray car's shaders as the dashboard draws it (its tone mapping), compiled now, before the clock starts: the
    * hand-off look draws it that way from the swing on, and the dashboard from the hand-off.
    */
@@ -776,7 +791,7 @@ export function createIgnition({ gl, scene, camera, geo, type }) {
     /** The designed transform's end on the wave clock: the lock-on (the last landing + 0.1 s, between 1.6 and 2.2 s). */
     nanoHoldAt: () => (nano ? Math.min(2.2, Math.max(1.6, nano.plan.header.lastLanding + 0.1)) : 1.6),
     /** The cubes' shaders, compiled before the clock starts (they are drawn by their own pass, outside the scene). */
-    compileDashboard, warm,
+    compileDashboard, compileGlows, warm,
     compileNano: () => (nano ? (gl.compileAsync ? gl.compileAsync(nano.scene, camera) : gl.compile(nano.scene, camera)) : null),
     setMaskXray: (root) => { maskXray = root; },
   };
