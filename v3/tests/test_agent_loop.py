@@ -253,3 +253,17 @@ def test_new_question_cancels_the_old_one():
         return "".join(got)
     out = asyncio.run(go())
     assert "event: cancelled" in out and "event: done" not in out
+
+
+def test_ollama_uses_the_first_supported_model_that_is_pulled(monkeypatch):
+    monkeypatch.delenv("AUTOPULSE_AGENT_MODEL", raising=False)
+    tags = lambda *names: {"models": [{"name": n, "model": n} for n in names]}
+    c = OllamaClient()
+    assert c._pick(tags("qwen3:4b-instruct", "nomic-embed-text:latest")) and c.model == "qwen3:4b-instruct"
+    c = OllamaClient()
+    assert c._pick(tags("qwen3:4b-instruct", "qwen2.5:3b-instruct")) and c.model == "qwen2.5:3b-instruct", "the list's order wins"
+    assert not OllamaClient()._pick(tags("nomic-embed-text:latest")), "no supported model: unavailable (the offline answers)"
+    pinned = OllamaClient(model="llama3.1:8b")
+    assert not pinned._pick(tags("qwen3:4b-instruct")) and pinned.model == "llama3.1:8b", "a named model is the only one used"
+    monkeypatch.setenv("AUTOPULSE_AGENT_MODEL", "qwen2.5:7b-instruct")
+    assert not OllamaClient()._pick(tags("qwen3:4b-instruct")), "AUTOPULSE_AGENT_MODEL pins it too"

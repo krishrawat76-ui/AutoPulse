@@ -175,25 +175,46 @@
 .ns > svg { flex: none; }
 .ns-note { margin-top: 2px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Chart 2 (5G): "Why?" inside Detectors. Closed by default; opens with a grid-rows transition (zero under reduced motion). */
+/* Detectors: a fixed height from the page grid (v4.css .lh-det), in three zones. The top and the bottom never scroll;
+   the middle (the Why? list, or its hint) takes what is left and scrolls inside itself. */
+.lab-detectors { height: 100%; min-height: 0; }
+.det-top, .det-foot { flex: none; display: flex; flex-direction: column; gap: 14px; }
+.det-mid { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+/* room for three lines, so a longer sentence takes nothing from the list above */
+.lab-det__note { line-height: 20px; min-height: calc(3 * 20px + 13px); }
+
+/* Chart 2 (5G): "Why?" inside Detectors, the card's middle zone. Closed: a one-line hint. Open: the title, then the rows
+   in their own scroll area (thin bar, a soft fade at an edge with more beyond it, page scrolling never trapped). */
 .lab-det > .g-btn { margin-top: 2px; }
-.why { display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: -6px;
-  transition: grid-template-rows var(--dur-state) var(--ease), opacity var(--dur-state) var(--ease), margin-top var(--dur-state) var(--ease); }
-.why.open { grid-template-rows: 1fr; opacity: 1; margin-top: 4px; }
-.why__in { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-.why__title { margin: 0; font: 600 14px/1.3 var(--sans); color: var(--text-max); letter-spacing: -.005em; }
+.why { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.why__in { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; animation: why-in 160ms var(--ease) both; }
+@keyframes why-in { from { opacity: 0; } }
+.why__hint { margin: 0; font: 400 12.5px/1.45 var(--sans); color: var(--lab-caption); }
+.why__title { flex: none; margin: 0; font: 600 14px/1.3 var(--sans); color: var(--text-max); letter-spacing: -.005em; }
+.why__scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none;
+  scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent; margin-right: -8px; padding-right: 8px; border-radius: 8px;
+  --fade-t: 0px; --fade-b: 0px;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%); }
+.why__scroll[data-more-top] { --fade-t: 18px; }
+.why__scroll[data-more-bottom] { --fade-b: 18px; }
+.why__scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.why__list { padding: 3px 3px 4px 0; }      /* room for a row's focus ring inside the scroll box */
 .why__note, .why__cap { margin: 0; font: 400 12.5px/1.45 var(--sans); color: var(--lab-caption); }
-.why__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.why__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; border-radius: 8px; outline: none; }
-.why__row:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.why__name { grid-column: 1; grid-row: 1; font: 400 13px/1.3 var(--sans); color: var(--text-1); }
-.why__word { grid-column: 2; grid-row: 1; font: 500 12.5px var(--sans); color: var(--text-dim); white-space: nowrap; }
+.why__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.why__rows > li { flex: none; }
+/* one fixed height per row: the name on one line (an ellipsis, the full name in its hover), then the track */
+.why__row { height: 36px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 18px 6px; row-gap: 6px; column-gap: 10px;
+  align-content: center; border-radius: 8px; outline: none; }
+.why__row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.why__name { grid-column: 1; grid-row: 1; min-width: 0; font: 400 13px/18px var(--sans); color: var(--text-1);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.why__word { grid-column: 2; grid-row: 1; font: 500 12.5px/18px var(--sans); color: var(--text-dim); white-space: nowrap; }
 .why__word.far { color: var(--text-max); }
 .why__track { grid-column: 1 / -1; grid-row: 2; position: relative; height: 6px; border-radius: 3px; background: var(--surface-3); }
 .why__range { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--trace); opacity: .35; }
 .why__dot { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg-1);
   transition: left 200ms var(--ease); }
-@media (prefers-reduced-motion: reduce) { .why, .why__dot { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .why__in { animation: none; } .why__dot { transition: none; } }
 .doorway .door-answer { flex: none; font: 500 12.5px var(--sans); white-space: nowrap; color: var(--text-dim); }
 .doorway .door-answer.above { font-weight: 600; }
 

@@ -22,6 +22,9 @@ import urllib.error
 import urllib.request
 
 AGENT_MODEL = os.environ.get("AUTOPULSE_AGENT_MODEL", "qwen2.5:7b-instruct")
+# Without AUTOPULSE_AGENT_MODEL, the first of these that is pulled is used: a laptop with only a smaller model pulled
+# (docs/5i/AGENT.md's alternatives) still gets model answers instead of "the local model isn't running".
+MODEL_CHOICES = ("qwen2.5:7b-instruct", "qwen2.5:3b-instruct", "qwen3:4b-instruct", "llama3.1:8b")
 OLLAMA_URL = os.environ.get("AUTOPULSE_OLLAMA_URL", "http://localhost:11434")
 KEEP_ALIVE = os.environ.get("AUTOPULSE_AGENT_KEEP_ALIVE", "4h")
 OPTIONS = {"num_predict": 200, "temperature": 0.2}
@@ -34,8 +37,11 @@ class ModelUnavailable(RuntimeError):
 class OllamaClient:
     name = "ollama"
 
-    def __init__(self, model=AGENT_MODEL, url=OLLAMA_URL, keep_alive=KEEP_ALIVE):
-        self.model, self.url, self.keep_alive = model, url.rstrip("/"), keep_alive
+    def __init__(self, model=None, url=OLLAMA_URL, keep_alive=KEEP_ALIVE, choices=MODEL_CHOICES):
+        # a model named here or in AUTOPULSE_AGENT_MODEL is the only one used; otherwise the first of `choices` pulled
+        self.pinned = model is not None or "AUTOPULSE_AGENT_MODEL" in os.environ
+        self.model, self.url, self.keep_alive = model or AGENT_MODEL, url.rstrip("/"), keep_alive
+        self.choices = (self.model,) if self.pinned else tuple(choices)
         self._checked, self._ok = 0.0, False
 
     def _get(self, path, timeout=1.5):
@@ -48,22 +54,32 @@ class OllamaClient:
             return self._ok
         try:
             tags = await asyncio.to_thread(self._get, "/api/tags")
-            names = {m.get("name") for m in tags.get("models", [])} | {m.get("model") for m in tags.get("models", [])}
-            self._ok = self.model in names or f"{self.model}:latest" in names
+            self._ok = self._pick(tags)
         except (urllib.error.URLError, OSError, ValueError):
             self._ok = False
         self._checked = time.monotonic()
         return self._ok
+
+    def _pick(self, tags):
+        """Use the first pulled model of `choices` (just the pinned one when there is one). False when none is pulled."""
+        names = {m.get("name") for m in tags.get("models", [])} | {m.get("model") for m in tags.get("models", [])}
+        for want in self.choices:
+            if want in names or f"{want}:latest" in names:
+                self.model = want
+                return True
+        return False
 
     def warm(self):
         """Load the model in the background when the backend starts (keep_alive of a few hours), so the first question
         isn't slow. Silent if Ollama isn't there.  TODO(local): confirm the first question after a cold start is fast."""
         def go():
             try:
+                if not self._pick(self._get("/api/tags")):           # load the model that will answer, not a missing one
+                    return
                 body = json.dumps({"model": self.model, "messages": [], "keep_alive": self.keep_alive}).encode()
                 req = urllib.request.Request(f"{self.url}/api/chat", data=body, headers={"Content-Type": "application/json"})
                 urllib.request.urlopen(req, timeout=120).read()
-            except (urllib.error.URLError, OSError):
+            except (urllib.error.URLError, OSError, ValueError):
                 pass
         threading.Thread(target=go, daemon=True).start()
 
@@ -134,6 +150,15 @@ class MockLLM:
     async def available(self):
         return True
 
+    def _pick(self, tags):
+        """Use the first pulled model of `choices` (just the pinned one when there is one). False when none is pulled."""
+        names = {m.get("name") for m in tags.get("models", [])} | {m.get("model") for m in tags.get("models", [])}
+        for want in self.choices:
+            if want in names or f"{want}:latest" in names:
+                self.model = want
+                return True
+        return False
+
     def warm(self):
         pass
 
@@ -156,6 +181,15 @@ class ScriptedLLM:
 
     async def available(self):
         return self.ok
+
+    def _pick(self, tags):
+        """Use the first pulled model of `choices` (just the pinned one when there is one). False when none is pulled."""
+        names = {m.get("name") for m in tags.get("models", [])} | {m.get("model") for m in tags.get("models", [])}
+        for want in self.choices:
+            if want in names or f"{want}:latest" in names:
+                self.model = want
+                return True
+        return False
 
     def warm(self):
         pass

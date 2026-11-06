@@ -5,7 +5,8 @@
 //            than 8 levels darker in one frame than in both the frame before and after, where those two agree
 //   hidden   the stage says the car is on screen (shot not away, opacity > 0.5) but the canvas is hidden
 // It also prints the number of composited layers (CDP LayerTree) on Signature lab.
-//   node e2e/glass-check.mjs [--base http://localhost:5173] [--out <dir>] [--flag noblur] [--inject]
+//   node e2e/glass-check.mjs [--base http://localhost:5173] [--out <dir>] [--flag noblur] [--inject] [--themes dark,light]
+// With --out, each flash is saved with the frames before and after it ({theme}-{scenario}-{frame}-{a|b|c}.jpg).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -15,6 +16,7 @@ const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); retur
 const BASE = arg('base', 'http://localhost:5173');
 const OUT = arg('out', null);
 const FLAG = arg('flag', null);                     // a kill switch to compare against (spec 5C: noblur, noisland, nonotif)
+const THEMES = arg('themes', 'dark,light').split(',');
 const INJECT = process.argv.includes('--inject');   // self-test: flash a dark 400 x 300 box once while idling (must be caught)
 const RAIL_NAME = ['Cockpit', 'Health check', 'Live drive', 'Signature lab', 'Insights', 'Evidence'];
 const BW = 180, BH = 112;            // 1440 x 900 in 8 x 8 blocks
@@ -73,7 +75,7 @@ async function layers(cdp) {
 }
 
 const browser = await chromium.launch({ channel: 'chrome' });
-for (const theme of ['dark', 'light']) {
+for (const theme of THEMES) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript((th) => {
     localStorage.setItem('ap-theme', th);
@@ -134,7 +136,7 @@ for (const theme of ['dark', 'light']) {
     const hits = dips(withG);
     if (OUT && hits.length) {
       mkdirSync(OUT, { recursive: true });
-      for (const h of hits.slice(0, 5)) writeFileSync(join(OUT, `${theme}-${name}-${h.i}.jpg`), Buffer.from(withG[h.i].data, 'base64'));
+      for (const h of hits.slice(0, 5)) ['a', 'b', 'c'].forEach((s, d) => writeFileSync(join(OUT, `${theme}-${name}-${h.i}-${s}.jpg`), Buffer.from(withG[h.i + d - 1].data, 'base64')));
     }
     const dur = withG.length ? (withG[withG.length - 1].t - withG[0].t).toFixed(1) : 0;
     check(hits.length === 0, `B15 (${theme}) ${name}: ${withG.length} frames over ${dur} s, ${hits.length} dark flashes${hits.length ? ` (first: frame ${hits[0].i}, ${hits[0].blocks} blocks at ${hits[0].box.join(',')})` : ''}`);

@@ -88,3 +88,25 @@ export function trackOf(mean, sd, now) {
   const pos = (v) => 50 + ((v - mean) / half) * 50;
   return { lo: pos(mean - sd), hi: pos(mean + sd), dot: Math.max(2, Math.min(98, pos(now))) };
 }
+
+/**
+ * Calm ordering for the "furthest from normal" rows. `prevIds` is the order shown a second ago; `rows` are this second's
+ * qualifying rows ({ id, z }), in any order. Rows that still qualify keep their place, newcomers join at the end
+ * (furthest first), and a row moves above its neighbour only when it clearly overtakes it: z > above.z * ratio and
+ * z - above.z > gap. Each swap removes an inversion of the true order, so the passes always end. Then cut to `max`, so
+ * a newcomer only a little further than the last shown row stays out.
+ */
+export function stableRows(prevIds, rows, { max = 5, ratio = 1.2, gap = 0.5 } = {}) {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const kept = (prevIds ?? []).filter((id) => byId.has(id)).map((id) => byId.get(id));
+  const keptIds = new Set(kept.map((r) => r.id));
+  const out = [...kept, ...rows.filter((r) => !keptIds.has(r.id)).sort((a, b) => b.z - a.z)];
+  const clear = (below, above) => below.z > above.z * ratio && below.z - above.z > gap;
+  for (let moved = true; moved;) {
+    moved = false;
+    for (let k = 1; k < out.length; k++) {
+      if (clear(out[k], out[k - 1])) { [out[k - 1], out[k]] = [out[k], out[k - 1]]; moved = true; }
+    }
+  }
+  return out.slice(0, max);
+}

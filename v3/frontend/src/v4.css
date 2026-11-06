@@ -227,11 +227,12 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 @media (prefers-reduced-motion: reduce) { .doorway { transition-duration: .25s; } }
 
 /* ---------- Signature lab, first screen (same frame as the Cockpit) ---------- */
-/* B16: the first row is at least as tall as the Detectors card's content, so the card grows (and the grid with it)
-   rather than clipping "Mark serviced"; the side list scrolls inside its own box and never sets the row height */
+/* The first row's height comes from the viewport, never from content: the Detectors card takes it as a fixed height (the
+   same with Why? open or closed, any number of rows), so the cards below never move. The card's middle scrolls instead
+   (lab.css), and the 500 px floor keeps its top, two rows and its bottom on screen. The side list scrolls in its own box. */
 .lh { display: grid; gap: 16px; min-height: max(620px, calc(100vh - var(--topbar-h, var(--bar-h)) - 24px));
   grid-template-columns: clamp(220px, 17.2vw, 260px) minmax(0, 1fr) clamp(260px, 21.1vw, 320px);
-  grid-template-rows: minmax(min-content, 1fr) clamp(150px, 20vh, 180px); }
+  grid-template-rows: minmax(500px, 1fr) clamp(150px, 20vh, 180px); }
 .lh-side { grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; gap: 16px; padding: 18px 16px; min-height: 0; overflow: auto; contain: size; }
 .lh-side h2, .lh-side h3 { margin: 0 0 6px; font: 500 12.5px var(--sans); color: var(--text-dim); }
 .lh-views { display: flex; flex-direction: column; gap: 2px; }
@@ -259,7 +260,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 :root { --glow-rgb: var(--bg-rgb); --glow-in: .72; --glow-mid: .45; }
 :root[data-theme="light"] { --glow-rgb: 255 253 248; --glow-in: .97; --glow-mid: .9; }
 .lh-head .row { gap: 8px; margin-top: 4px; }
-.lh-det { grid-column: 3; grid-row: 1; min-height: 0; }
+.lh-det { grid-column: 3; grid-row: 1; min-height: 0; contain: size; }
 .lh-bottom { grid-column: 2 / span 2; grid-row: 2; display: grid; grid-template-columns: minmax(0, 640fr) minmax(0, 412fr); gap: 16px; min-height: 0; }
 .lh-votes { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: auto; align-items: flex-start; }
 .lh-votes > .row { align-self: stretch; }

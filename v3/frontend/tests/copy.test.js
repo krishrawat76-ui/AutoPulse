@@ -50,6 +50,19 @@ test('spec 5B: the Detectors card says what both detectors mean together, in one
   assert.equal(detectorSentence({ fault: 'healthy', status: 'ok', anomaly: 1, threshold: 3.5 }), 'Both read normal.');
 });
 
+test('Detectors: a confirmed fault under the deviation line, with signals far off in the Why? list, says both', () => {
+  const k = { fault: 'knock', status: 'warning', anomaly: 1.7, threshold: 3.5 };
+  assert.equal(detectorSentence(k, { far: 'above' }),
+    'Knock confirmed. Overall the sound is still inside this car\'s normal range, but a few signals are well above it.');
+  assert.equal(detectorSentence(k, { far: 'below' }),
+    'Knock confirmed. Overall the sound is still inside this car\'s normal range, but a few signals are well below it.');
+  assert.equal(detectorSentence(k, { far: null }), 'Knock confirmed. The sound is still within this car\'s normal range.');
+  assert.equal(detectorSentence({ ...k, anomaly: 5 }, { far: 'above' }), 'Knock confirmed. The sound is outside this car\'s normal range too.',
+    'over the line: the far rows add nothing');
+  assert.equal(detectorSentence({ fault: 'healthy', status: 'ok', anomaly: 1, threshold: 3.5 }, { far: 'above' }), 'Both read normal.',
+    'only a confirmed fault takes the new wording');
+});
+
 test('spec 5B: the engine state in the header is short', () => {
   assert.equal(contextShort('warm_mid'), 'Warm engine · 1,800–2,600 rpm');
   assert.equal(contextShort('cold_idle'), 'Cold engine · under 1,000 rpm');
