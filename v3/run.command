@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # ============================================================
 #  AutoPulse v3 launcher (macOS / Linux): one laptop is the car,
-#  another is the dashboard. Double-click in Finder, or run ./run.command [1|2|3].
+#  another is the dashboard. Double-click in Finder, or run ./run.command [1|2|3|demo].
 #    1  Vehicle    sensors stream out + breakdown controls   (ports 8200, 8201/udp, 5173)
 #    2  Dashboard  pairs with a vehicle, shows live health   (ports 8000, 5173)
 #    3  Both       everything on this laptop, auto-paired
+#    demo          like 3, on the production build, one port (8000; vehicle node 8200): for showing it. Rebuilds
+#                  the frontend only when a source file changed since the last demo build.
 #  Installs only what the role needs, and only when it changed. Ctrl+C stops everything.
 #  First time on macOS: chmod +x run.command, or right-click > Open to get past Gatekeeper.
 # ============================================================
@@ -21,14 +23,16 @@ if [ -z "$ROLE" ]; then
   echo "  Which laptop is this?"
   echo "    [1] Vehicle    the car: sensors transmit, you inject breakdowns"
   echo "    [2] Dashboard  the screen: pairs with a vehicle, shows live health"
-  echo "    [3] Both       run everything on this laptop (demo / testing)"
-  read -r -p "  Choose 1, 2 or 3 [3]: " ROLE
+  echo "    [3] Both       run everything on this laptop (testing, with the dev server)"
+  echo "    [4] Demo       like 3, on the fast production build, at http://localhost:8000"
+  read -r -p "  Choose 1, 2, 3 or 4 [3]: " ROLE
 fi
 case "${ROLE:-3}" in
   1|vehicle) ROLE=1; ROLE_NAME=Vehicle ;;
   2|dashboard) ROLE=2; ROLE_NAME=Dashboard ;;
   3|both|"") ROLE=3; ROLE_NAME=Both ;;
-  *) echo "[ERROR] Unknown role '$ROLE'. Use 1, 2 or 3."; exit 1 ;;
+  4|demo) ROLE=demo; ROLE_NAME="Demo (production build, one port)" ;;
+  *) echo "[ERROR] Unknown role '$ROLE'. Use 1, 2, 3 or demo."; exit 1 ;;
 esac
 echo "[OK] Role: $ROLE_NAME"
 
@@ -83,7 +87,7 @@ busy() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
 check() { if busy "$1"; then echo "[ERROR] Port $1 ($2) is in use. Close the other AutoPulse window first."; exit 1; else echo "[OK] Port $1 is free ($2)"; fi; }
 [ "$ROLE" != 2 ] && check $VEHICLE_PORT "vehicle node"
 [ "$ROLE" != 1 ] && check $API_PORT "dashboard API"
-check $UI_PORT "user interface"
+[ "$ROLE" != demo ] && check $UI_PORT "user interface"
 
 export AUTOPULSE_CODE=$(( RANDOM % 9000 + 1000 ))
 LAN_IP=$("$VPY" -c "import socket; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('10.255.255.255', 1)); print(s.getsockname()[0])" 2>/dev/null || echo 127.0.0.1)
@@ -130,6 +134,30 @@ case "$ROLE" in
     "$VPY" -m uvicorn backend.app:app --port $API_PORT --no-access-log --log-level warning & PIDS+=($!)
     start_ui; wait_port $API_PORT; wait_port $UI_PORT
     open_url "http://localhost:$UI_PORT/vehicle.html"; open_url "http://localhost:$UI_PORT/dashboard"
+    "$VPY" -m uvicorn vehicle.node:app --host 0.0.0.0 --port $VEHICLE_PORT --no-access-log --log-level warning
+    ;;
+  demo)
+    # spec 5M: the production build (React production mode, no dev server), served by the dashboard API itself on one
+    # port. Built again only when a source file is newer than the last demo build; VITE_ALLOW_DEMO=1 keeps the ?demo=1 bar.
+    STAMP=frontend/dist/.demo-build
+    if [ ! -f "$STAMP" ] || [ -n "$(find frontend/src frontend/public frontend/index.html frontend/dashboard.html frontend/vehicle.html \
+         frontend/package.json frontend/vite.config.js -newer "$STAMP" -print -quit 2>/dev/null)" ]; then
+      echo "[..] Building the frontend for production (a minute the first time) ..."
+      (cd frontend && VITE_ALLOW_DEMO=1 npm run build --silent) || exit 1
+      touch "$STAMP"; echo "[OK] Production build ready"
+    else echo "[OK] Production build up to date"; fi
+    echo "================================================"
+    echo "  DEMO - production build, vehicle and dashboard on this laptop, already paired"
+    echo "    Dashboard : http://localhost:$API_PORT/dashboard"
+    echo "    Vehicle   : http://localhost:$API_PORT/vehicle.html   (inject knock and other faults)"
+    echo "    Landing   : http://localhost:$API_PORT/"
+    echo "    Demo bar  : http://localhost:$API_PORT/dashboard?demo=1"
+    echo "    Another laptop can also pair: $LAN_IP, code $AUTOPULSE_CODE"
+    echo "================================================"
+    export AUTOPULSE_AUTOPAIR="127.0.0.1:$VEHICLE_PORT:$AUTOPULSE_CODE"
+    "$VPY" -m uvicorn backend.app:app --port $API_PORT --no-access-log --log-level warning & PIDS+=($!)
+    wait_port $API_PORT
+    open_url "http://localhost:$API_PORT/vehicle.html"; open_url "http://localhost:$API_PORT/dashboard"
     "$VPY" -m uvicorn vehicle.node:app --host 0.0.0.0 --port $VEHICLE_PORT --no-access-log --log-level warning
     ;;
 esac

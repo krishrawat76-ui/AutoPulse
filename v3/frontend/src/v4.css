@@ -16,11 +16,8 @@ body { font: 400 13.5px/1.5 var(--sans); background: var(--bg-0); background-ima
 table.data th, table.data th.num { font: 500 12.5px var(--sans); color: var(--text-dim); }   /* headers are words: sans (5B) */
 
 /* ---------- glass ---------- */
-.glass, .panel {
-  border-radius: 22px; background: var(--glass); border: 1px solid var(--edge);
-  box-shadow: inset 0 1px 0 var(--hi), 0 24px 48px -30px var(--drop);
-  backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat));
-}
+/* the cards' glass (radius, tint, edge, shadow, no backdrop-filter) is glass.css's: spec 5M §2 removed the copy here, which
+   glass.css overrode in every property */
 .panel:has(> .phead) { border-top: 1px solid var(--edge); }
 /* 5B Part A, --glass-mode (lib/engine.js): 'solid' glass in WebKit, where a backdrop blur over the live WebGL canvas
    re-samples the redrawing canvas (grey blobs bleeding in at the edges) and strains the GPU budget (stale or dropped
@@ -63,9 +60,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 
 /* ---------- shell: floating glass rail, a transparent bar, the page on the backdrop ---------- */
 .shell { grid-template-columns: 92px minmax(0, 1fr); grid-template-rows: var(--bar-h) auto minmax(0, 1fr); }
-.rail { grid-row: 1 / span 3; margin: 16px 12px 16px 16px; width: 64px; border-radius: 22px; border: 1px solid var(--edge);
-  background: var(--glass); box-shadow: inset 0 1px 0 var(--hi), 0 24px 48px -30px var(--drop);
-  backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
+.rail { grid-row: 1 / span 3; margin: 16px 12px 16px 16px; width: 64px; }   /* its glass: glass.css */
 .rail-logo { height: 58px; border-bottom: 0; }
 .rail-logo { border-radius: 12px; transition: opacity .15s ease; }   /* a link to the landing page */
 .rail-logo:hover { opacity: .8; }
@@ -88,8 +83,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .page-title { font: 400 14px var(--sans); color: var(--text-dim); }
 .bar-pills { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
 .hpill { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; white-space: nowrap;
-  background: var(--soft); border: 1px solid var(--softEdge); font: 500 12.5px var(--sans); color: var(--text-1);
-  backdrop-filter: blur(var(--g-blur-sm)); -webkit-backdrop-filter: blur(var(--g-blur-sm)); }
+  background: var(--soft); border: 1px solid var(--softEdge); font: 500 12.5px var(--sans); color: var(--text-1); }
 .hpill .num { font-size: 12.5px; }
 .hpill.quiet { color: var(--text-dim); background: transparent; }
 .pill-btn { background: var(--soft); border-color: var(--softEdge); }

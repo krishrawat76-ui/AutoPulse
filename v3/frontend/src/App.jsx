@@ -32,8 +32,10 @@ import Insights from './pages/Insights.jsx';
 import Evidence from './pages/Evidence.jsx';
 import { demoEnabled } from './demo/script.js';
 
-// Demo mode (src/demo/): dev builds only, and only with ?demo=1. A production build drops the import entirely.
-const DemoMode = import.meta.env.DEV && demoEnabled(window.location.search, import.meta.env.DEV)
+// Demo mode (src/demo/): dev builds, or a production build made for the demo (./run.command demo builds with
+// VITE_ALLOW_DEMO=1, spec 5M), and only with ?demo=1. Any other production build drops the import entirely.
+const ALLOW_DEMO = import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEMO === '1';
+const DemoMode = ALLOW_DEMO && demoEnabled(window.location.search, ALLOW_DEMO)
   ? lazy(() => import('./demo/DemoMode.jsx')) : null;
 
 const PAGES = [

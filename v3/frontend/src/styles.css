@@ -782,7 +782,9 @@ pre.vib-code { font: 12px var(--mono); background: var(--surface-2); border-radi
 }
 
 /* pins and leader lines that follow the car (written every frame by the stage) */
-.car-pins { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+/* 5M §2: the pins are part of the car's layer: over the canvas (z 0, earlier in the DOM), under the shell (z 1) and so under
+   the cards and the notification card. At z 2 they drew over the notification card and over any card the car is behind. */
+.car-pins { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
 .car-leaders { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .car-leaders path { fill: none; stroke: currentColor; stroke-width: 1; color: var(--text-2); opacity: 0; }
 .car-pin { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; opacity: 0;

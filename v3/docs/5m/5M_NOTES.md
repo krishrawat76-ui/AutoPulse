@@ -447,3 +447,73 @@ car changes more than 3 % of at least two cards' pixels.
   - Every tab renders the same on step 3 and step 4 (same content, live numbers updating).
 - **New tools:** `e2e/render-count.mjs` and `e2e/intro-longtasks.mjs` (also takes `--path` and `--notify` for other
   pages).
+
+## Step 5: quality levels, the bug list, `./run.command demo` (§1f, §2)
+
+### Quality levels (`lib/quality.js`, `lib/qualityApp.js`)
+| Tier | Glass | 3-D stage | Motion |
+|---|---|---|---|
+| **High** | refraction on the notification card and the drawer; the stage's frost | pixel ratio 1.5 | the turntable's idle spin |
+| **Balanced** | no refraction; the stage's frost | pixel ratio 1.25 | spin off |
+| **Low** | solid glass: no frost, no live blur, the bar's blur off | pixel ratio 1.0; nothing drawn at 30 fps (no spin, no fault pulse) | minimal |
+
+- **Start:** Balanced on battery, High plugged in (Battery API; High where there is none). It follows the charger.
+- **Step down** when the p95 frame time stays over 20 ms for 3 s. **Step up** after 30 s of good frames, but never above
+  the power level's ceiling. *An addition to the spec:* without that cap, 30 s of good frames on battery would put the
+  laptop back on High, which is the heat case.
+- **Frame times** come from the stage's own frames (a resting stage costs nothing to watch). A frame late on purpose,
+  the 30 fps slot, counts by how far it overran its slot.
+- **Never changes** during an intro or while the notification card animates. A change waits for the first frame after.
+- **Override:** `?quality=high|balanced|low`, remembered in this browser; `?quality=auto` forgets it. The tier, the
+  reason and the ceiling are in `window.__quality` and on the `?perf=1` overlay.
+- **Checked:** the canvas is 2160 / 1800 / 1440 px wide on High / Balanced / Low. A screenshot of Low shows solid cards,
+  a solid bar and "tier low" on the overlay.
+- **Bloom** already runs at half resolution (`mipmapBlur` from half-size mips, the library's default 0.5).
+- **Tests:** `tests/quality.test.js` (6 tests, fake clock): the start and the charger, step down at 3 s, a slow-slot frame
+  isn't slow, step up to the ceiling only, held during an intro, the override remembered.
+- **One leftover:** the library's tab rows keep their own lens (`data-lg-refract`), which refracts only while dragged.
+
+### Bugs
+| Bug | Cause | Fix | Caused by the merge? |
+|---|---|---|---|
+| The 3-D pins and their leader lines drew over the notification card, and over any card the car sits behind | `.car-pins` (portalled to `<body>`) at z 2 above the whole `.shell` at z 1 | z 0: over the canvas (earlier in the DOM), under the shell. Crops: `5m-step5-pins-overview-dark.jpg` | No: v4 step 2 (Oct 17); visible since the 5H notification card |
+| `window.__island` and `__notify` exposed in every production build | `DEBUG` is an object of flags, so `if (DEBUG)` was always true | `DEBUG_ON` (dev, or `?debug`) | No: 5C, 5H |
+| `?glass=solid` / Safari cost more GPU than the glass (36–46 %) | a sheen and an SVG noise on every card, re-drawn on each update | step 3c: the same glass for all; `glass=solid` Cockpit idle 17 % | It got relatively worse after the merge |
+| Refraction filters piling up | every card refracted, a filter per size, never freed | step 3's 2-surface cap. Measured now: 8 at start, 15 after the card's sizes, no growth over 40 s of the alarm looping or a window resize | Yes (Liquid Glass) |
+| The card glass, rail and pills declared twice | `v4.css` kept its blur, tint, border and shadow; `glass.css` overrode every property | removed from `v4.css`; computed styles compared before and after on 3 tabs × 2 themes: identical | Yes (Liquid Glass) |
+| `notify-check` failing | `.nt-card .btn.primary` (the refracting Acknowledge isn't), `.btn.ghost` (Guidance became `variant="glass"`), a fixed 24 px blur (now the `--g-blur` token), the hooks needing `?debug` | selectors by role and name, the token, `&debug` in four hook-based scripts | Yes (Liquid Glass: Guidance's variant) |
+
+**The notification run's 207 ms task in step 4** didn't come back: a re-run alone had 0. Neither did 40 s of profiling
+with the alarm looping.
+
+### `./run.command demo`
+- **What it does:** the production build served by the dashboard API on **one port**, with the vehicle node beside it,
+  already paired.
+- **Building:** it builds only when a source file is newer than `frontend/dist/.demo-build`, with `VITE_ALLOW_DEMO=1`,
+  so `?demo=1` works in that build only.
+- **The proxy:** `backend/app.py` proxies `/vapi/*` to the node (standard library, no new dependency). The vehicle panel,
+  the demo bar and the ignition intro's Start (which posted to `/vapi/control` and failed on :8000) now work on one port.
+- **Documented:** `README.md` and `docs/SETUP.md`. `run.bat` doesn't have it (Windows: role 3 for now).
+- **Checked on the real stack:**
+  - it built, and every URL on :8000 answers 200 (`/dashboard`, `/vehicle.html`, `/`, `/vapi/state`, `/api/health`);
+  - ignition and a knock injected through `/vapi` were recognised on the Cockpit ("Knock"), with the demo bar, and no
+    page errors;
+  - repaired afterwards.
+
+### Numbers (battery, 55 %; `measure/step5/`, `step5b/`, `step5-lab/`, `step5-lab2/`)
+| Scenario | Step 4 | **Step 5 (the default on battery: Balanced)** |
+|---|---|---|
+| Cockpit idle: CPU page + GPU process / GPU util | 4.5 + 2.3 / 20.6 % | **3.9 + 2.2 / 14.8 %** |
+| Cockpit idle, Low | | **3.7 + 2.0 / 8 %** |
+| First seconds after load (High: the turntable turns) | 22.3 + 19.5 / 68 % | **5.5 + 3.7 / 24 %** on Balanced (no spin); High: 24.5 + 22.1 / 75 % |
+| Notification animating: fps / CPU / GPU / long tasks | 59.3 / 26.5 + 22.7 / 73 % / 1 | **59.9 / 13.2 + 14.6 / 59 % / 0** |
+| Signature lab idle | 8.2 + 6.2 / 26.4 % | **8.1 + 6.1 / 35 %** (see below) |
+
+- **The lab's idle GPU is noise, not the tier.** Eight lab-idle runs: High 31 / 23.5 / 26 %, Balanced 32.8 / 31 / 33 %,
+  Low 34.9 %, `nopins` 36.7 %. Page CPU stayed at 7.7–8.5 % in all of them.
+- **What the lab's GPU is:** its live charts repainting each second at 2× device pixels. At step 3 no flag moved it
+  either (`nostage` 25 %).
+
+### Checks
+- **Unit tests:** `npm test` 255 pass (quality, the Low rules, the pins). **Build:** `npm run build` clean.
+- **E2E:** `notify-check` all passed (production build); `glass-check` passed in step 4 with the same glass.
