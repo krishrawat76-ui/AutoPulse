@@ -34,6 +34,8 @@ const ONLY = arg('only', null)?.split(',');
 const OUT = resolve(arg('out', join(import.meta.dirname, '../../docs/5m/measure')), LABEL);
 const TRACE_DIR = arg('trace-dir', tmpdir());
 const IDLE_WAIT = has('idle-wait');
+// --real: no mock socket, the page's own live data (step 6: ./run.command demo on :8000, a knock injected on the vehicle)
+const REAL = has('real');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const FLAGS = ['', 'glass=solid', 'noblur', 'nostage', 'noisland', 'nonotif', 'noblobs'];
@@ -48,6 +50,9 @@ const RUNS = [
   { id: 'notify', group: 'notify', scenario: 'Notification card animating', flag: 'none', path: dash('page=overview&intro=0'), loop: 2500 },
   { id: 'intro', group: 'intro', scenario: 'Ignition intro + nano flip', flag: 'none', path: dash('intro=ignition'), intro: true },
   { id: 'landing', group: 'landing', scenario: 'Landing page scroll', flag: 'none', path: '/?perf=1&debug', landing: true },
+  // §3 "interacting": tab switches between the Cockpit and the Signature lab every ~3 s, the pointer moving over the
+  // page (hover on the charts, the pins, the cards) in between
+  { id: 'interact', group: 'interact', scenario: 'Interacting (tabs, hover)', flag: 'none', path: dash('page=overview&intro=0'), interact: true },
   // --custom "id=qs;id=qs": extra Cockpit-idle runs with any query string (bisecting); 'nooverlay' in qs drops ?perf=1
   // (then only the CPU and GPU numbers are recorded: the overlay's own cost is ruled out)
   ...(arg('custom', '') ? arg('custom').split(';').map((x) => {
@@ -135,7 +140,7 @@ async function run(r, { trace = false } = {}) {
   try {
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 200)));
-    const mock = r.landing ? null : await mockLive(page, { fault: r.fault ?? null });
+    const mock = r.landing || REAL ? null : await mockLive(page, { fault: r.fault ?? null });
     // every main process new since the launch (normally one); their trees together are this run's Chrome
     const rootPid = (await chromeRoots()).filter((p) => !known.has(p));
     if (!rootPid.length) throw new Error('could not find the Chrome main process');
@@ -205,7 +210,7 @@ async function measure(r, { browser, page, mock, rootPid, base, errors, trace })
       out.ready = await page.waitForFunction((car) => (car ? window.__apTiming?.full : window.__apTiming?.ws), needCar, { timeout: 30000 }).then(() => true, () => false);
       await sleep(3000);
       // idle scenarios: wait for the stage to rest (no draw for 1.5 s), so "idle" means idle; before step 2 it never rested
-      if (IDLE_WAIT && needCar && !r.turning && !r.loop && !r.fault) {
+      if (IDLE_WAIT && needCar && !r.turning && !r.loop && !r.fault && !r.interact) {
         const t = Date.now();
         out.restWaitS = await page.waitForFunction(() => window.__perf.sinceDraw() > 1500, null, { timeout: 45000, polling: 500 })
           .then(() => +((Date.now() - t) / 1000).toFixed(1), () => null);
@@ -225,6 +230,17 @@ async function measure(r, { browser, page, mock, rootPid, base, errors, trace })
       // a scripted read: wheel down for half the window, back up for the rest
       const half = (SECS * 1000) / 2;
       while (Date.now() - t0 < SECS * 1000) { await page.mouse.wheel(0, Date.now() - t0 < half ? 220 : -220); await sleep(100); }
+    } else if (r.interact) {
+      const tabs = ['Signature lab', 'Cockpit'];
+      let k = 0;
+      while (Date.now() - t0 < SECS * 1000) {
+        await page.click(`.rail nav button[aria-label="${tabs[k++ % 2]}"]`).catch(() => {});
+        const t1 = Date.now();
+        while (Date.now() - t1 < 2500 && Date.now() - t0 < SECS * 1000) {
+          await page.mouse.move(380 + Math.random() * 1000, 140 + Math.random() * 700, { steps: 5 });
+          await sleep(60);
+        }
+      }
     } else {
       await sleep((trace ? 10 : SECS) * 1000);
     }

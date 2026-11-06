@@ -517,3 +517,75 @@ with the alarm looping.
 ### Checks
 - **Unit tests:** `npm test` 255 pass (quality, the Low rules, the pins). **Build:** `npm run build` clean.
 - **E2E:** `notify-check` all passed (production build); `glass-check` passed in step 4 with the same glass.
+
+## Step 6: the final check against §3
+
+### One more fix found on the real stack
+**The symptom.** The real-stack confirmation (`./run.command demo`) read far more than the mock on the idle Cockpit:
+8.7 + 10.4 % CPU and 52 % GPU, against 3.9 + 2.1 % and 11 %, with the stage drawing nothing.
+
+**What the traces showed.** About 30 repaints a second of the whole page, against 3 for the mock, and ten times the GPU
+raster.
+
+**The cause.** CSS transitions on layout properties. Real values move every second; the mock's barely do:
+- the sensor markers (`left .5s`);
+- the classifier's bars (`width .5s`);
+- the Health check gauges' pointer (`left .5s`).
+
+Each transition laid out and repainted the page on every frame for half of each second.
+
+**The fix.**
+- **Markers and pointers** ride a full-width runner moved by `translateX`. **Bars** use `scaleX` from the left. Both are
+  compositor transitions.
+- **The waveform's firing guides** are keyed by index, not by their position: all ~13 were replaced every frame.
+- **The look is unchanged:** `5m-step6-markers-overview-{dark,light}.jpg` (the camera pinned, markers and bars in the
+  same places).
+- **Real stack after:** Cockpit idle **7.9 + 7.7 % CPU, 31 % GPU**, and 196 paints in 10 s instead of 682. The backend
+  on the same laptop already holds the idle GPU at ~14 % (its models run every second), so the dashboard's own share is
+  ~17 %. The rest of the gap to the mock is the real frame: 265 KB parsed a second, and more values changing in it.
+
+### The §3 table (Chrome 157, MacBook Air M4, 1440 × 900 @2x; `measure/final-battery/`, `final-plugged/`, `final-real2*/`)
+| Scenario | Target | Baseline (step 1, battery) | **Battery** (Balanced, automatic) | **Plugged in** (High, automatic) | Met? |
+|---|---|---|---|---|---|
+| Cockpit idle | ≤ 15 % CPU, GPU near idle | 40 + 56 % CPU, GPU 99 % | **3.9 + 2.1 % CPU, GPU 11 %** | 4.7 + 2.5 %, GPU 23 % | **Yes** |
+| Signature lab idle | ≤ 15 % CPU, GPU near idle | 48 + 71 %, GPU 99 % | **7.7 + 6.3 %**, GPU 32 % | 8.5 + 6.9 %, GPU 24 % | CPU **yes**; GPU **no**: 23–37 % across 10 runs, any tier, from its live charts repainting |
+| No fan or heat after 5 min | Krish confirms | (hot, fan) | **to confirm** (below) | | |
+| Interacting (tabs, hover) | 60 fps, p95 ≤ 16 ms | | 59.4 fps, 6 frames > 20 ms in 15 s, 1 long task (64 ms, a tab switch) | 59.7 fps, 2 frames > 20 ms, 1 long task (67 ms) | **Nearly** |
+| Ignition intro + nano flip | ≥ 50 fps, lowest 1 s reported | 41.2 fps, lowest 1 s 24 | 54.5 fps, **lowest 1 s 39** | 53.6 fps, lowest 1 s 31 | Average **yes**; lowest second **no** |
+| Notification card | 60 fps, no visible drops | 48.4 fps, 146 frames > 20 ms | **60.0**, 0 frames > 20 ms | **60.0**, 0 | **Yes** |
+| Long tasks, steady use | none > 50 ms | 5 in 15 s (notification) | 0 in every steady scenario; the intro's 3 are all while loading | 0; the intro's 4 while loading | **Yes**, except the tab switch above |
+| Memory | no growth: 10 min idle, 10 intro replays | | | see below | **Yes** |
+| First seconds, turntable turning (High) | (not a target) | | 24.5 + 21.3 %, GPU 72 % | 23.7 + 20.6 %, GPU 68 % | |
+| Signature lab, knock pulsing | (not a target) | 41 + 63 %, GPU 99 % | 21.6 + 23.7 %, GPU 67 % | 24.9 + 22.7 %, GPU 70 % | |
+| Landing scroll | (not a target) | | 60.0 fps, 31.6 + 31.3 % | 60.0 fps, 32.2 + 32.0 % | |
+| **Real stack** (`./run.command demo`), Cockpit idle | | | | **7.9 + 7.7 %, GPU 31 %** (14 % of it the backend) | CPU yes |
+| Real stack, knock injected, lab | | | | 22.3 + 21.2 %, GPU 74 %, 60 fps, recognised as knock | |
+
+**The p95 column.** "p95 ≤ 16 ms" can't be read literally from this harness. It measures the interval between animation
+frames, and at 60 Hz that interval *is* 16.7 ms, with jitter putting the p95 at 17–18.6 ms in every scenario, idle
+included. Frames over 20 ms (real drops) are the number that means something: 0 everywhere except the two noted.
+
+**Memory** (`measure/final-plugged/memory.json`, `e2e/memory-check.mjs`):
+- **10 min idle:** GL memory flat (113 geometries, 6 textures, 9 programs). The JS heap settles at ~25 MB after 3 min
+  (22.4 → 25.7). The renderer and GPU processes are flat (441 / 139 MB).
+- **10 intro replays in one tab:** heap and GL flat (113 / 6 / 10). The renderer process grows ~40 MB over the first 4–5
+  loads, then holds (505–512 MB): a plateau, not a leak.
+
+**Not met, and what would move it:**
+- **The intro's lowest second** (31–39 fps). Every run starts with a fresh browser profile, so the first seconds compile
+  every shader with no cache (behind the veil, before the intro's clock starts), and those seconds count. The assemble
+  and hand-off are GPU-bound: the bloom composer and the dashboard drawn together for ~1 s, while `Hud.jsx` animates a
+  blur filter on each panel. Next: drop the panel blur and draw one of the two on the Balanced and Low tiers, and measure
+  a returning visit (a warm profile).
+- **The lab's idle GPU** (23–37 %). Its charts redraw every second at 2× device pixels. Next: draw only what changed
+  in the slowest charts, or draw them at 1×.
+- **The tab switch's one long task** (64–67 ms): the new page's first render.
+
+**Recording:** `5m-idle-perf.webm`, 30 s of the idle Cockpit with `?perf=1` (plugged in: tier high, 60 fps, 0 long
+tasks).
+
+### Checks
+- **Unit tests:** `npm test` 255 pass. **Build:** `npm run build` clean.
+- **New tools:**
+  - `e2e/memory-check.mjs`, `e2e/record-idle.mjs`;
+  - `perf-measure.mjs`: `--real`, the `interact` run, the `lab` token, custom runs whose query has its own `=`.

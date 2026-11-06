@@ -70,7 +70,7 @@ export function LinearGauge({ label, value, range, priority = null, compact = fa
         <div className="bandz" style={{ left: `${pct(range, range.normal[0])}%`, width: `${pct(range, range.normal[1]) - pct(range, range.normal[0])}%` }} />
         {range.lo !== undefined && <div className="lim" style={{ left: `${pct(range, range.lo)}%` }} />}
         {range.hi !== undefined && <div className="lim" style={{ left: `${pct(range, range.hi)}%` }} />}
-        {ok && <div className="ptr" style={{ left: `${pct(range, value)}%`, background: color }} />}
+        {ok && <div className="ptr-run" style={{ transform: `translateX(${pct(range, value)}%)` }}><div className="ptr" style={{ background: color }} /></div>}
       </div>
     </div>
   );

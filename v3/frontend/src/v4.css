@@ -168,7 +168,9 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .sr-track .rail-l { position: absolute; left: 0; right: 0; top: 3.5px; height: 1px; background: var(--rule-strong); }
 .sr-track .nb { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--normal); }
 .sr-track .lim { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--text-dim); }
-.sr-track .mk { position: absolute; top: -3px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: var(--text-max); transition: left .5s var(--ease); }
+/* 5M step 6: the marker's runner moves by a transform (composited), not `left` (a layout and a repaint per frame) */
+.sr-track .mk-run { position: absolute; inset: 0; pointer-events: none; transition: transform .5s var(--ease); }
+.sr-track .mk { position: absolute; left: 0; top: -3px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: var(--text-max); }
 .sr-track .mk.out { background: var(--amber); }
 .sr .spk { height: 22px; }
 /* B11: Record demo is the tile's full-width action; Share is an icon in its top-right corner. Nothing overflows. */

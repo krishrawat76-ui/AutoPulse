@@ -279,8 +279,10 @@ table.data td.num, table.data th.num { text-align: right; font-family: var(--mon
 .gauge-scale .track { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--rule-strong); }
 .gauge-scale .bandz { position: absolute; top: 0; bottom: 0; background: var(--band); border-left: 1px solid var(--band-edge); border-right: 1px solid var(--band-edge); }
 .gauge-scale .lim { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--text-dim); }
-.gauge-scale .ptr { position: absolute; top: -4px; bottom: -4px; width: 2px; transform: translateX(-50%); background: var(--text-max);
-  transition: left .5s var(--ease), background var(--dur-state); }
+/* 5M step 6: the pointer rides a full-width runner moved by a transform, not `left` */
+.gauge-scale .ptr-run { position: absolute; inset: 0; pointer-events: none; transition: transform .5s var(--ease); }
+.gauge-scale .ptr { position: absolute; left: 0; top: -4px; bottom: -4px; width: 2px; transform: translateX(-50%); background: var(--text-max);
+  transition: background var(--dur-state); }
 .kpi { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 10px 14px; border: 1px solid transparent; background: color-mix(in srgb, var(--bg-1) 72%, transparent);
   transition: border-color var(--dur-state), background var(--dur-state); min-width: 0; }
 .kpi .big { font: 400 40px/1 var(--mono); font-variant-numeric: tabular-nums slashed-zero; color: var(--text-max); letter-spacing: -.02em; }
@@ -345,7 +347,7 @@ table.data td.num, table.data th.num { text-align: right; font-family: var(--mon
 .pbar .n { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pbar.top .n { color: var(--text-max); }
 .pbar .bar { grid-column: 1 / -1; height: 2px; background: var(--rule); }
-.pbar .bar > div { height: 100%; background: var(--trace-ref); transition: width .5s var(--ease); }
+.pbar .bar > div { height: 100%; background: var(--trace-ref); transform-origin: 0 50%; transition: transform .5s var(--ease); }   /* 5M: scaleX, not width */
 .pbar.top .bar > div { background: var(--c, var(--text-1)); }
 .pbar .v { text-align: right; font-family: var(--mono); color: var(--text-1); }
 .dev { display: flex; flex-direction: column; gap: 6px; }
