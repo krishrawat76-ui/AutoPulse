@@ -32,16 +32,23 @@
   --g-tint-pop: rgba(26, 24, 22, .86);             /* popovers, hover cards, tooltips, dialogs, drawers */
   --g-tint-chip: rgba(21, 19, 17, .74);            /* 5M: the chips over the car (no blur behind them now) */
   --g-tint-stage: rgb(var(--bg-rgb) / .34);        /* 5M 3c: cards over the stage's frost (light in the light theme) */
-  --g-edge: rgba(255, 245, 230, .09); --g-edge-frost: rgba(255, 255, 255, .08);
-  --g-hi: rgba(255, 245, 230, .08); --g-drop: rgba(0, 0, 0, .9);
+  /* the edge, one for every glass thing (cards, the rail, chips, pills, tab rows, popovers; release-final: the old 9 % edge
+     disappeared over the lower wine/almond part of the gradient): a 1 px edge (--g-edge, 18 % warm ink), a brighter 1 px
+     line along the top inside it (--g-hi, 24 %) and a 1 px dark line just outside it (--g-out, 35 % black). --g-rim is the
+     last two; every glass box-shadow starts with it. */
+  --g-edge: rgba(255, 245, 230, .18); --g-edge-frost: var(--g-edge);
+  --g-hi: rgba(255, 245, 230, .24); --g-out: rgba(0, 0, 0, .35); --g-drop: rgba(0, 0, 0, .9);
+  --g-rim: inset 0 1px 0 var(--g-hi), 0 0 0 1px var(--g-out);
   --g-radius: 22px; --g-radius-md: 14px; --g-radius-sm: 10px;
-  --g-shadow: inset 0 1px 0 var(--g-hi), 0 24px 48px -30px var(--g-drop);
-  --g-shadow-pop: inset 0 1px 0 var(--g-hi), 0 18px 44px -14px rgba(0, 0, 0, .6);
+  --g-lens-fill: rgb(255 245 230 / .1); --g-lens-glow: rgb(255 255 255 / .12);   /* the rail's glass switch (RailLens) */
+  --g-shadow: var(--g-rim), 0 24px 48px -30px var(--g-drop);
+  --g-shadow-pop: var(--g-rim), 0 18px 44px -14px rgba(0, 0, 0, .6);
 
   /* the library, on the same tokens (5L's toned-down white, now everywhere) */
   --lg-blur: var(--g-blur-sm); --lg-panel-blur: var(--g-blur); --lg-saturate: 1.4; --lg-brightness: 1;
   --lg-fill: var(--g-tint-frost); --lg-panel-fill: var(--g-tint);
-  --lg-edge: rgb(255 255 255 / .05); --lg-rim-opacity: .3; --lg-glow: rgb(255 255 255 / .07);
+  --lg-edge: var(--g-edge); --lg-shadow: var(--g-rim), 0 8px 28px -10px rgb(0 0 0 / .38);
+  --lg-rim-opacity: .3; --lg-glow: rgb(255 255 255 / .07);
   --lg-selection-lens-fill: rgb(255 255 255 / .05); --lg-selection-lens-edge: rgb(255 255 255 / .12);
   --lg-fg: var(--text-max); --lg-fg-muted: var(--text-2); --lg-accent: var(--accent); --lg-font: var(--sans);
 }
@@ -51,10 +58,13 @@
   --g-tint-frost: rgba(255, 255, 255, .62);
   --g-tint-pop: rgba(255, 253, 248, .92);
   --g-tint-chip: rgba(255, 253, 248, .82);
-  --g-edge: rgba(255, 255, 255, .78); --g-edge-frost: rgba(35, 32, 27, .08);
-  --g-hi: rgba(255, 255, 255, .9); --g-drop: rgba(80, 50, 20, .38);
-  --g-shadow-pop: inset 0 1px 0 var(--g-hi), 0 18px 44px -14px rgba(80, 50, 20, .3);
-  --lg-edge: rgb(255 255 255 / .3); --lg-rim-opacity: .55; --lg-glow: rgb(255 255 255 / .28);
+  /* the same edge, darker: warm ink instead of light, the top line white, the outer line a faint warm shade */
+  --g-edge: rgba(92, 62, 34, .2); --g-edge-frost: var(--g-edge);
+  --g-lens-fill: rgb(255 255 255 / .72); --g-lens-glow: rgb(255 255 255 / .5);
+  --g-hi: rgba(255, 255, 255, .9); --g-out: rgba(70, 45, 20, .1); --g-drop: rgba(80, 50, 20, .38);
+  --g-shadow-pop: var(--g-rim), 0 18px 44px -14px rgba(80, 50, 20, .3);
+  --lg-shadow: var(--g-rim), 0 8px 28px -10px rgb(80 50 20 / .22);
+  --lg-rim-opacity: .55; --lg-glow: rgb(255 255 255 / .28);
 }
 .lg-button--filled { --lg-glow: rgb(255 255 255 / .1); }
 :root[data-theme="light"] .lg-button--filled { --lg-glow: rgb(255 255 255 / .16); }
@@ -93,8 +103,8 @@ html.frost-anim .doorway:not(.hidden):not(.instant) { transition: translate .8s 
 
 /* ---------- frost: small controls (5M: a tint is enough at this size, no blur) ---------- */
 .hpill, .pill-btn, .btn:not(.primary), .tabs, .chip, .g-frost, .ask-trigger:hover, .ask-trigger.on, .bell:hover, .rail-logo:hover,
-.rail nav button.on, .agent-chip, .agent-starters button, .agent-btn:not(.primary), .nt-chip {
-  background-color: var(--g-tint-frost); border: 1px solid var(--g-edge-frost);
+.agent-chip, .agent-starters button, .agent-btn:not(.primary), .nt-chip {
+  background-color: var(--g-tint-frost); border: 1px solid var(--g-edge-frost); box-shadow: var(--g-rim);
   -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* the chips over the car (the lab's GChip and the Cockpit's own): the car's lines are no longer blurred behind them, so a
    denser tint keeps the text clean */
@@ -104,6 +114,19 @@ html.frost-anim .doorway:not(.hidden):not(.instant) { transition: translate .8s 
 .glass-tabs .lg-glass, .g-btn.lg-glass, .g-btn .lg-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .glass-tabs .lg-track[data-lifted] .lg-track__lens.lg-glass[data-lg-refract] {
   -webkit-backdrop-filter: blur(0.3px) saturate(1.5); backdrop-filter: blur(0.3px) saturate(1.5); }
+/* the rail's glass switch (RailLens): the segmented control's lens, behind the active icon. At rest frosted (the lens fill,
+   the shared rim, no backdrop-filter); .bend, while it travels (High only, under the two-surface cap), adds the library's
+   lens bend, as the tab rows' lifted lens does. Not at rest: the stage's idle spin would re-run it with every frame. */
+.rail-lens { position: absolute; left: 8px; top: 0; width: 46px; height: 40px; border-radius: 999px; pointer-events: none; z-index: 0;
+  transform-origin: 50% 50%; will-change: transform;
+  --lg-glass-fill: var(--g-lens-fill); --lg-glow: var(--g-lens-glow);
+  background-color: var(--g-lens-fill); border: 1px solid var(--g-edge);
+  box-shadow: var(--g-rim), 0 6px 16px -8px var(--g-drop);
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
+.rail-lens.bend[data-lg-refract] {
+  -webkit-backdrop-filter: blur(0.3px) saturate(1.5) brightness(1.06);
+  backdrop-filter: var(--lg-filter, ) blur(0.3px) saturate(1.5) brightness(1.06); }
+@media (prefers-reduced-motion: reduce) { .rail nav button { transition: color .16s ease; } }
 .btn.ghost { background-color: transparent; }
 .btn.g-frost, .g-frost.btn { border-radius: 999px; }
 

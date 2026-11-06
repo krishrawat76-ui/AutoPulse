@@ -11,3 +11,17 @@ export const REFRACTS = /Chrom(e|ium)\/|Edg\//.test(ua) && !/CriOS|FxiOS|EdgiOS/
   && GLASS_MODE === 'frosted'
   && !DEBUG.noglass
   && !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('refract') === 'off');
+
+/**
+ * The rail's glass switch (components/glass/RailLens.jsx), under spec 5M's cap of two refracting surfaces (the
+ * notification card and the assistant drawer): `n` of them bend now. The lens may bend at all only on High, outside an
+ * intro (`blocked`), while fewer than `max` surfaces bend, and then only while it moves. At rest it is frosted: on High
+ * the stage's idle spin redraws behind it at 30 fps, and a bend at rest re-ran with every frame (+3-4 points of GPU-process
+ * CPU, release-final measurements), for a bend of a flat rail tint that barely shows.
+ *   can   the library's filter is baked for it (no cost until `bend`)
+ *   bend  its backdrop-filter is on
+ */
+export function railLens({ refracts, tier, blocked, n, moving, max = 2 }) {
+  const can = !!refracts && tier === 'high' && !blocked && n < max;
+  return { can, bend: can && !!moving };
+}

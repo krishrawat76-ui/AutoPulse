@@ -10,6 +10,7 @@ import Notifications from './components/notify/Notifications.jsx';
 import TopBlur from './components/TopBlur.jsx';
 import Ask from './assistant/Ask.jsx';
 import { Refractor } from './components/glass/Glass.jsx';
+import { RailLens } from './components/glass/RailLens.jsx';
 import { goTo, spotlight } from './assistant/nav.js';
 import { displayZones, ladder } from './copy/ladder.js';
 import { CarStageProvider, PageScope, useStage } from './stage/stage.jsx';
@@ -181,6 +182,17 @@ function Shell() {
     return () => window.removeEventListener('keydown', on);
   }, [setPage]);
 
+  // the rail's arrow keys, as the segmented control's: up and down (wrapping), Home and End, focus and screen together
+  const onRailKey = (e) => {
+    const i = railBtns.current.indexOf(document.activeElement);
+    const n = PAGES.length;
+    const next = { ArrowDown: (i + 1) % n, ArrowUp: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+    if (i < 0 || next == null || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    setPage(PAGES[next].id);
+    railBtns.current[next]?.focus({ preventScroll: true });
+  };
+
   useEffect(() => {                       // Ask AutoPulse: go to the screen that holds the answer, then spotlight it
     const on = (e) => {
       const { page: to, spot, action } = e.detail;
@@ -220,8 +232,8 @@ function Shell() {
       <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); mainRef.current?.focus(); }}>Skip to content</a>
       <aside className={`rail ${tipsOff ? 'tips-off' : ''}`} aria-label="Screens and settings" onPointerDown={() => setTipsOff(true)} onPointerLeave={() => setTipsOff(false)}>
         <a className="rail-logo" href="/" aria-label="AutoPulse home page" title="AutoPulse home page"><Logo /></a>
-        <nav aria-label="Screens">
-          <span className="rail-pill" aria-hidden style={{ '--k': PAGES.findIndex((x) => x.id === page) }} />
+        <nav aria-label="Screens" onKeyDown={onRailKey}>
+          <RailLens index={PAGES.findIndex((x) => x.id === page)} />
           {PAGES.map(({ id, name, icon: Icon }, i) => (
             <button key={id} ref={(el) => { railBtns.current[i] = el; }} className={page === id ? 'on' : ''} onClick={() => setPage(id)} aria-label={name}
               aria-current={page === id ? 'page' : undefined}>
