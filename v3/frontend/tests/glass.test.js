@@ -76,10 +76,24 @@ test('5M: steady glass is baked (no backdrop blur): cards, the rail, the doorway
   assert.match(g, /prefers-reduced-transparency[\s\S]*\.nt-bg[^{]*\{[^}]*backdrop-filter: none/);
 });
 
-test('the Chromium gate and the solid fallback stay', () => {
+test('the Chromium gate stays; ?glass=solid and Safari use the same glass, no sheen or noise on the cards (5M 3c)', () => {
   const r = read('lib/refraction.js');
   assert.match(r, /Chrom\(e\|ium\)/);
   assert.match(r, /GLASS_MODE === 'frosted'/);
   assert.match(read('lib/engine.js'), /'solid'/);
-  assert.match(read('v4.css'), /html\.glass-solid \.main \.glass/);
+  const v4 = read('v4.css');
+  assert.doesNotMatch(v4, /html\.glass-solid[^{]*\{[^}]*background-image/);
+  assert.doesNotMatch(v4, /html\.glass-solid[^{]*\{[^}]*backdrop-filter: blur/);
+});
+
+test('5M 3c: cards over the stage get the light tint, in both themes, and fade only while the frost comes and goes', () => {
+  const g = read('glass.css');
+  assert.match(g, /--g-tint-stage: rgb\(var\(--bg-rgb\) \/ \.34\)/);   // --bg-rgb is light in the light theme
+  assert.match(g, /html\.frost-stage \.main :is\(\.glass, \.panel\):not\(\.car-panel\)[^{]*\{[^}]*var\(--g-tint-stage\)/);
+  assert.match(g, /html\.frost-anim [^{]*\{[^}]*transition: background-color \.3s/);
+  assert.match(g, /prefers-reduced-motion: reduce\)[\s\S]*html\.frost-anim[^{]*\{[^}]*transition: none/);
+  assert.match(g, /prefers-reduced-transparency[\s\S]*--g-tint-stage: var\(--g-tint\)/);
+  const stage = read('stage/StageCanvas.jsx');
+  assert.match(stage, /KILL\.frost/);
+  assert.match(stage, /prefers-reduced-transparency: reduce/);
 });

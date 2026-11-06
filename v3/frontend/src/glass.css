@@ -8,14 +8,22 @@
      charts    a card holding a chart: --g-tint-chart, a little more opaque so lines and labels stay crisp
      frost     small things (pills, buttons, tab rows, chips) and floating ones (popovers, hover cards, tooltips, dialogs):
                plain frosted glass, never refraction (cheap, and text on them stays readable)
-   ?glass=solid (and WebKit) keeps the solid fallback in v4.css; ?noglass removes every backdrop-filter (debug.css).
+   ?glass=solid (and WebKit) only turns refraction off (5M 3c: the same glass, no separate solid look); ?noglass removes
+   every backdrop-filter (debug.css).
 
    Spec 5M (performance): in Chrome, any change inside or under an element with backdrop-filter re-runs its blur, and every
    card shows live numbers, so the whole page re-blurred every second. That alone held a MacBook's GPU over 50 % with
    nothing moving. So the steady glass is "baked": the same tint, edge light and shadow, no backdrop-filter (the page behind
    the cards is a smooth gradient, where a blur barely shows). A real blur is left only where something floats over the
    page for a moment: the notification card and the assistant drawer (which also refract: at most these two), and the bar's
-   progressive blur (TopBlur, two layers). --g-blur is 16 px (was 22: the cost grows with the radius). */
+   progressive blur (TopBlur, two layers). --g-blur is 16 px (was 22: the cost grows with the radius).
+
+   Spec 5M step 3c, frost composited by the stage: where the 3-D car is on screen, the stage draws a blurred copy of itself
+   inside the cards' rounded rects (stage/frost.js), only when it draws anyway, so the car shows through the cards frosted
+   again at no idle cost. While that runs, html.frost-stage gives the cards a light tint, 34 % of the page colour
+   (--g-tint-stage); it fades over 300 ms when the frost comes and goes. Without the stage (other tabs, ?nostage) the cards
+   keep the baked frost above. ?glass=solid and Safari use the same glass (the old solid fallback, a sheen and an SVG
+   noise on every card, cost more GPU than this); ?nofrost turns the stage's frost off. */
 :root {
   --g-blur: 16px; --g-blur-sm: 12px; --g-sat: 140%;
   --g-tint: rgba(21, 19, 17, .62);                /* surfaces (the Cockpit's 5K card tone, now on every tab) */
@@ -23,6 +31,7 @@
   --g-tint-frost: rgba(18, 16, 14, .38);           /* pills, buttons, tab rows (dark enough for --text-dim over the 5K gradient) */
   --g-tint-pop: rgba(26, 24, 22, .86);             /* popovers, hover cards, tooltips, dialogs, drawers */
   --g-tint-chip: rgba(21, 19, 17, .74);            /* 5M: the chips over the car (no blur behind them now) */
+  --g-tint-stage: rgb(var(--bg-rgb) / .34);        /* 5M 3c: cards over the stage's frost (light in the light theme) */
   --g-edge: rgba(255, 245, 230, .09); --g-edge-frost: rgba(255, 255, 255, .08);
   --g-hi: rgba(255, 245, 230, .08); --g-drop: rgba(0, 0, 0, .9);
   --g-radius: 22px; --g-radius-md: 14px; --g-radius-sm: 10px;
@@ -56,6 +65,16 @@
   -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* charts sit on more opaque glass */
 .main :is(.glass, .panel):has(.chart, .chart-hover, .ns, .sm, .lab-opmap) { background-color: var(--g-tint-chart); }
+/* 5M 3c: the car is frosted under the cards by the stage (stage/frost.js): a light tint is enough over it */
+html.frost-stage .main :is(.glass, .panel):not(.car-panel), html.frost-stage :is(.rail, .doorway) { background-color: var(--g-tint-stage); }
+html.frost-anim .main :is(.glass, .panel):not(.car-panel), html.frost-anim :is(.rail, .doorway) { transition: background-color .3s ease; }
+/* the contrast check (e2e/frost-contrast.mjs: every text on a frosted card 4.5:1 over the blurred car, headlights and the
+   knock glow behind) failed on one card only: the Cockpit's Signature lab doorway in the light theme ("Open", 4.3:1 at
+   34 %). It alone gets 50 %, the most the check allows; every other card keeps 34 %. */
+:root[data-theme="light"].frost-stage .doorway { --g-tint-stage: rgb(var(--bg-rgb) / .5); }
+@media (prefers-reduced-motion: reduce) {
+  html.frost-anim .main :is(.glass, .panel):not(.car-panel), html.frost-anim :is(.rail, .doorway) { transition: none; }
+}
 /* refraction (Chromium only): the Refractor marks large surfaces .g-refract and the library writes --lg-filter. The blur comes
    first, so the bend works on already-softened content and text behind a card never shows through sharp. (The library's
    rim image is not used: it would replace the surfaces' own backgrounds; the inset --g-hi line is the edge light.) */
@@ -101,8 +120,8 @@
 .glass-tabs.inline { display: inline-flex; align-self: auto; justify-content: flex-start; }
 
 @media (prefers-reduced-transparency: reduce) {
-  :root { --g-tint: rgba(24, 22, 20, .94); --g-tint-chart: rgba(24, 22, 20, .96); --g-tint-frost: rgba(40, 37, 34, .95); --g-tint-chip: rgba(24, 22, 20, .95); }
-  :root[data-theme="light"] { --g-tint: rgba(255, 253, 248, .96); --g-tint-chart: rgba(255, 253, 248, .98); --g-tint-frost: rgba(255, 255, 255, .96); --g-tint-chip: rgba(255, 253, 248, .97); }
+  :root { --g-tint: rgba(24, 22, 20, .94); --g-tint-chart: rgba(24, 22, 20, .96); --g-tint-frost: rgba(40, 37, 34, .95); --g-tint-chip: rgba(24, 22, 20, .95); --g-tint-stage: var(--g-tint); }
+  :root[data-theme="light"] { --g-tint: rgba(255, 253, 248, .96); --g-tint-chart: rgba(255, 253, 248, .98); --g-tint-frost: rgba(255, 255, 255, .96); --g-tint-chip: rgba(255, 253, 248, .97); --g-tint-stage: var(--g-tint); }
   /* 5M: the solid glass, so nothing blurs or bends: the notification card, the drawer and the bar's blur too */
   .nt-bg, .agent, .g-refract[data-lg-refract], .nt-bg.g-refract[data-lg-refract], .agent.g-refract[data-lg-refract] { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .nt-bg { background-color: rgb(var(--bg-rgb) / .96); }

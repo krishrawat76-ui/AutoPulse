@@ -280,3 +280,82 @@ goes on the step-5 list, along with the pins drawing above the notification card
 
 Checks: `npm test` 238 pass (the refraction test rewritten for the 2-surface cap; a new test for the baked glass),
 `npm run build` clean.
+
+## Step 3c: frost composited by the stage (option C)
+
+### What changed
+Step 3 baked the cards' glass: no live blur, so the car no longer showed through the cards at all. Krish chose option C,
+a pre-blurred backdrop drawn by the stage itself:
+- **`stage/frost.js`.** After the stage draws a frame, it copies the frame (one blit, only around the cards: no second
+  render of the scene's ~214 draws), downsamples it to ¼ size, and blurs it with a two-pass Gaussian (σ = the glass's
+  16 CSS px). It then composites the blurred copy into the canvas **only inside the cards' rounded rects** (a
+  rounded-box distance with a 1 px soft edge, up to 16 rects as uniforms). Everywhere else the sharp scene stays.
+  - **It runs only when the stage draws anyway:** nothing while idle.
+  - **Bright spots are soft-capped** (premultiplied luminance eases from 0.45 to at most 0.6, then × 0.92), so headlights
+    and the knock glow don't show through as smudges.
+  - **In the light theme the copy is weaker (× 0.6).** The car's lines there are dark, which the brightness cap doesn't
+    touch.
+- **`stage/frostRects.js`.** It tracks the cards over the stage (`.main .glass/.panel`, the rail, the doorway; not the
+  notification card or the drawer, which keep their real blur).
+  - **When it measures:** only on a ResizeObserver hit, on a card added or removed (a filtered MutationObserver: live
+    text changes don't match), on a scroll or resize, and in the stage's existing 4 Hz rest watch.
+  - **When it asks for a frame:** only when a rounded rect really changed. A unit test checks that a card whose text
+    changes triggers nothing.
+- **Cards over the stage** get `--g-tint-stage`, 34 % of the page colour (light in the light theme), through
+  `html.frost-stage`. Pages without the car (and `?nostage`) keep step 3's baked tint.
+  - **The fade:** tint and frost fade over 300 ms when they come and go (the intro hand-off, a tab change). A sampled
+    tab change shows the tint stepping 0.62 → 0.50 → 0.60 → 0.62 and back, with no jump. It is instant with reduced
+    motion.
+- **`?glass=solid` and Safari** use the same glass. The old solid card rule (`v4.css`: a sheen and an SVG noise on every
+  card) is gone. `?nofrost` is a new kill switch. `prefers-reduced-transparency` keeps its solid tints, with no frost.
+
+### Contrast (`e2e/frost-contrast.mjs`)
+Every text box on a frosted card, measured against what is under it.
+- **Scenes:** the car's headlights, then the knock glow (fault pulse at its peak) behind at least two cards, on the
+  Cockpit and the Signature lab, in both themes.
+- **The worst case under each text box:** the 98th or 2nd percentile background pixel, with the text's colour and
+  opacity.
+- **Results:**
+  - **Dark:** all text over the car is ≥ 7.6:1.
+  - **Light:** one card failed at 34 %, the Cockpit's Signature lab doorway ("Open", `--text-dim`, 4.3:1; it is 5.3:1
+    without the car).
+- **The fix:** that card alone gets 50 % in the light theme, which brings it to 4.56:1. The worst light text elsewhere
+  over the car is 4.93:1.
+- **A measurement artefact, fixed in the check:** a term's dotted underline kept its colour when the text was hidden, so
+  it read as "background". With that fixed, "34 s learned" passes.
+
+### Crops
+Before = step 3 (baked) on the left, after = 3c, camera pinned close enough that the car sits behind at least two cards.
+`perf-crops.mjs --check-cards 2` compares the after shot with the same frame without the canvas, and fails unless the
+car changes more than 3 % of at least two cards' pixels.
+- `5m-step3c-overview-{dark,light}.jpg`: behind 3 cards.
+- `5m-step3c-signatures-{dark,light}.jpg`: behind 2 cards.
+- `5m-step3c-solid-overview-{dark,light}.jpg`: `?glass=solid`, the Safari path, now the same look.
+
+### Numbers (battery, 21 %, `measure/step3c/`)
+| Scenario | Step 3 | **Step 3c** |
+|---|---|---|
+| Cockpit idle: fps / CPU page + GPU process / GPU util | 60.0 / 5.5 + 2.3 / 8–19 % | **60.0 / 5.4 + 2.2 / 22.7 %** (stage draws 0/s) |
+| Cockpit idle, `glass=solid` (Safari path) | 36–46 % | **17 %** |
+| Cockpit, no stage | 9 % | **10.5 %** |
+| Signature lab idle | 8.9 + 6.5 / 24 % | **9.3 + 6.5 / 28.7 %** (stage draws 0/s) |
+| Turntable turning (30 fps) | 24 + 25 / 71 % | **25.3 + 22.3 / 74.3 %** |
+| … the same with `?nofrost` | | 24.7 + 20.9 / 73.3 % |
+
+- **The frost's own cost while the stage draws:** about 1 point of GPU and 2 of CPU (turning, with against without).
+- **While idle the stage draws nothing, so the frost does nothing.** The idle readings above step 3's are run-to-run
+  noise in a counter that sat at 2–10 % between runs. `glass=solid` renders the same page and read 17 %.
+- **The recheck was discarded.** A 3-run recheck started as the battery reached 20 %, where Chrome's Energy Saver caps
+  the page at 30 fps (every run read 30.0 fps with 450 frames over 20 ms), so it doesn't compare with anything:
+  `measure/step3c-recheck/`, kept for the record only.
+- **The remaining measurements need a charged battery** (or the plugged-in set at step 6).
+
+### Checks
+- **Unit tests:** `npm test` 244 pass (`tests/frost.test.js`: distance, taps, cap, selection, "only on a real change";
+  `tests/glass.test.js`: no sheen or noise for solid, the stage tint in both themes).
+- **Build:** `npm run build` clean.
+- **E2E:**
+  - `glass-check` passes (no dark flashes, the canvas never hidden while the car should show).
+  - `notify-check` stops at the same line on the step-3 build too: the refracting Acknowledge isn't `.btn.primary` in
+    Chrome. That predates this step and goes on the step-5 list.
+  - `smoke` needs the real backend.
