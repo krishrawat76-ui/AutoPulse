@@ -8,8 +8,7 @@ import { occurrences, onset, ordinal, plainMessage } from './derive.js';
 import OpMap from './OpMap.jsx';
 import CardHead from './CardHead.jsx';
 import { Term } from '../../components/Term.jsx';
-import { WHY_KEY } from './charts/WhyList.jsx';
-import { setFlag } from './charts/remembered.js';
+import { openWhy } from './charts/WhyPop.jsx';
 
 function focusOn(id) {
   const el = document.getElementById(id);
@@ -40,7 +39,7 @@ export default function WhyWhere({ latest, frames, rows, ev, where, onInspect })
   // each row is one short line; the full sentence (the same words as the card it links to) is the label's hover
   const freq = ev.freq ?? sentence(ev.readout.value ? `${ev.readout.value} ${ev.readout.text}` : `Not yet: ${ev.readout.pending}`);
   const lines = [
-    { k: 'Why', text: why, go: () => { setFlag(WHY_KEY, true); focusOn('lab-detectors'); } },
+    { k: 'Why', text: why, go: () => { focusOn('lab-detectors'); openWhy(); } },
     { k: 'Where in frequency', short: ev.readout.value ? `${ev.readout.value} ${ev.readout.short ?? ev.readout.text}.` : 'Not yet: still learning normal.', text: freq, go: () => focusOn('lab-evidence') },
     { k: 'Where in the cycle', short: where.short ?? where.text, text: where.text, go: () => focusOn('lab-cycle') },
     { k: 'Where in time', text: time, go: () => { if (start) onInspect(start.clock); focusOn('lab-timeline'); } },

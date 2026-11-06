@@ -30,6 +30,7 @@
   --g-tint-chart: rgba(19, 17, 15, .76);           /* charts: more opaque */
   --g-tint-frost: rgba(18, 16, 14, .38);           /* pills, buttons, tab rows (dark enough for --text-dim over the 5K gradient) */
   --g-tint-pop: rgba(26, 24, 22, .86);             /* popovers, hover cards, tooltips, dialogs, drawers */
+  --g-tint-sheet: rgba(26, 24, 22, .97);           /* the Detectors Why? sheet over the stage (no blur under it) */
   --g-tint-chip: rgba(21, 19, 17, .74);            /* 5M: the chips over the car (no blur behind them now) */
   --g-tint-stage: rgb(var(--bg-rgb) / .34);        /* 5M 3c: cards over the stage's frost (light in the light theme) */
   /* the edge, one for every glass thing (cards, the rail, chips, pills, tab rows, popovers; release-final: the old 9 % edge
@@ -57,6 +58,7 @@
   --g-tint-chart: rgba(255, 253, 248, .80);
   --g-tint-frost: rgba(255, 255, 255, .62);
   --g-tint-pop: rgba(255, 253, 248, .92);
+  --g-tint-sheet: rgba(255, 253, 248, .98);
   --g-tint-chip: rgba(255, 253, 248, .82);
   /* the same edge, darker: warm ink instead of light, the top line white, the outer line a faint warm shade */
   --g-edge: rgba(92, 62, 34, .2); --g-edge-frost: var(--g-edge);
@@ -131,7 +133,7 @@ html.frost-anim .doorway:not(.hidden):not(.instant) { transition: translate .8s 
 .btn.g-frost, .g-frost.btn { border-radius: 999px; }
 
 /* ---------- frost: floating things (more opaque, for reading; 5M: 86 % opaque, a blur under that doesn't show: baked) ---------- */
-.csel-pop, .term-card, .rail nav button .tip, .rail-tools button .tip, .ask-pop, .drawer, .lab-drawer, .conn-notice, .island-bg {
+.csel-pop, .term-card, .rail nav button .tip, .rail-tools button .tip, .ask-pop, .drawer, .lab-drawer, .conn-notice, .island-bg, .why-pop-bg {
   background-color: var(--g-tint-pop); border-color: var(--g-edge); box-shadow: var(--g-shadow-pop);
   -webkit-backdrop-filter: none; backdrop-filter: none; }
 .csel-pop, .term-card, .ask-pop { border-radius: var(--g-radius-md); }

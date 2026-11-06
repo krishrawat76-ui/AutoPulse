@@ -761,3 +761,98 @@ elements that are already painted, so they cost nothing at rest.
 - **layout-check:** the Diagnosis "evidence" line over the car is under 4.5:1 at 1280×800 (both themes) and 1440×900
   light, on both builds. This change measured 4.46 / 3.19 / 3.77; the build before it measured 3.50 / 3.09 / 3.57.
 - **notify-check, "hover expands it":** fails on both builds. It passed in the previous session.
+
+## release-final: the Detectors card, take two (Why? as a pop-out); notify-check and layout-check fixed
+This replaces the scrolling list of the section above. At 1280×800 it showed about one row, and names truncated.
+
+### The card
+- **Fixed and compact:** the header, the two meters, one summary line, Why?, then the sentence and Mark serviced
+  pinned at the bottom.
+- **The summary line** (room for 2 lines, so the learning note never moves Why?):
+  - "Furthest from normal: **Overall vibration** · much higher" from the first row of the calm order (the name and its
+    word never split across lines);
+  - "All signals normal" when no signal is off;
+  - the learning note while learning.
+- **Removed:** the scroll area, the in-card list, the edge fades, the closed-state hint, and the remembered
+  `ap-lab-why-open` flag. The pop-out opens only when asked for. The "Why · where · what next" card's Why row now
+  opens it through `openWhy()`.
+- **The sentence** is "Knock confirmed. A few signals are well above normal." ("well below" when only "much lower"
+  rows exist).
+  - Its hover (`detectorDetail`) carries the rest: "Overall the sound is still inside this car's normal range
+    (deviation 1.7, under its 3.5 line). Why? shows the signals that are furthest from normal."
+  - It is focusable only when it has that hover, and it stays the same element, so the live region is never replaced.
+  - The 3 s hold is unchanged.
+
+### The pop-out (`pages/lab/charts/WhyPop.jsx`)
+- **Placement:** portaled to `<body>`, fixed, 380 px wide. Its right edge sits 12 px left of the card and its top is
+  level with Why?, so it clears the Diagnosis headline at 1280×800. It follows the card on scroll and resize.
+- **Content:** the title "Furthest from normal" and every row at full width (name, word, track). There is no
+  truncation and no scrolling: 5 rows are 254 px.
+- **Motion:** it reuses `useWhyRows` (the stableRows order) and `useRowMoves` (the FLIP slide). Entry and exit are the
+  notification card's own `enterFrames` / `exitFrames` / `bodyIn`, from the Why? button and back into it (450 ms, no
+  bounce). Under reduced motion it is a 120 ms fade.
+- **Behaviour:** `role="dialog"`, `aria-expanded` and `aria-controls` on Why?. Focus moves into the sheet and back to
+  Why?. It closes on Esc, a click outside, focus leaving, or Why? again.
+- **Surface:**
+  - Frosted, no refraction, no backdrop-filter: the floating-surfaces rule, with `--g-tint-sheet` at 97 % in dark and
+    98 % in light.
+  - The cap of two refracting surfaces is untouched, and the sheet is not in the stage's frost rects.
+  - At 86–94 % the wireframe, the chips and the headline read through the rows, so the sheet is denser.
+- **Short names.** All 22 signals now have names of 18 characters or fewer, e.g. Knock-band ringing, Engine pitch,
+  Hiss, High hiss, Uneven firing. A test checks the limit, and the full descriptions stay in the hover.
+  `backend/agent/data/glossary.json` was re-exported for the assistant.
+
+### `detectors-check`: 30 s with the knock and the pop-out open, at both sizes and both themes
+- **Setup:** about 2,080 frames per run, covering the opening, 30 s open and closing three ways.
+- **Movement:** the card, Model votes, the Doorway, the bottom row and the first card below moved **0.00 px**.
+- **Height:** the card was 624 px (1440×900) or 544 px (1280×800) in every state: learning, healthy, the knock, the
+  pop-out open and the pop-out closed.
+- **The pop-out:** 380×254, no truncated text, no scroll, inside the window, clear of the card. Focus went in and
+  came back on Esc, and a click outside and Why? again both closed it.
+- **Not exercised live:** the mock's rows never compete (0 order changes while open), so the calm order is covered by
+  the unit tests.
+- **Files:** `5m-detectors-{1440x900,1280x800}-{dark,light}-{healthy,knock,pop}.png`, `…-page.jpg`, and the clip
+  `detectors-knock-30s.webm`.
+
+### notify-check, "hover expands it": the test counted only `.btn`
+- **What failed:** the card expands on hover as it should. But at quality High, which is the level on mains power,
+  Acknowledge is the refracting library button (`lg-button … g-btn`), with no `.btn` class. The step counted
+  `.nt-card .btn`, so it saw 1 button instead of 2.
+- **Why it passed before:** the laptop was on battery (quality Balanced), where Acknowledge is a plain `.btn`.
+  `?quality=balanced` shows both kinds of button.
+- **Fix:** the test counts `:is(.btn, .g-btn)`.
+- **One unexplained timeout:** in the final run, the light-theme step "shows its Acknowledge / Guidance again once the
+  card has folded" timed out once while waiting for the card to fold.
+  - It did not reproduce. Two full re-runs passed, and the fold step alone folded at 5.0–5.2 s in 16 out of 16 runs
+    (both themes), well inside its 12 s wait.
+
+### layout-check: the Diagnosis sub-line over the car
+- **What failed:** "2 of 2 models · confirmed 8 s ago" was 3.1–4.5:1 at 1280×800 (both themes) and 1440×900 light,
+  on the old build too.
+- **Light:** the line used `--text-dim` over the peach garage light. It now uses `--text-2`.
+- **Dark:** the bright yellow engine-bay lines and the white wheel wireframe sit behind the line's left half, near the
+  edge of the headline glow, where the glow had faded to about 40 %. The fix:
+  - the dark glow is .86 / .64 (was .72 / .45);
+  - its plateau reaches further (stops 55 % / 88 %, was 45 % / 75 %).
+  - It is still a plain gradient: no blur and no filter (5B C2c).
+- **Now:** the sub-line is 6.5–8.4:1 and the headline 5.1–9.5:1, in two runs.
+
+### Also
+- **The run options:**
+  - smoke, glass-check and notify-check take `--size 1280x800`;
+  - smoke and notify-check also take `--theme`.
+  - **layout-check's first argument is its output folder.** Passing `--base` first made a folder called `--base`,
+    which f1d8a02 committed by mistake. It is removed here.
+
+### The final run (AC power, quality High)
+| Check | 1440×900 dark | 1440×900 light | 1280×800 dark | 1280×800 light |
+|---|---|---|---|---|
+| `npm test` (260) · build · agent pytest (70) | pass | | | |
+| smoke (16 steps) | pass | pass | pass | pass |
+| notify-check | pass | pass (failed once in the suite: the timeout above; passed alone 3 of 3) | pass | pass |
+| glass-check | pass | pass | pass | pass |
+| layout-check | pass | pass | pass | pass |
+| detectors-check | pass | pass | pass | pass |
+
+In the suite, glass-check at 1440×900 failed once. That pass is not valid: my notify-check re-runs overlapped it, and
+its light tab pass took 714 s instead of 21 s. Run again alone, it passed with 0 flashes in every pass.

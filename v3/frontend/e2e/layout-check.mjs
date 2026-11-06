@@ -55,9 +55,9 @@ for (const [W, H] of [[1280, 800], [1440, 900]]) {
     });
     check(overlaps.length === 0, `${tag}: no overlapping blocks${overlaps.length ? ` · ${overlaps.join('; ')}` : ''}`);
 
-    // text clipped inside its own box (an ellipsis on a one-line Why row, or a Detectors Why? row, is by design, so those are left out)
+    // text clipped inside its own box (an ellipsis on a one-line Why row is by design, so those are left out)
     const clipped = await page.evaluate(() => [...document.querySelectorAll('.lh *, .lab-below *')]
-      .filter((e) => !e.closest('.lab-why__row, .why__row, svg, .votes') && e.children.length === 0 && e.textContent.trim()
+      .filter((e) => !e.closest('.lab-why__row, svg, .votes') && e.children.length === 0 && e.textContent.trim()
         && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible')
       .map((e) => `"${e.textContent.trim().slice(0, 30)}"`));
     check(clipped.length === 0, `${tag}: no clipped text${clipped.length ? ` · ${clipped.join(', ')}` : ''}`);

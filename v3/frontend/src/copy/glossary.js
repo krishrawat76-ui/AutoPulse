@@ -156,10 +156,10 @@ const ENTRIES = [
 
 // ---------------------------------------------------------------------- spec 5G: the five Signature lab charts
 // The plain name of every measured signal the "furthest from normal" chart can show (ids from pages/lab/charts/features.js),
-// with the technical word only in the hover. Lab-wide terms for the charts follow.
+// short (18 characters at most, so a row never truncates), with the full description and the technical word in the hover. Lab-wide terms for the charts follow.
 const FEATURE_WORDS = {
   overall_vibration: ['Overall vibration', 'Average strength of the engine block\'s vibration (RMS), taken from the spectrum\'s total power.'],
-  knock_band_energy: ['Ringing in the knock band', 'Sound energy between 5.5 and 8 kHz, where knock rings (band energy).'],
+  knock_band_energy: ['Knock-band ringing', 'Sound energy between 5.5 and 8 kHz, where knock rings (band energy).'],
   band_20_200: ['Deep rumble', 'The share of the sound below 200 Hz (band energy, 20–200 Hz).'],
   band_200_500: ['Low hum', 'The share of the sound between 200 and 500 Hz (band energy).'],
   band_500_1000: ['Low-mid tone', 'The share of the sound between 0.5 and 1 kHz (band energy).'],
@@ -169,16 +169,16 @@ const FEATURE_WORDS = {
   band_4000_5000: ['Very high tone', 'The share of the sound between 4 and 5 kHz, where valve ticking rings (band energy).'],
   band_5000_6000: ['Bright ringing', 'The share of the sound between 5 and 6 kHz (band energy).'],
   band_6000_7500: ['Sharp ringing', 'The share of the sound between 6 and 7.5 kHz (band energy).'],
-  band_7500_10000: ['Top-end hiss', 'The share of the sound above 7.5 kHz (band energy).'],
-  spectral_centroid_khz: ['Pitch of the engine sound', 'Where the sound\'s energy sits, low to high (spectral centroid).'],
-  spectral_flatness: ['How hissy the sound is', 'High means an even hiss; low means a few strong tones (spectral flatness).'],
-  'order_0.5': ['Beat at half speed', 'Strength of the sound that repeats once every two crank turns (the 0.5× engine order).'],
-  'order_1.0': ['Beat at engine speed', 'Strength of the sound that repeats once per crank turn (the 1× engine order).'],
-  'order_1.5': ['Beat at 1.5× speed', 'Strength of the sound that repeats three times every two crank turns (the 1.5× engine order).'],
-  'order_2.0': ['Beat at twice speed', 'Strength of the sound that repeats twice per crank turn, the firing beat of four cylinders (the 2× engine order).'],
-  'order_3.0': ['Beat at 3× speed', 'Strength of the sound that repeats three times per crank turn (the 3× engine order).'],
-  'order_4.0': ['Beat at 4× speed', 'Strength of the sound that repeats four times per crank turn (the 4× engine order).'],
-  crank_irregularity: ['Unevenness between firings', 'How much the crank speeds up and slows down between firings.'],
+  band_7500_10000: ['High hiss', 'The share of the sound above 7.5 kHz (band energy).'],
+  spectral_centroid_khz: ['Engine pitch', 'Where the sound\'s energy sits, low to high (spectral centroid).'],
+  spectral_flatness: ['Hiss', 'High means an even hiss; low means a few strong tones (spectral flatness).'],
+  'order_0.5': ['Half-speed beat', 'Strength of the sound that repeats once every two crank turns (the 0.5× engine order).'],
+  'order_1.0': ['Engine-speed beat', 'Strength of the sound that repeats once per crank turn (the 1× engine order).'],
+  'order_1.5': ['1.5× beat', 'Strength of the sound that repeats three times every two crank turns (the 1.5× engine order).'],
+  'order_2.0': ['Twice-speed beat', 'Strength of the sound that repeats twice per crank turn, the firing beat of four cylinders (the 2× engine order).'],
+  'order_3.0': ['3× beat', 'Strength of the sound that repeats three times per crank turn (the 3× engine order).'],
+  'order_4.0': ['4× beat', 'Strength of the sound that repeats four times per crank turn (the 4× engine order).'],
+  crank_irregularity: ['Uneven firing', 'How much the crank speeds up and slows down between firings.'],
   crank_min_dip: ['Biggest slow-down', 'The deepest dip in crank speed after a firing, in rpm.'],
 };
 for (const [id, [label, hover]] of Object.entries(FEATURE_WORDS)) ENTRIES.push({ id: `feature.${id}`, label, hover });

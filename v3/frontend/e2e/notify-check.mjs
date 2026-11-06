@@ -1,19 +1,22 @@
 // Spec 5C §5 / 5H, in a real browser (the live socket is mocked: e2e/mock-live.mjs). Real-time peeks, pause on hover,
 // focus (the card never takes it; the bell or Tab does; Esc gives it back), the +N list, roles, reduced motion, ?nonotif,
 // layout shift while it animates, and the Diagnosis card's Acknowledge / Guidance pair (§6).
-//   PW_CHROMIUM=/opt/pw-browsers/chromium timeout 120 node e2e/notify-check.mjs [--base http://localhost:5173]
+//   PW_CHROMIUM=/opt/pw-browsers/chromium timeout 120 node e2e/notify-check.mjs [--base http://localhost:5173] [--size 1280x800] [--theme light]
 // Every wait is capped at 30 s. The 60 s critical repeat and the pause arithmetic are in tests/notify.test.js (fake clock).
 import { launchChromium } from './browser.mjs';
 import { mockLive, alert, FOUR } from './mock-live.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const BASE = arg('base', 'http://localhost:5173');
+const [VW, VH] = arg('size', '1440x900').split('x').map(Number);   // --size 1280x800: the smaller laptop window
+const THEME = arg('theme', null);                                     // --theme light|dark (default: the app's own)
 let failures = 0;
 const check = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${msg}`); if (!cond) failures++; };
 
 const browser = await launchChromium();
 async function open(qs = '', { reduced = false, alerts = [] } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
+  const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
+  if (THEME) await ctx.addInitScript((t) => { try { localStorage.setItem('ap-theme', t); } catch { /* */ } }, THEME);
   const page = await ctx.newPage();
   page.setDefaultTimeout(30000);
   page.errs = []; page.on('pageerror', (e) => page.errs.push(e.message));
@@ -25,6 +28,9 @@ async function open(qs = '', { reduced = false, alerts = [] } = {}) {
 }
 const state = (page) => page.evaluate(() => { const s = window.__notify.state(); return { open: s.open, expanded: s.expanded, list: s.list, pinned: s.pinned, n: s.alarms.length }; });
 const card = (page) => page.locator('.nt-card');
+// a card button is `.btn`, or `.g-btn` when it refracts (Acknowledge at quality High, i.e. on mains power: the library's
+// GlassButton has no .btn), so count both: counting `.btn` alone failed "hover expands it" whenever the laptop was plugged in
+const BTN = ':is(.btn, .g-btn)';
 /** Inject an alarm, then time how long the card stays up (ms from the frame after it appeared). */
 const peekTime = (page, sev, title, sub) => page.evaluate(([s, t, a]) => new Promise((res, rej) => {
   window.__notify(s, t, a);
@@ -67,7 +73,7 @@ const peekTime = (page, sev, title, sub) => page.evaluate(([s, t, a]) => new Pro
   await page.waitForTimeout(600);
   const box = await card(page).boundingBox();
   check(box && box.height > 56 && box.height < 68 && box.width >= 319 && box.width <= 441, `compact: ${Math.round(box.width)} x ${Math.round(box.height)}`);
-  check((await page.locator('.nt-card .btn').count()) === 0, 'compact: no buttons');
+  check((await page.locator(`.nt-card ${BTN}`).count()) === 0, 'compact: no buttons');
   check((await page.textContent('.nt-card .nt-time')) === 'now' && (await page.textContent('.nt-card .nt-act')) === 'Inflate at the next stop.', 'compact: title, one line of action text, and "now"');
   // the card's own blur is the glass token (glass.css --g-blur: 16 px since spec 5M), with the saturation
   check(await page.evaluate(() => {
@@ -82,7 +88,7 @@ const peekTime = (page, sev, title, sub) => page.evaluate(([s, t, a]) => new Pro
   // hover: expands, pauses; leaving resumes from where it stopped
   await page.mouse.move(b2.x + 60, b2.y + 20);
   await page.waitForTimeout(400);
-  check((await card(page).getAttribute('class')).includes('is-x') && (await page.locator('.nt-card .btn').count()) === 2, 'hover expands it: Acknowledge and Guidance appear');
+  check((await card(page).getAttribute('class')).includes('is-x') && (await page.locator(`.nt-card ${BTN}`).count()) === 2, 'hover expands it: Acknowledge and Guidance appear');
   const r1 = await page.evaluate(() => window.__notify.remaining());
   await page.waitForTimeout(2500);
   const r2 = await page.evaluate(() => window.__notify.remaining());
@@ -155,10 +161,10 @@ const peekTime = (page, sev, title, sub) => page.evaluate(([s, t, a]) => new Pro
   await page.click('.nt-chip');
   await page.waitForSelector('.nt-list');
   check((await page.locator('.nt-row').count()) === 3, 'the chip lists the other three');
-  check((await page.locator('.nt-row .btn').count()) === 3, 'each row has its own Acknowledge');
+  check((await page.locator(`.nt-row ${BTN}`).count()) === 3, 'each row has its own Acknowledge');
   const mainAck = await page.locator('.nt-card').getByRole('button', { name: /^acknowledge/i }).first().boundingBox();
   await page.mouse.move(mainAck.x + 20, mainAck.y + 10); await page.waitForTimeout(1200);       // long enough for its hint
-  const rowAck = await page.locator('.nt-row .btn').first().boundingBox();
+  const rowAck = await page.locator(`.nt-row ${BTN}`).first().boundingBox();
   await page.mouse.move(rowAck.x + 10, rowAck.y + 8, { steps: 10 }); await page.mouse.down(); await page.mouse.up();
   await page.waitForTimeout(400);
   check((await page.evaluate(() => window.__notify.state().open)), 'clicking a row right after hovering Acknowledge does not close the card');
@@ -242,7 +248,8 @@ const peekTime = (page, sev, title, sub) => page.evaluate(([s, t, a]) => new Pro
 // ---------------------------------------------------------------- 6. the Diagnosis card's pair follows the card (§6)
 {
   const knock = alert('warning', 'Engine knock (detonation)', ['Ease off. Shift up.'], 'Engine knocking under load. Model confidence 93%.');
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: VW, height: VH } });
+  if (THEME) await ctx.addInitScript((t) => { try { localStorage.setItem('ap-theme', t); } catch { /* */ } }, THEME);
   const page = await ctx.newPage(); page.setDefaultTimeout(30000);
   page.errs = []; page.on('pageerror', (e) => page.errs.push(e.message));
   await mockLive(page, { alerts: [knock] });

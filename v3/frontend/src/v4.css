@@ -247,17 +247,22 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .lh-lib .f.on b { color: var(--fc, var(--text-max)); }
 .lh-slot { grid-column: 2; grid-row: 1; position: relative; min-height: 0; }
 .lh-head { position: absolute; z-index: 3; left: 20px; top: 14px; width: min(340px, 46%); display: flex; flex-direction: column; gap: 8px; }
-.lh-head .evidence { margin: 0; font: 400 var(--text-secondary-size)/var(--text-secondary-line) var(--sans); color: var(--text-secondary-color); }
+/* the evidence line sits over the car (the glow behind it carries the headline): the secondary size, one step stronger than
+   the secondary colour, so it keeps 4.5:1 where the lit engine bay is behind it (e2e/layout-check.mjs; --text-dim was 3.1-4.5) */
+.lh-head .evidence { margin: 0; font: 400 var(--text-secondary-size)/var(--text-secondary-line) var(--sans); color: var(--text-2); }
 .lh-head .do { margin: 0; font: 600 14px/1.35 var(--sans); color: var(--text-max); }
 .lh-head .do.quiet { color: var(--text-1); }
 /* 5B C2c: a soft dark glow behind the headline block, so the wireframe car never runs through the words. A plain
    gradient on the page colour: no backdrop-filter, no filter, no blurred shadow (Part A's Safari rule). */
 .lab-glow { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 8px; }
 .lab-glow::before { content: ''; position: absolute; inset: -24px -48px; z-index: -1; pointer-events: none;
-  background: radial-gradient(ellipse at center, rgb(var(--glow-rgb) / var(--glow-in)) 0%, rgb(var(--glow-rgb) / var(--glow-mid)) 45%, transparent 75%); }
+  background: radial-gradient(ellipse at center, rgb(var(--glow-rgb) / var(--glow-in)) 0%, rgb(var(--glow-rgb) / var(--glow-mid)) 55%, transparent 88%); }
+/* release-final: the plateau reaches further (55 % / 88 %, was 45 % / 75 %): the sub-line starts at the block's left edge, where
+   the old glow had faded to about 40 % over the wireframe wheel at 1280 x 800 */
 /* the spec's page colour at .72 / .45 in the dark. The cream needs more: the amber headline is only 4.8:1 on the
    page itself, so over the peach garage light the glow is the cards' lighter cream, denser (e2e/layout-check.mjs) */
-:root { --glow-rgb: var(--bg-rgb); --glow-in: .72; --glow-mid: .45; }
+:root { --glow-rgb: var(--bg-rgb); --glow-in: .86; --glow-mid: .64; }
+/* release-final: the dark glow was .72 / .45; the engine bay's lit yellow lines behind the evidence line kept it near 3.6-4.5:1 */
 :root[data-theme="light"] { --glow-rgb: 255 253 248; --glow-in: .97; --glow-mid: .9; }
 .lh-head .row { gap: 8px; margin-top: 4px; }
 .lh-det { grid-column: 3; grid-row: 1; min-height: 0; contain: size; }

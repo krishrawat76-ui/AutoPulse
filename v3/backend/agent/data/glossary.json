@@ -392,7 +392,7 @@
   },
   {
    "id": "feature.knock_band_energy",
-   "label": "Ringing in the knock band",
+   "label": "Knock-band ringing",
    "hover": "Sound energy between 5.5 and 8 kHz, where knock rings (band energy).",
    "detail": null
   },
@@ -452,61 +452,61 @@
   },
   {
    "id": "feature.band_7500_10000",
-   "label": "Top-end hiss",
+   "label": "High hiss",
    "hover": "The share of the sound above 7.5 kHz (band energy).",
    "detail": null
   },
   {
    "id": "feature.spectral_centroid_khz",
-   "label": "Pitch of the engine sound",
+   "label": "Engine pitch",
    "hover": "Where the sound's energy sits, low to high (spectral centroid).",
    "detail": null
   },
   {
    "id": "feature.spectral_flatness",
-   "label": "How hissy the sound is",
+   "label": "Hiss",
    "hover": "High means an even hiss; low means a few strong tones (spectral flatness).",
    "detail": null
   },
   {
    "id": "feature.order_0.5",
-   "label": "Beat at half speed",
+   "label": "Half-speed beat",
    "hover": "Strength of the sound that repeats once every two crank turns (the 0.5× engine order).",
    "detail": null
   },
   {
    "id": "feature.order_1.0",
-   "label": "Beat at engine speed",
+   "label": "Engine-speed beat",
    "hover": "Strength of the sound that repeats once per crank turn (the 1× engine order).",
    "detail": null
   },
   {
    "id": "feature.order_1.5",
-   "label": "Beat at 1.5× speed",
+   "label": "1.5× beat",
    "hover": "Strength of the sound that repeats three times every two crank turns (the 1.5× engine order).",
    "detail": null
   },
   {
    "id": "feature.order_2.0",
-   "label": "Beat at twice speed",
+   "label": "Twice-speed beat",
    "hover": "Strength of the sound that repeats twice per crank turn, the firing beat of four cylinders (the 2× engine order).",
    "detail": null
   },
   {
    "id": "feature.order_3.0",
-   "label": "Beat at 3× speed",
+   "label": "3× beat",
    "hover": "Strength of the sound that repeats three times per crank turn (the 3× engine order).",
    "detail": null
   },
   {
    "id": "feature.order_4.0",
-   "label": "Beat at 4× speed",
+   "label": "4× beat",
    "hover": "Strength of the sound that repeats four times per crank turn (the 4× engine order).",
    "detail": null
   },
   {
    "id": "feature.crank_irregularity",
-   "label": "Unevenness between firings",
+   "label": "Uneven firing",
    "hover": "How much the crank speeds up and slows down between firings.",
    "detail": null
   },

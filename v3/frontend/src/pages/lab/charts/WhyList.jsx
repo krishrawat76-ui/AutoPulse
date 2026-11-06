@@ -4,24 +4,20 @@
 // plain word (normal / unusual / far off). The numbers live in the row's hover. These are measured in the browser from
 // the spectrum, the engine orders and the crank speed; they are not the alarm's own scores (the backend does not send those).
 //
-// It is the card's middle zone: the card has a fixed height (the page grid gives it), so this area scrolls instead of
-// growing. Rows have a fixed height (one line, an ellipsis), keep their order until a signal clearly overtakes another
-// (stableRows), and slide to a new place with a transform. Closed, it holds only a one-line hint.
-import { useEffect, useId, useLayoutEffect, useRef } from 'react';
-import { Hint, Term } from '../../../components/Term.jsx';
+// The card shows one summary line (the furthest signal); Why? opens the full list in a pop-out sheet beside the card
+// (WhyPop.jsx). The rows keep their order until a signal clearly overtakes another (stableRows) and slide to a new place
+// with a transform. Names are short (glossary FEATURE_WORDS), so a row never truncates; the description is in its hover.
+import { useLayoutEffect, useRef } from 'react';
+import { Hint } from '../../../components/Term.jsx';
 import { glossaryText } from '../../../copy/glossary.js';
 import { BASELINE_MIN, useLabStore } from '../labStore.js';
 import { FEATURE_IDS } from './features.js';
 import { directionWord, distances, furthest, risingFor, stableRows, trackOf } from './stats.js';
 import { GAP_S } from './stack.js';
-import { GButton } from '../Glass.jsx';
-import { useFlag } from './remembered.js';
 import { learningLine } from './normalSpectrum.js';
 
-export const WHY_KEY = 'ap-lab-why-open';
 const TONE = { critical: 'var(--p1)', warning: 'var(--p2)', info: 'var(--p4)' };
-export const TITLE = 'What\'s furthest from normal right now';
-export const HINT = 'Open Why? to see which signals are furthest from normal.';
+export const TITLE = 'Furthest from normal';
 const SHOWN = 5;          // rows kept
 const FAR_Z = 2.5;        // "much higher / lower" (stats.directionWord)
 const FAR_HOLD_S = 3;     // the card's sentence keeps "a few signals are well above it" this long after the last far row
@@ -45,12 +41,13 @@ export function rowsFor(store, context, prevIds = null) {
   const all = furthest(dist, Infinity, { prev: prev ?? dist.map(() => ({ z: NaN })) }).map((d) => ({ ...d, id: FEATURE_IDS[d.i] }));
   const rows = stableRows(prevIds, all, { max: SHOWN }).map(({ i, id, z, side }) => {
     const sd = Math.sqrt(stats.m2[i] / (stats.n[i] - 1));
-    const name = glossaryText(`feature.${id}`)?.label ?? id;
+    const g = glossaryText(`feature.${id}`);
+    const name = g?.label ?? id;
     const held = risingFor(store.series, i, stats, BASELINE_MIN);
     const tail = held >= 3 ? ` · ${side > 0 ? 'above' : 'below'} normal for ${held} s` : '';
     return {
       id, name, z, side, word: directionWord(z, side), track: trackOf(stats.mean[i], Math.max(sd, 1e-6), vec[i]),
-      hover: `${name} · ${z.toFixed(1)}× further from normal than usual${tail}`,
+      hover: `${g?.hover ? `${g.hover} ` : ''}Now ${z.toFixed(1)}× further from normal than usual${tail}.`,
     };
   });
   return { state: rows.length ? 'rows' : 'normal', n, rows };
@@ -84,36 +81,16 @@ export function useWhyRows(context) {
   return m.out;
 }
 
-/** The toggle button for the Detectors card: aria-controls points at the panel below. */
-export function WhyToggle({ panelId }) {
-  const [open, setOpen] = useFlag(WHY_KEY, false);
-  return <GButton variant="clear" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>Why?</GButton>;
-}
-
-/** The scroll area's edge fades: data-more-top / data-more-bottom while there is more to scroll that way. */
-function useEdgeFades(ref) {
-  const update = useRef(() => {});
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const set = (name, on) => { if (on) { if (!(name in el.dataset)) el.dataset[name] = ''; } else delete el.dataset[name]; };
-    update.current = () => {
-      set('moreTop', el.scrollTop > 1);
-      set('moreBottom', el.scrollTop + el.clientHeight < el.scrollHeight - 1);
-    };
-    const on = () => update.current();
-    el.addEventListener('scroll', on, { passive: true });
-    const ro = new ResizeObserver(on);
-    ro.observe(el);
-    if (el.firstElementChild) ro.observe(el.firstElementChild);
-    on();
-    return () => { el.removeEventListener('scroll', on); ro.disconnect(); };
-  }, [ref]);
-  useLayoutEffect(() => update.current());       // after every update: rows may have come or gone
+/** The card's one summary line: the furthest signal now, "All signals normal", or the learning note. */
+export function summaryOf(why) {
+  if (why.state === 'learning') return { kind: 'note', text: learningLine(why.n, BASELINE_MIN) };
+  const top = why.rows[0];
+  if (why.state !== 'rows' || !top) return { kind: 'normal', text: 'All signals normal' };
+  return { kind: 'row', name: top.name, word: top.word };
 }
 
 /** A moved row slides from where it was (FLIP, transform only); a new row fades in. Nothing animates under reduced motion. */
-function useRowMoves(rows) {
+export function useRowMoves(rows) {
   const els = useRef(new Map());
   const was = useRef(new Map());
   useLayoutEffect(() => {
@@ -134,52 +111,29 @@ function useRowMoves(rows) {
   return (id) => (el) => { if (el) els.current.set(id, el); else els.current.delete(id); };
 }
 
-function WhyOpen({ why, status, head }) {
+/** The rows at full width: the short name and its word on one line, the track below. `why` comes from useWhyRows. */
+export function WhyRows({ why, status }) {
   const { state, n, rows } = why;
-  const scroll = useRef(null);
-  useEdgeFades(scroll);
   const refOf = useRowMoves(state === 'rows' ? rows : []);
   const tone = TONE[status] ?? 'var(--lab-excess)';
+  if (state === 'learning') return <p className="why__note">{learningLine(n, BASELINE_MIN)}</p>;
+  if (state !== 'rows') return <p className="why__note">All signals normal: every signal is within this car's normal.</p>;
   return (
-    <>
-      <h3 id={head} className="why__title"><Term id="furthest">{TITLE}</Term></h3>
-      {/* stays mounted while open, so its scroll position survives every update */}
-      <div ref={scroll} className="why__scroll" tabIndex={0} aria-label="Signals furthest from normal (scrollable)">
-        <div className="why__list">
-          {state === 'learning' && <p className="why__note">{learningLine(n, BASELINE_MIN)}</p>}
-          {state === 'normal' && <p className="why__note">Every signal is within this car's normal.</p>}
-          {state === 'rows' && (
-            <ul className="why__rows">
-              {rows.map((r) => (
-                <li key={r.id} ref={refOf(r.id)}>
-                  <Hint id={`why.${r.id}`} hover={r.hover}>
-                    <div className="why__row" tabIndex={0}>
-                      <span className="why__name" title={r.name}>{r.name}</span>
-                      <span className="why__track" aria-hidden>
-                        <i className="why__range" style={{ left: `${r.track.lo}%`, width: `${r.track.hi - r.track.lo}%` }} />
-                        <i className="why__dot" style={{ left: `${r.track.dot}%`, background: tone }} />
-                      </span>
-                      <span className={`why__word ${r.word?.startsWith('much') ? 'far' : ''}`}>{r.word}</span>
-                    </div>
-                  </Hint>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-    </>
-  );
-}
-
-/** The Detectors card's middle zone. `why` comes from useWhyRows (the card works it out once, for its sentence too). */
-export default function WhyPanel({ id, why, status }) {
-  const [open] = useFlag(WHY_KEY, false);
-  const head = useId();
-  return (
-    <div id={id} className={`why ${open ? 'open' : ''}`} role="region" {...(open ? { 'aria-labelledby': head } : { 'aria-label': 'Why? (closed)' })}>
-      {open ? <div key="open" className="why__in"><WhyOpen why={why} status={status} head={head} /></div>
-        : <p key="hint" className="why__in why__hint">{HINT}</p>}
-    </div>
+    <ul className="why__rows">
+      {rows.map((r) => (
+        <li key={r.id} ref={refOf(r.id)}>
+          <Hint id={`why.${r.id}`} hover={r.hover}>
+            <div className="why__row" tabIndex={0}>
+              <span className="why__name">{r.name}</span>
+              <span className={`why__word ${r.word?.startsWith('much') ? 'far' : ''}`}>{r.word}</span>
+              <span className="why__track" aria-hidden>
+                <i className="why__range" style={{ left: `${r.track.lo}%`, width: `${r.track.hi - r.track.lo}%` }} />
+                <i className="why__dot" style={{ left: `${r.track.dot}%`, background: tone }} />
+              </span>
+            </div>
+          </Hint>
+        </li>
+      ))}
+    </ul>
   );
 }
