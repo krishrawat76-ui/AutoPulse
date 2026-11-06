@@ -11,7 +11,6 @@
 // The canvas is transparent where there is no car (premultiplied alpha): blurred, that stays transparent, so the page's
 // smooth gradient shows through the card as before. Blending is off for every pass: each writes what it computes.
 import * as THREE from 'three';
-import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { MAX_RECTS } from './frostRects.js';
 
 const MAX_TAPS = 16;
@@ -100,9 +99,20 @@ const mat = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
   vertexShader: VERT, fragmentShader, uniforms, blending: THREE.NoBlending, depthTest: false, depthWrite: false, toneMapped: false,
 });
 
-/** The frost pass for one renderer. render() after the scene has been drawn into the canvas; dispose() frees it all. */
+/**
+ * The frost pass for one renderer. render() after the scene has been drawn into the canvas; dispose() frees it all.
+ * prepare() compiles its three programs in the background (parallel compile) and runs their first use, so the first
+ * frost frame never stalls; `ready` is true once that is done, and render() does nothing before.
+ */
 export function createFrost(gl) {
-  const quad = new FullScreenQuad(null);
+  // one triangle over the whole target, drawn with an identity camera (the vertex shader ignores the matrices)
+  const tri = new THREE.BufferGeometry();
+  tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  tri.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+  const mesh = new THREE.Mesh(tri);
+  mesh.frustumCulled = false;
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const quad = { set material(m) { mesh.material = m; }, render: (r) => r.render(mesh, cam), dispose: () => tri.dispose() };
   const tgt = () => new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false, generateMipmaps: false,
     minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.UnsignedByteType });
   const A = tgt(), B = tgt();
@@ -204,9 +214,23 @@ export function createFrost(gl) {
     gl.autoClear = autoClear;
   }
 
+  const api = { ready: false, prepared: null, render: (...a) => { if (api.ready) render(...a); }, dispose, prepare };
+  /** Compile the passes as they will draw (the blur passes into a target, the composite onto the canvas), then use them once. */
+  function prepare() {
+    if (api.prepared) return api.prepared;
+    const compile = (m, target) => { gl.setRenderTarget(target); mesh.material = m; return gl.compileAsync ? gl.compileAsync(mesh, cam) : (gl.compile(mesh, cam), Promise.resolve()); };
+    const rt = gl.getRenderTarget();
+    const all = [compile(down, A), compile(blur, A), compile(comp, null)];
+    gl.setRenderTarget(rt);
+    api.prepared = Promise.all(all).then(() => {
+      for (const m of [down, blur, comp]) { const p = gl.properties.get(m).currentProgram; p?.getUniforms(); p?.getAttributes(); }
+      api.ready = true;
+    });
+    return api.prepared;
+  }
   function dispose() {
     sharp?.dispose(); A.dispose(); B.dispose();
     down.dispose(); blur.dispose(); comp.dispose(); quad.dispose();
   }
-  return { render, dispose };
+  return api;
 }

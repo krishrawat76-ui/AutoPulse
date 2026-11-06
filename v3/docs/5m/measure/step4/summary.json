@@ -1,0 +1,827 @@
+[
+ {
+  "id": "cockpit-turning",
+  "scenario": "Cockpit, turntable turning",
+  "flag": "none",
+  "url": "http://localhost:4173/dashboard.html?page=overview&intro=0&perf=1&debug",
+  "label": "step4",
+  "at": "2026-11-06T09:48:21.238Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 58%; discharging; (no estimate) present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "ready": true,
+  "perf": {
+   "secs": 15,
+   "frames": {
+    "frames": 900,
+    "fps": 60.015203851690124,
+    "avgMs": 16.6624444444312,
+    "p95Ms": 17.199999999999818,
+    "maxMs": 17.700000000000728,
+    "over20": 0,
+    "min1s": 60,
+    "perSecond": [
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 0,
+    "maxMs": 0,
+    "totalMs": 0
+   },
+   "gl": [
+    {
+     "name": "stage",
+     "drawsPerSec": 30,
+     "drawnFrames": 450,
+     "frames": 900,
+     "callsPerDraw": 218,
+     "trisPerDraw": 912014,
+     "maxCalls": 218,
+     "memory": {
+      "geometries": 113,
+      "textures": 6
+     },
+     "programs": 9,
+     "pixelRatio": 1.5
+    }
+   ],
+   "filters": {
+    "backdrop": 2,
+    "backdropOnScreen": 2,
+    "svgFilter": 1,
+    "svgFilterOnScreen": 0,
+    "refract": 0,
+    "ms": 1.2
+   },
+   "heapMB": 26.5,
+   "overlayMs": 11.1,
+   "htmlClass": "glass-frosted frost-stage"
+  },
+  "cpu": {
+   "renderer": 22.3,
+   "gpu": 19.5,
+   "browser": 0.9,
+   "utility": 0.1,
+   "total": 42.8
+  },
+  "gpuUtil": {
+   "samples": [
+    66,
+    66,
+    68,
+    69,
+    71,
+    67,
+    67,
+    70,
+    70,
+    66,
+    69,
+    67,
+    67,
+    70,
+    68
+   ],
+   "avg": 68.1,
+   "max": 71,
+   "idleBaseline": 18.2
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ },
+ {
+  "id": "cockpit",
+  "scenario": "Cockpit idle",
+  "flag": "none",
+  "url": "http://localhost:4173/dashboard.html?page=overview&intro=0&perf=1&debug",
+  "label": "step4",
+  "at": "2026-11-06T09:49:28.057Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 58%; discharging; (no estimate) present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "ready": true,
+  "restWaitS": 33.1,
+  "perf": {
+   "secs": 15,
+   "frames": {
+    "frames": 900,
+    "fps": 60.046035293749064,
+    "avgMs": 16.653888888882268,
+    "p95Ms": 17.299999999995634,
+    "maxMs": 17.700000000004366,
+    "over20": 0,
+    "min1s": 60,
+    "perSecond": [
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 0,
+    "maxMs": 0,
+    "totalMs": 0
+   },
+   "gl": [
+    {
+     "name": "stage",
+     "drawsPerSec": 0,
+     "drawnFrames": 0,
+     "frames": 900,
+     "callsPerDraw": 0,
+     "trisPerDraw": 0,
+     "maxCalls": 0,
+     "memory": {
+      "geometries": 113,
+      "textures": 6
+     },
+     "programs": 9,
+     "pixelRatio": 1.5
+    }
+   ],
+   "filters": {
+    "backdrop": 2,
+    "backdropOnScreen": 2,
+    "svgFilter": 1,
+    "svgFilterOnScreen": 0,
+    "refract": 0,
+    "ms": 1.7
+   },
+   "heapMB": 31.8,
+   "overlayMs": 16.7,
+   "htmlClass": "glass-frosted frost-stage"
+  },
+  "cpu": {
+   "renderer": 4.5,
+   "gpu": 2.3,
+   "browser": 0.3,
+   "utility": 0,
+   "total": 7.1
+  },
+  "gpuUtil": {
+   "samples": [
+    67,
+    1,
+    2,
+    1,
+    2,
+    50,
+    50,
+    50,
+    51,
+    2,
+    13,
+    2,
+    11,
+    5,
+    2
+   ],
+   "avg": 20.6,
+   "max": 67,
+   "idleBaseline": 8.1
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ },
+ {
+  "id": "cockpit-nostage",
+  "scenario": "Cockpit idle",
+  "flag": "nostage",
+  "url": "http://localhost:4173/dashboard.html?page=overview&intro=0&nostage&perf=1&debug",
+  "label": "step4",
+  "at": "2026-11-06T09:50:41.140Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 58%; discharging; 6:12 remaining present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "ready": true,
+  "perf": {
+   "secs": 15,
+   "frames": {
+    "frames": 900,
+    "fps": 60.00640068278718,
+    "avgMs": 16.664888888875645,
+    "p95Ms": 17.100000000000364,
+    "maxMs": 17.700000000000728,
+    "over20": 0,
+    "min1s": 60,
+    "perSecond": [
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 0,
+    "maxMs": 0,
+    "totalMs": 0
+   },
+   "gl": [],
+   "filters": {
+    "backdrop": 2,
+    "backdropOnScreen": 2,
+    "svgFilter": 1,
+    "svgFilterOnScreen": 0,
+    "refract": 0,
+    "ms": 1.9
+   },
+   "heapMB": 21.5,
+   "overlayMs": 16.2,
+   "htmlClass": "dbg-nostage glass-frosted"
+  },
+  "cpu": {
+   "renderer": 4.1,
+   "gpu": 2.4,
+   "browser": 0.5,
+   "utility": 0.1,
+   "total": 7.1
+  },
+  "gpuUtil": {
+   "samples": [
+    51,
+    2,
+    1,
+    2,
+    0,
+    1,
+    1,
+    1,
+    1,
+    51,
+    21,
+    2,
+    23,
+    2,
+    21
+   ],
+   "avg": 12,
+   "max": 51,
+   "idleBaseline": 6
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ },
+ {
+  "id": "lab",
+  "scenario": "Signature lab idle",
+  "flag": "none",
+  "url": "http://localhost:4173/dashboard.html?page=signatures&intro=0&perf=1&debug",
+  "label": "step4",
+  "at": "2026-11-06T09:51:20.450Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 58%; discharging; 6:22 remaining present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "ready": true,
+  "restWaitS": 33.6,
+  "perf": {
+   "secs": 15,
+   "frames": {
+    "frames": 900,
+    "fps": 60.05244580273932,
+    "avgMs": 16.65211111109124,
+    "p95Ms": 17.599999999998545,
+    "maxMs": 17.700000000004366,
+    "over20": 0,
+    "min1s": 60,
+    "perSecond": [
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 0,
+    "maxMs": 0,
+    "totalMs": 0
+   },
+   "gl": [
+    {
+     "name": "stage",
+     "drawsPerSec": 0,
+     "drawnFrames": 0,
+     "frames": 900,
+     "callsPerDraw": 0,
+     "trisPerDraw": 0,
+     "maxCalls": 0,
+     "memory": {
+      "geometries": 113,
+      "textures": 6
+     },
+     "programs": 9,
+     "pixelRatio": 1.5
+    }
+   ],
+   "filters": {
+    "backdrop": 2,
+    "backdropOnScreen": 2,
+    "svgFilter": 2,
+    "svgFilterOnScreen": 0,
+    "refract": 0,
+    "ms": 2.6
+   },
+   "heapMB": 34.6,
+   "overlayMs": 17.2,
+   "htmlClass": "glass-frosted frost-stage"
+  },
+  "cpu": {
+   "renderer": 8.2,
+   "gpu": 6.2,
+   "browser": 0.5,
+   "utility": 0,
+   "total": 14.9
+  },
+  "gpuUtil": {
+   "samples": [
+    68,
+    19,
+    34,
+    33,
+    31,
+    24,
+    33,
+    19,
+    21,
+    18,
+    18,
+    18,
+    21,
+    21,
+    18
+   ],
+   "avg": 26.4,
+   "max": 68,
+   "idleBaseline": 7.1
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ },
+ {
+  "id": "lab-knock",
+  "scenario": "Signature lab, knock",
+  "flag": "none",
+  "url": "http://localhost:4173/dashboard.html?page=signatures&intro=0&perf=1&debug",
+  "label": "step4",
+  "at": "2026-11-06T09:52:34.201Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 58%; discharging; 6:15 remaining present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "ready": true,
+  "perf": {
+   "secs": 15,
+   "frames": {
+    "frames": 895,
+    "fps": 59.68696023316966,
+    "avgMs": 16.754078212283844,
+    "p95Ms": 17.600000000000364,
+    "maxMs": 100,
+    "over20": 1,
+    "min1s": 60,
+    "perSecond": [
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 0,
+    "maxMs": 0,
+    "totalMs": 0
+   },
+   "gl": [
+    {
+     "name": "stage",
+     "drawsPerSec": 29.9,
+     "drawnFrames": 448,
+     "frames": 895,
+     "callsPerDraw": 238,
+     "trisPerDraw": 930941,
+     "maxCalls": 238,
+     "memory": {
+      "geometries": 121,
+      "textures": 6
+     },
+     "programs": 9,
+     "pixelRatio": 1.5
+    }
+   ],
+   "filters": {
+    "backdrop": 2,
+    "backdropOnScreen": 2,
+    "svgFilter": 2,
+    "svgFilterOnScreen": 0,
+    "refract": 0,
+    "ms": 1.4
+   },
+   "heapMB": 30.2,
+   "overlayMs": 11.9,
+   "htmlClass": "glass-frosted frost-stage"
+  },
+  "cpu": {
+   "renderer": 24.5,
+   "gpu": 22.1,
+   "browser": 0.9,
+   "utility": 0.1,
+   "total": 47.6
+  },
+  "gpuUtil": {
+   "samples": [
+    70,
+    70,
+    64,
+    69,
+    73,
+    72,
+    67,
+    68,
+    70,
+    69,
+    69,
+    67,
+    66,
+    69,
+    69
+   ],
+   "avg": 68.8,
+   "max": 73,
+   "idleBaseline": 5.8
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ },
+ {
+  "id": "notify",
+  "scenario": "Notification card animating",
+  "flag": "none",
+  "url": "http://localhost:4173/dashboard.html?page=overview&intro=0&perf=1&debug",
+  "label": "step4",
+  "at": "2026-11-06T09:53:40.682Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 58%; discharging; 6:25 remaining present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "ready": true,
+  "perf": {
+   "secs": 15,
+   "frames": {
+    "frames": 889,
+    "fps": 59.30541286976515,
+    "avgMs": 16.86186726658497,
+    "p95Ms": 18.599999999999454,
+    "maxMs": 149.90000000000055,
+    "over20": 3,
+    "min1s": 52,
+    "perSecond": [
+     60,
+     57,
+     52,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 1,
+    "maxMs": 207,
+    "totalMs": 207
+   },
+   "gl": [
+    {
+     "name": "stage",
+     "drawsPerSec": 41,
+     "drawnFrames": 615,
+     "frames": 889,
+     "callsPerDraw": 218,
+     "trisPerDraw": 911953,
+     "maxCalls": 218,
+     "memory": {
+      "geometries": 113,
+      "textures": 6
+     },
+     "programs": 9,
+     "pixelRatio": 1.5
+    }
+   ],
+   "filters": {
+    "backdrop": 2,
+    "backdropOnScreen": 2,
+    "svgFilter": 1,
+    "svgFilterOnScreen": 0,
+    "refract": 0,
+    "ms": 0.8
+   },
+   "heapMB": 31.6,
+   "overlayMs": 10.1,
+   "htmlClass": "glass-frosted frost-stage"
+  },
+  "cpu": {
+   "renderer": 26.5,
+   "gpu": 22.7,
+   "browser": 1.1,
+   "utility": 0.1,
+   "total": 50.4
+  },
+  "gpuUtil": {
+   "samples": [
+    70,
+    70,
+    69,
+    77,
+    66,
+    72,
+    71,
+    71,
+    74,
+    81,
+    77,
+    74,
+    72,
+    74,
+    74
+   ],
+   "avg": 72.8,
+   "max": 81,
+   "idleBaseline": 8.4
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ },
+ {
+  "id": "intro",
+  "scenario": "Ignition intro + nano flip",
+  "flag": "none",
+  "url": "http://localhost:4173/dashboard.html?intro=ignition&perf=1&debug",
+  "label": "step4",
+  "at": "2026-11-06T09:54:47.507Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 58%; discharging; 6:15 remaining present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "perf": {
+   "secs": 13.32,
+   "frames": {
+    "frames": 708,
+    "fps": 53.16672423891985,
+    "avgMs": 18.808757062146892,
+    "p95Ms": 33.30000000000109,
+    "maxMs": 233.40000000000003,
+    "over20": 70,
+    "min1s": 34,
+    "perSecond": [
+     34,
+     60,
+     60,
+     60,
+     60,
+     60,
+     55,
+     53,
+     50,
+     51,
+     47,
+     39,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 2,
+    "maxMs": 168,
+    "totalMs": 251
+   },
+   "gl": [
+    {
+     "name": "stage",
+     "drawsPerSec": 51,
+     "drawnFrames": 680,
+     "frames": 706,
+     "callsPerDraw": 329,
+     "trisPerDraw": 849176,
+     "maxCalls": 955,
+     "memory": {
+      "geometries": 113,
+      "textures": 6
+     },
+     "programs": 10,
+     "pixelRatio": 1.5
+    }
+   ],
+   "filters": {
+    "backdrop": 2,
+    "backdropOnScreen": 2,
+    "svgFilter": 1,
+    "svgFilterOnScreen": 0,
+    "refract": 0,
+    "ms": 2
+   },
+   "heapMB": 43.4,
+   "overlayMs": 10.4,
+   "htmlClass": "glass-frosted frost-stage"
+  },
+  "cpu": {
+   "renderer": 34.3,
+   "gpu": 31.2,
+   "browser": 1.4,
+   "utility": 0.2,
+   "total": 67.1
+  },
+  "gpuUtil": {
+   "samples": [
+    49,
+    89,
+    88,
+    84,
+    85,
+    87,
+    96,
+    100,
+    100,
+    100,
+    100,
+    100,
+    93,
+    67
+   ],
+   "avg": 88.4,
+   "max": 100,
+   "idleBaseline": 5.3
+  },
+  "intro": {
+   "sawIgn": true,
+   "handoffMs": 12281,
+   "durationS": 13.3,
+   "memory": {
+    "start": {
+     "t": 1,
+     "ign": true
+    },
+    "peak": {
+     "t": 6225,
+     "ign": true,
+     "name": "stage",
+     "geometries": 207,
+     "textures": 55,
+     "programs": 126
+    },
+    "after5s": {
+     "name": "stage",
+     "geometries": 113,
+     "textures": 6,
+     "programs": 10
+    }
+   }
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ },
+ {
+  "id": "landing",
+  "scenario": "Landing page scroll",
+  "flag": "none",
+  "url": "http://localhost:4173/?perf=1&debug",
+  "label": "step4",
+  "at": "2026-11-06T09:55:26.032Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 58%; discharging; 6:05 remaining present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "perf": {
+   "secs": 15.16,
+   "frames": {
+    "frames": 910,
+    "fps": 60.0347013768634,
+    "avgMs": 16.657032967026417,
+    "p95Ms": 17.600000000002183,
+    "maxMs": 17.800000000000182,
+    "over20": 0,
+    "min1s": 60,
+    "perSecond": [
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 0,
+    "maxMs": 0,
+    "totalMs": 0
+   },
+   "gl": [
+    {
+     "name": "landing",
+     "drawsPerSec": 60,
+     "drawnFrames": 910,
+     "frames": 910,
+     "callsPerDraw": 66,
+     "trisPerDraw": 19707,
+     "maxCalls": 108,
+     "memory": {
+      "geometries": 75,
+      "textures": 48
+     },
+     "programs": 35,
+     "pixelRatio": 2
+    }
+   ],
+   "filters": {
+    "backdrop": 6,
+    "backdropOnScreen": 1,
+    "svgFilter": 2,
+    "svgFilterOnScreen": 1,
+    "refract": 2,
+    "ms": 1.4
+   },
+   "heapMB": 34.3,
+   "overlayMs": 9,
+   "htmlClass": "has-cursor lenis lenis-scrolling lenis-smooth"
+  },
+  "cpu": {
+   "renderer": 30.7,
+   "gpu": 29,
+   "browser": 1.4,
+   "utility": 0.1,
+   "total": 61.2
+  },
+  "gpuUtil": {
+   "samples": [
+    72,
+    81,
+    80,
+    88,
+    83,
+    81,
+    79,
+    80,
+    82,
+    81,
+    77,
+    83,
+    86,
+    87,
+    83
+   ],
+   "avg": 81.5,
+   "max": 88,
+   "idleBaseline": 15.5
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ }
+]

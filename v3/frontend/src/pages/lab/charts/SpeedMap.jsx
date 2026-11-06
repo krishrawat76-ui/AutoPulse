@@ -8,7 +8,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useWidth } from '../../../components/charts/useWidth.js';
 import { placeTip, setAttrs, useChartHover } from '../../../components/charts/useChartHover.js';
 import { Term } from '../../../components/Term.jsx';
-import { cssVar, useTheme } from '../../../theme.js';
+import { useTheme } from '../../../theme.js';
+import { rampIndex, rampLut } from '../../../components/charts/ramp.js';
+import { useOnScreen } from '../../../components/charts/useOnScreen.js';
 import { BASELINE_MIN, baselineFor } from '../labStore.js';
 import { learningLine, significantRuns, toneOf } from './normalSpectrum.js';
 import {
@@ -22,12 +24,6 @@ const KNOCK = [5500, 8000];
 const LINES = [1, 2, 4];                                   // the labelled engine-speed lines
 const RAMP = Array.from({ length: 8 }, (_, i) => `var(--ramp-${i})`);
 
-const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-function colorAt(stops, t) {
-  const u = Math.min(0.9999, Math.max(0, t)) * (stops.length - 1);
-  const i = Math.floor(u), f = u - i;
-  return stops[i].map((a, k) => Math.round(a + (stops[i + 1][k] - a) * f));
-}
 const fmtRpm = (v) => Math.round(v).toLocaleString('en-US');
 const fmtK = (hz) => String(hz / 1000);
 
@@ -47,38 +43,55 @@ export default function SpeedMap({ store, rpm, context, status, height = 320 }) 
   const tone = toneOf(status);
 
   // everything the plot needs from the session's averages: one column of pixel rows per visited speed, the level range over
-  // the visited cells only (so empty speeds never reach the ramp), and the boxes around stretches that stand out
+  // the visited cells only (so empty speeds never reach the ramp), and the boxes around stretches that stand out.
+  // 5M step 4: a frame adds to one speed row (the current rpm), so each row's column and boxes are kept and only
+  // recomputed when its seconds (or the normal it is compared with) changed; before, every row was rebuilt every second.
+  const rowCache = useRef({ sp: null, ph: -1, nf: 0, px: null, rows: new Map() });
   const plot = useMemo(() => {
     if (!sp || !axes || !seen.length) return null;
     const nf = sp.nf, df = axes.spectrum[1] - axes.spectrum[0];
-    const px = pixelBins(Math.max(1, ph), nf, df);
-    const cols = new Map();
-    let vmin = Infinity, vmax = -Infinity;
-    const meanOf = (r) => Float64Array.from({ length: nf }, (_, i) => speedMean(sp, r, i));
-    const rowMeans = new Map();
-    for (const r of seen) {
-      const m = meanOf(r);
-      rowMeans.set(r, m);
-      const col = new Float32Array(px.length);
-      for (let y = 0; y < px.length; y++) {
-        let best = -Infinity;
-        for (let i = px[y][0]; i <= px[y][1]; i++) if (m[i] > best) best = m[i];
-        col[y] = best;
-        if (best < vmin) vmin = best;
-        if (best > vmax) vmax = best;
-      }
-      cols.set(r, col);
+    const C = rowCache.current;
+    if (C.sp !== sp || C.ph !== ph || C.nf !== nf) {
+      C.sp = sp; C.ph = ph; C.nf = nf; C.rows = new Map();
+      C.px = pixelBins(Math.max(1, ph), nf, df);
     }
-    // stretches above this car's normal for the speed (the warm normal first) that follow no engine-speed line
-    const items = [];
-    let anyNormal = false;
+    const px = C.px;
+    const cols = new Map(), rowMeans = new Map(), items = [];
+    let vmin = Infinity, vmax = -Infinity, anyNormal = false;
     for (const r of seen) {
+      let e = C.rows.get(r);
+      if (!e || e.n !== sp.n[r]) {
+        const m = Float64Array.from({ length: nf }, (_, i) => speedMean(sp, r, i));
+        const col = new Float32Array(px.length);
+        let lo = Infinity, hi = -Infinity;
+        for (let y = 0; y < px.length; y++) {
+          let best = -Infinity;
+          for (let i = px[y][0]; i <= px[y][1]; i++) if (m[i] > best) best = m[i];
+          col[y] = best;
+          if (best < lo) lo = best;
+          if (best > hi) hi = best;
+        }
+        e = { n: sp.n[r], m, col, lo, hi, bkey: null, normal: false, items: [] };
+        C.rows.set(r, e);
+      }
+      cols.set(r, e.col);
+      rowMeans.set(r, e.m);
+      if (e.lo < vmin) vmin = e.lo;
+      if (e.hi > vmax) vmax = e.hi;
+      // stretches above this car's normal for the speed (the warm normal first) that follow no engine-speed line
       if (sp.n[r] < 3) continue;
       const mid = r * RPM_STEP + RPM_STEP / 2;
-      const b = contextsForRpm(mid).map((c) => baselineFor(store, c, 'spectrum')).find((x) => x.mean);
-      if (!b) continue;
-      anyNormal = true;
-      for (const { a, b: z } of significantRuns(rowMeans.get(r), b.mean, b.std)) if (!followsEngine(a, z, df, mid)) items.push({ r, a, b: z });
+      const ctxs = contextsForRpm(mid);
+      const bkey = `${e.n}|${ctxs.map((c) => store.baselines[c]?.spectrum?.n ?? 0).join(',')}`;
+      if (bkey !== e.bkey) {
+        e.bkey = bkey;
+        const b = ctxs.map((c) => baselineFor(store, c, 'spectrum')).find((x) => x.mean);
+        e.normal = !!b;
+        e.items = [];
+        if (b) for (const { a, b: z } of significantRuns(e.m, b.mean, b.std)) if (!followsEngine(a, z, df, mid)) e.items.push({ r, a, b: z });
+      }
+      if (e.normal) anyNormal = true;
+      items.push(...e.items);
     }
     return { df, nf, cols, vmin, vmax, boxes: clusterBoxes(items), anyNormal, rowMeans };
   }, [store, ph]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -86,35 +99,41 @@ export default function SpeedMap({ store, rpm, context, status, height = 320 }) 
   const xOf = (v) => M.l + ((v - lo) / (hi - lo)) * pw;
   const yOf = (hz) => M.t + (1 - logPos(hz)) * ph;
 
-  // the cells, on a canvas: each visited speed is one block of columns, each pixel row the loudest bin under it
+  // the cells, on a canvas: each visited speed is one block of columns, each pixel row the loudest bin under it (5M step 4:
+  // the ramp from a lookup table, one reused offscreen column, and nothing drawn while the chart is off screen)
+  const onScreen = useOnScreen(ref);
+  const off = useRef(null);
   useEffect(() => {
     const c = canvas.current;
-    if (!c || pw <= 0 || ph <= 0) return;
+    if (!c || pw <= 0 || ph <= 0 || !onScreen) return;
     const dpr = window.devicePixelRatio || 1;
-    c.width = Math.round(pw * dpr); c.height = Math.round(ph * dpr);
+    const cw = Math.round(pw * dpr), chh = Math.round(ph * dpr);
+    if (c.width !== cw || c.height !== chh) { c.width = cw; c.height = chh; }
     const g = c.getContext('2d');
     g.clearRect(0, 0, c.width, c.height);
     if (!plot) return;
-    const stops = Array.from({ length: 8 }, (_, i) => hex(cssVar(`--ramp-${i}`) || '#000000'));
+    const lut = rampLut(theme);
     const span = plot.vmax - plot.vmin || 1;
-    const off = document.createElement('canvas');
-    off.height = ph;
-    off.width = 1;
-    const og = off.getContext('2d');
+    let o = off.current;
+    if (!o || o.canvas.height !== ph) {
+      const el = document.createElement('canvas');
+      el.height = ph; el.width = 1;
+      const og = el.getContext('2d');
+      o = off.current = { canvas: el, g: og, img: og.createImageData(1, ph) };
+    }
+    const d = o.img.data;
     g.imageSmoothingEnabled = false;
     for (const [r, col] of plot.cols) {
       const x0 = (r * RPM_STEP - lo) / (hi - lo) * pw, x1 = ((r + 1) * RPM_STEP - lo) / (hi - lo) * pw;
       if (x1 <= 0 || x0 >= pw) continue;
-      const img = og.createImageData(1, ph);
       for (let y = 0; y < ph; y++) {
-        const [R, G, B] = colorAt(stops, (col[y] - plot.vmin) / span);
-        const k = y * 4;
-        img.data[k] = R; img.data[k + 1] = G; img.data[k + 2] = B; img.data[k + 3] = 255;
+        const q = rampIndex(col[y], plot.vmin, span) * 3, k = y * 4;
+        d[k] = lut[q]; d[k + 1] = lut[q + 1]; d[k + 2] = lut[q + 2]; d[k + 3] = 255;
       }
-      og.putImageData(img, 0, 0);
-      g.drawImage(off, 0, 0, 1, ph, Math.floor(x0 * dpr), 0, Math.max(1, Math.ceil((x1 - x0) * dpr)), c.height);
+      o.g.putImageData(o.img, 0, 0);
+      g.drawImage(o.canvas, 0, 0, 1, ph, Math.floor(x0 * dpr), 0, Math.max(1, Math.ceil((x1 - x0) * dpr)), c.height);
     }
-  }, [plot, pw, ph, lo, hi, theme]);
+  }, [plot, pw, ph, lo, hi, theme, onScreen]);
 
   const peakBin = (r) => {
     const m = plot?.rowMeans.get(r);

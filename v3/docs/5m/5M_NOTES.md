@@ -359,3 +359,91 @@ car changes more than 3 % of at least two cards' pixels.
   - `notify-check` stops at the same line on the step-3 build too: the refracting Acknowledge isn't `.btn.primary` in
     Chrome. That predates this step and goes on the step-5 list.
   - `smoke` needs the real backend.
+
+## Step 4: React, charts, animations, the intro's stalls (§1d–1e)
+
+### What changed
+- **The live data is an external store, not a context value** (`lib/liveStore.js`, read in `live.jsx` with
+  `useSyncExternalStore`).
+  - **Before:** a frame re-rendered every consumer, and a 1 s `now` ticker re-rendered all of them again in between.
+  - **Now:** a snapshot is replaced only when one of its fields really changes. The clock re-derives only
+    `live` / `stale` / `down`, and tells nobody unless one of them flips.
+  - **`useLive('link', 'stale')`** re-renders on those fields only. **`useLiveSelect(fn, eq, dep)`** re-renders on a
+    derived value.
+  - **The shell no longer re-renders on a frame:** it reads `hasLatest`, the link state and the vehicle. The bar's trip
+    clock is its own small component. The stage root reads one key string for the car, zones and mood.
+  - **The assistant follows the data only while its drawer is open.** Questions read the store at the moment they are
+    asked.
+  - **Tests:** `tests/liveStore.test.js` (4 tests): one publish per frame, none from the clock alone, one when the car
+    goes stale, `down` kept while unchanged.
+- **Render counts** (`e2e/render-count.mjs`: a stand-in React DevTools hook, the DevTools "did this fiber render" rule,
+  the dev server, the Cockpit, 10 s of live data):
+
+  | | Step 3 | **Step 4** |
+  |---|---|---|
+  | Commits | 41 | **20** |
+  | Component renders | 2,190 (219/s) | **630 (63/s)** |
+  | Where renders start | `LiveProvider` ×21 (the whole tree, twice a second) | the Cockpit, the bell, the rail's link pill, the doorway: once per frame each |
+
+- **The lab's canvas charts.**
+  - **Heatmap (the spectrogram):** each frame brings a whole new window, not one new column, so the cells are all
+    redrawn. That is now cheap: no `z.flat()` / `Math.min(...)` spread, the ramp from a 256-entry lookup table read once
+    per theme (it was eight `getComputedStyle` reads per draw), and a reused offscreen canvas.
+  - **SpeedMap:** a frame adds to one speed row, so each row's column and boxes are cached, and recomputed only when
+    that row's seconds (or the normal it is compared with) change. Before, every row was rebuilt every second.
+  - **Both** skip drawing while off screen or in a hidden tab (`useOnScreen`), and draw once when they come back.
+- **The Doorway.**
+  - **Its morph moves with the `translate` property** (composited, and separate from the `transform` the intro's rise
+    animates). Its size still eases (a scale would stretch the text), under `contain: layout`.
+  - **Its MutationObserver** acts only when a placeholder comes or goes. Before, it re-measured on every live text
+    change in the page.
+  - **Checked:** Cockpit → lab → Cockpit lands exactly on the slot each time.
+- **Animations.**
+  - The looping ones were already opacity-only (`flash`, `pulse`).
+  - The island label's fade no longer holds a `blur(6px)` filter for as long as the island is open.
+  - The notification card's blur runs only inside its entrance (no lingering fill).
+- **The landing page** rests 30 s after the last input: no frames, the canvas keeps its last one, and the looping hints
+  pause. It never rests during its intro, the exit or a scroll, and wakes on any input. It already stopped in a hidden
+  tab.
+- **The ignition intro's stalls.** `e2e/intro-longtasks.mjs` samples the V8 profiler and names what runs inside each
+  long task. The stalls during the run were all three.js `onFirstUse`: a program's first draw waits on the GPU process
+  for its uniforms. Three fixes:
+  - **Every program's first use runs once behind the loading veil,** after the precompile and the warm-up draw (that
+    covers the variants first drawn at the hand-off and the end: 60–110 ms each, at ~6.6, 11.2 and 11.6 s).
+  - **The lamp glows are compiled visible** (`compileGlows`): they start hidden, so the scene's compile skipped them,
+    and they compiled on first light.
+  - **The frost pass is created and compiled at stage start** (`prepare()`, parallel compile, then first use), not on
+    its first frame right after the intro.
+  - **Result on the dev server:** no long task after 1.3 s, where before there were stalls at 6.7, 11.2 and 11.6 s.
+    What remains is in the first 1.3 s, before the intro's clock starts.
+
+### Numbers (battery, 58 %, `measure/step4/`)
+| Scenario | Step 3 | Step 3c | **Step 4** |
+|---|---|---|---|
+| Cockpit idle: CPU page + GPU process / GPU util | 5.5 + 2.3 / 8–19 % | 5.4 + 2.2 / 22.7 % | **4.5 + 2.3 / 20.6 %** |
+| Cockpit, no stage: GPU util | 9 % | 10.5 % | **12 %** |
+| Signature lab idle | 8.9 + 6.5 / 24 % | 9.3 + 6.5 / 28.7 % | **8.2 + 6.2 / 26.4 %** |
+| Turntable turning (30 fps) | 24 + 25 / 71 % | 25.3 + 22.3 / 74 % | **22.3 + 19.5 / 68 %** |
+| Signature lab, knock | 26 + 22 / 69 % | | **24.5 + 22.1 / 69 %** |
+| Notification animating: fps, long tasks | 60.0, 0 | | **60.0, 0** (a first run had one 207 ms task; a re-run alone, 0) |
+| Intro: fps, lowest 1 s, long tasks | 53.3, 32, 5 (177 ms) | | **53.2, 34, 2 (168 ms)** |
+| Landing scroll | 31.6 + 29.7 / 80 % | | **30.7 + 29.0 / 82 %** |
+
+- **Idle was already near the floor after step 3**, so React's share shows as about 1 point of page CPU at idle and
+  2–3 points while the stage draws.
+- **The intro's lowest second is still under the 50 fps target.**
+  - **The cold start:** the harness starts each run with a fresh browser profile, so the first seconds pay for compiling
+    every shader with no cache (a 3.2 s task in one profile, behind the veil, before the intro's clock starts). Those
+    seconds count in "lowest 1 s".
+  - **The assemble and hand-off are GPU-bound,** with no long tasks. For about a second the stage draws the intro's
+    bloom composer and the dashboard frame, while `Hud.jsx` animates a blur filter on each panel.
+  - **Where it goes:** step 5's quality tiers (Balanced / Low can drop the panel blur and the bloom's cost).
+  - **For step 6:** measure the intro with a warm profile too, which is what a returning visitor gets.
+
+### Checks
+- **Unit tests:** `npm test` 248 pass. **Build:** `npm run build` and `tsc` clean.
+- **E2E:**
+  - `glass-check` passes.
+  - Every tab renders the same on step 3 and step 4 (same content, live numbers updating).
+- **New tools:** `e2e/render-count.mjs` and `e2e/intro-longtasks.mjs` (also takes `--path` and `--notify` for other
+  pages).
