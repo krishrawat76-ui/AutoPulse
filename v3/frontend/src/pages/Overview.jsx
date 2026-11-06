@@ -5,31 +5,30 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Link2, Wrench } from 'lucide-react';
 import { RANGES, Sparkline, outside, prio, prioColor } from '../components/hmi.jsx';
-import { Tabs } from '../components/ui.jsx';
+
+import { Hint, Term } from '../components/Term.jsx';
+import { glossaryText } from '../copy/glossary.js';
 import BarPills from '../components/BarPills.jsx';
+import { DevIsland, RpmIsland, StateIsland } from '../components/islands.jsx';
 import CountUp from '../components/CountUp.jsx';
 import { carName } from '../cars.js';
 import { series, useLive } from '../live.jsx';
 import { Plot } from './Signatures.jsx';
 import Recorder from './lab/Recorder.jsx';
-import { contextWords } from './lab/derive.js';
 import { useSize } from '../components/charts/useWidth.js';
 import { agreeText, displaySystems, displayZones, ladder, modelsOf, recognitionName } from '../copy/ladder.js';
 import { CarPins, useCarShot } from '../stage/stage.jsx';
+import { GlassTabs } from '../components/glass/Glass.jsx';
 
 const SIG_VIEWS = [['time', 'Waveform'], ['spectrum', 'Spectrum'], ['spectrogram', 'Spectrogram'], ['orders', 'Orders'], ['crank', 'Crank']];
-const SIG_WHY = {
-  time: 'One impulse per firing (faint lines). Knock rings after each; valve wear clicks once per cycle.',
-  spectrum: 'Knock lifts the shaded 5.5–8 kHz band; belt squeal is a narrow tone near 3 kHz.',
-  spectrogram: 'The spectrum through one second: the image the CNN reads.',
-  orders: '0.5× rises with misfire, 1× with imbalance; 2× is normal firing.',
-  crank: 'A misfiring cylinder stops pushing, so the crank slows on its turn.',
-};
+// each view's one-line caption is its glossary hover (the same words as the Signature lab's Signals)
+const SIG_TERM = { time: 'waveform', spectrum: 'spectrum', spectrogram: 'spectrogram', orders: 'orders', crank: 'crank' };
+const TYRE_NAME = { fl: 'front-left', fr: 'front-right', rl: 'rear-left', rr: 'rear-right' };
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const fmt = (v, d = 0) => (v == null || !Number.isFinite(v) ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }));
 
 /** One sensor: value, a range track with the normal band and limit tick, and the last 2 minutes. */
-function SensorRow({ label, value, range, values, priority, spot }) {
+function SensorRow({ label, value, range, values, priority, spot, ago, name }) {
   const [lo, hi] = range.scale;
   const pct = (v) => `${((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * 100}%`;
   const ok = value != null && Number.isFinite(value);
@@ -45,9 +44,11 @@ function SensorRow({ label, value, range, values, priority, spot }) {
         <span className="rail-l" />
         <span className="nb" style={{ left: pct(range.normal[0]), width: `calc(${pct(range.normal[1])} - ${pct(range.normal[0])})` }} />
         {limit != null && <span className="lim" style={{ left: pct(limit) }} />}
-        {ok && <span className={`mk ${out ? 'out' : ''}`} style={{ left: pct(value) }} />}
+        {/* 5M step 6: the marker rides a full-width runner moved by a transform (composited); a `left` transition laid
+            out and repainted the page on every frame for half of each second, on real data that moves every second */}
+        {ok && <span className="mk-run" style={{ transform: `translateX(${pct(value)})` }}><span className={`mk ${out ? 'out' : ''}`} /></span>}
       </div>
-      <div className="spk"><Sparkline values={values} range={range} priority={priority} height={22} /></div>
+      <div className="spk"><Sparkline values={values} range={range} priority={priority} height={22} ago={ago} label={name} /></div>
     </div>
   );
 }
@@ -132,6 +133,7 @@ export default function Overview() {
 
   const H = history.slice(-120);
   const col = (k) => series(H, k);
+  const ago = H.map((r) => (H.length ? H[H.length - 1].clock - r.clock : 0));      // seconds before now, per point
   const p = (id) => prio(sys[id]?.status);
   const running = engine.state !== 'off';
   const engineP = running ? p('engine') : null;
@@ -149,19 +151,20 @@ export default function Overview() {
     { zone: 'tyre_fl', status: frontTyres, chip: chips.tyres },
   ];
   const top = L.top;
+  // the notification card shows the worst alarm and its first action: this tile carries only what comes after it
+  const next = top?.actions?.slice(1) ?? [];
   const recRef = useRef(null);
   const guideRef = useRef(null);
-  const guideFits = useFits(recRef, guideRef, [top?.title, top?.sub, ranked.length, running, engine.anomaly != null]);
+  const guideFits = useFits(recRef, guideRef, [top?.title, next.join(), ranked.length, running, engine.anomaly != null]);
 
   return (
     <div className="ck">
       <BarPills>
-        {running && engine.context && <span className="hpill">{contextWords(engine.context)}</span>}
-        <span className="row" data-spot="readouts" style={{ gap: 8 }}>
-          <span className="hpill"><span className="num"><CountUp value={row.speed_kph} /></span> km/h</span>
-          <span className="hpill"><span className="num"><CountUp value={row.rpm} /></span> rpm</span>
-        </span>
-        {engine.source === 'simulated' && <span className="hpill quiet" title="The vehicle laptop simulates this car's sensors">Illustrative data</span>}
+        {running && engine.context && <StateIsland context={engine.context} />}
+        <span className="hpill" data-spot="readouts"><span className="num"><CountUp value={row.speed_kph} /></span> km/h</span>
+        <RpmIsland rpm={row.rpm} />
+        {running && engine.anomaly != null && <DevIsland engine={engine} />}
+        {engine.source === 'simulated' && <span className="hpill quiet"><Term id="illustrative" /></span>}
       </BarPills>
 
       {/* LEFT: the car and its key sensors */}
@@ -177,11 +180,11 @@ export default function Overview() {
         <section className="ck-sensors" aria-label="Sensors">
           <div className="label">Sensors · last 2 min</div>
           <div className="srs">
-            <SensorRow spot="sensor-coolant" label="Coolant" value={row.coolant_c} range={RANGES.coolant_c} values={col('coolant_c')} priority={p('cooling')} />
-            <SensorRow spot="sensor-oil" label="Oil pressure" value={row.oil_pressure_bar} range={RANGES.oil_pressure_bar} values={col('oil_pressure_bar')} priority={p('oil')} />
-            <SensorRow spot="sensor-battery" label="Battery" value={row.battery_v} range={RANGES.battery_v} values={col('battery_v')} priority={p('battery')} />
-            <SensorRow spot="sensor-fuel" label="Fuel trim" value={row.ltft_pct} range={RANGES.ltft_pct} values={col('ltft_pct')} priority={p('fuel')} />
-            <SensorRow label={`Tyres · lowest ${lowTyre ? lowTyre.slice(5, 7).toUpperCase() : ''}`} value={lowTyre ? row[lowTyre] : null}
+            <SensorRow spot="sensor-coolant" name="Coolant" ago={ago} label={<Term id="coolant" />} value={row.coolant_c} range={RANGES.coolant_c} values={col('coolant_c')} priority={p('cooling')} />
+            <SensorRow spot="sensor-oil" name="Oil pressure" ago={ago} label={<Term id="oilPressure" />} value={row.oil_pressure_bar} range={RANGES.oil_pressure_bar} values={col('oil_pressure_bar')} priority={p('oil')} />
+            <SensorRow spot="sensor-battery" name="Battery" ago={ago} label={<Term id="battery" />} value={row.battery_v} range={RANGES.battery_v} values={col('battery_v')} priority={p('battery')} />
+            <SensorRow spot="sensor-fuel" name="Fuel trim" ago={ago} label={<Term id="fuelTrim" />} value={row.ltft_pct} range={RANGES.ltft_pct} values={col('ltft_pct')} priority={p('fuel')} />
+            <SensorRow name="Lowest tyre" ago={ago} label={<Term id="tyres" vars={{ which: lowTyre ? TYRE_NAME[lowTyre.slice(5, 7)] : null }} />} value={lowTyre ? row[lowTyre] : null}
               range={RANGES.tyre} values={minTyres} priority={p('tyres')} />
           </div>
         </section>
@@ -200,21 +203,22 @@ export default function Overview() {
           <p className="detail">{row.ignition ? L.detail : `Engine off. ${L.detail}`}</p>
           <div className="ck-ring">
             <ScoreRing value={L.score} status={L.status} />
-            <span className="note">Health <b className="num" style={{ color: 'var(--text-1)' }}>{L.score}</b>/100<br />{L.note}</span>
+            <span className="note"><Term id="health">Health</Term> <b className="num" style={{ color: 'var(--text-1)' }}>{L.score}</b>/100<br />{L.note}</span>
           </div>
         </div>
         {/* Ask AutoPulse opens here, over the top of the stage */}
         <div className="ask-slot" id="ask-slot" style={{ position: 'absolute', left: '44%', right: 0, top: 0, height: 0, zIndex: 5 }} />
-        <span className="car-chip tl" ref={chips.engine} style={{ '--i': 2, left: '50%', top: '9%' }}>
+        <span className="car-chip tl" data-chip="engine" ref={chips.engine} style={{ '--i': 2, left: '50%', top: '9%' }}>
           <span className={`sdot s-${zones.engine ?? 'ok'}`} />Engine<span className="v">{running ? recognitionName(engine) : 'off'}</span>
         </span>
-        <span className="car-chip tl" ref={chips.cooling} style={{ '--i': 3, right: '3%', top: '16%' }}>
+        <span className="car-chip tl" data-chip="cooling" ref={chips.cooling} style={{ '--i': 3, right: '3%', top: '16%' }}>
           <span className={`sdot s-${zones.cooling ?? 'ok'}`} />Cooling<span className="v num">{fmt(row.coolant_c)} °C</span>
         </span>
-        <span className="car-chip tl" ref={chips.fuel} style={{ '--i': 4, left: '47%', bottom: '7%' }}>
-          <span className={`sdot s-${zones.fuel ?? 'ok'}`} />Fuel<span className="v num">trim {row.ltft_pct > 0 ? '+' : ''}{fmt(row.ltft_pct)}%</span>
+        {/* spec 5F (Krish): the fuel level here, as the intro's HUD label that lands on it (the trim stays in the sidebar) */}
+        <span className="car-chip tl" data-chip="fuel" ref={chips.fuel} style={{ '--i': 4, left: '47%', bottom: '7%' }}>
+          <span className={`sdot s-${zones.fuel ?? 'ok'}`} />Fuel<span className="v num">{fmt(row.fuel_level_pct)} %</span>
         </span>
-        <span className="car-chip tl" ref={chips.tyres} style={{ '--i': 5, right: '6%', bottom: '7%' }}>
+        <span className="car-chip tl" data-chip="tyres" ref={chips.tyres} style={{ '--i': 5, right: '6%', bottom: '7%' }}>
           <span className={`sdot s-${frontTyres}`} />Front tyres<span className="v num">{fmt(row.tyre_fl_psi)}/{fmt(row.tyre_fr_psi)} psi</span>
         </span>
         <CarPins items={pins} />
@@ -223,9 +227,11 @@ export default function Overview() {
       {/* RIGHT: what the models recognise */}
       <section className="ck-rec glass tl" style={{ '--i': 2 }} aria-label="Recognition" ref={recRef}>
         <div>
-          <span className="label">Engine · last 5 s</span>
+          <span className="label"><Term id="recognition" /></span>
           <div className="what" style={engineP ? { color: prioColor(engineP) } : undefined}>{recognitionName(engine)}</div>
-          {running && models.total > 0 && <div className="models">{agreeText(models)} · {models.names.join(', ')}</div>}
+          {running && models.total > 0 && (
+            <div className="models"><Term id="fusedModels" hover={`${models.names.join(', ')}: ${agreeText(models)} on this sound.`}>{agreeText(models)}</Term></div>
+          )}
         </div>
         {ranked.length > 0 && (
           <div className="probs" data-spot="probs">
@@ -233,39 +239,40 @@ export default function Overview() {
               <div key={r.k} className={`pbar ${i === 0 ? 'top' : ''}`} style={{ '--c': i === 0 && engineP ? prioColor(engineP) : undefined }}>
                 <span className="n">{r.c}</span>
                 <span className="v">{Math.round(r.v * 100)}%</span>
-                <div className="bar"><div style={{ width: `${r.v * 100}%` }} /></div>
+                <div className="bar"><div style={{ transform: `scaleX(${Math.max(0, Math.min(1, r.v))})` }} /></div>
               </div>
             ))}
           </div>
         )}
+        {!running && <p className="note muted t-secondary">The models listen while the engine runs. Start it on the vehicle laptop.</p>}
         {engine.state === 'running' && engine.anomaly != null && (
           <div className="dev" data-spot="deviation">
-            <div className="row"><span className="label">Vs this car's normal</span><span className="spacer" />
+            <div className="row"><span className="label"><Term id="deviation">Vs this car's normal</Term></span><span className="spacer" />
               <span className="num" style={{ color: engine.anomaly > engine.threshold ? 'var(--p4)' : 'var(--text-1)' }}>
                 {engine.anomaly.toFixed(1)} <span className="muted">/ {engine.threshold}</span>
               </span></div>
-            <Sparkline values={col('anomaly')} range={RANGES.anomaly} threshold={engine.threshold} height={30} />
+            <Sparkline values={col('anomaly')} range={RANGES.anomaly} threshold={engine.threshold} height={30} ago={ago} label="Deviation" />
             <div className="row">
-              <span className="muted" style={{ fontSize: 12.5 }}>{engine.learned} s learned</span><span className="spacer" />
-              <button className="link-btn" onClick={serviced} title="Forget the learned normal, e.g. after a service"><Wrench size={12} />Mark serviced</button>
+              <span className="muted t-secondary"><Term id="learned"><span className="num">{engine.learned}</span> s learned</Term></span><span className="spacer" />
+              <Hint id="markServiced"><button className="link-btn" onClick={serviced}><Wrench size={12} />Mark serviced</button></Hint>
             </div>
           </div>
         )}
-        {guideFits && (
+        {guideFits && next.length > 0 && (
           <div className="ck-guide" data-spot="top-alert" ref={guideRef}>
-            {top ? <><b>{top.title}</b><span>{top.sub}</span></> : <><b>Nothing needs attention</b><span>Every hard limit and model is quiet.</span></>}
+            <b>Then</b><span>{next.join(' · ')}</span>
           </div>
         )}
       </section>
 
       {/* BELOW THE CAR: the live signature */}
       <section className="ck-sig glass tl" style={{ '--i': 3 }} data-spot="signature">
-        <div className="head"><h2>Engine signature</h2><Tabs value={view} onChange={setView} items={SIG_VIEWS} /></div>
+        <div className="head"><h2>Engine signature</h2><GlassTabs inline value={view} onChange={setView} items={SIG_VIEWS} /></div>
         <div className="sig-body" ref={sigBody} style={{ flex: 1, minHeight: 0, display: 'flex', paddingTop: 6 }}>
           {sig ? (sigH > 60 && <div style={{ flex: 1, minWidth: 0 }}><Plot view={view} d={sig} height={sigH} firing /></div>)
             : <p className="note muted" style={{ margin: 'auto' }}>Start the engine on the vehicle laptop to see its signature.</p>}
         </div>
-        <div className="why">{sig && <span className="num">{fmt(sig.rpm)} rpm · </span>}{SIG_WHY[view]}</div>
+        <div className="why">{sig && <><span className="num">{fmt(sig.rpm)}</span> rpm · </>}{glossaryText(SIG_TERM[view]).hover}</div>
       </section>
 
       {/* the doorway card lives in the shell and morphs into the lab's Spectrum card; this marks its place */}

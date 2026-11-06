@@ -1,0 +1,103 @@
+{
+ "id": "cockpit",
+ "scenario": "Cockpit idle",
+ "flag": "none",
+ "url": "http://localhost:4173/dashboard.html?page=overview&intro=0&perf=1&debug",
+ "label": "final-battery",
+ "at": "2026-11-06T10:47:36.779Z",
+ "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 52%; discharging; 8:13 remaining present: true",
+ "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+ "ready": true,
+ "restWaitS": 3,
+ "perf": {
+  "secs": 15,
+  "frames": {
+   "frames": 900,
+   "fps": 60.022408365789886,
+   "avgMs": 16.660444444444447,
+   "p95Ms": 17.900000000001455,
+   "maxMs": 18.700000000000728,
+   "over20": 0,
+   "min1s": 60,
+   "perSecond": [
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60
+   ]
+  },
+  "longTasks": {
+   "count": 0,
+   "maxMs": 0,
+   "totalMs": 0
+  },
+  "gl": [
+   {
+    "name": "stage",
+    "drawsPerSec": 0,
+    "drawnFrames": 0,
+    "frames": 900,
+    "callsPerDraw": 0,
+    "trisPerDraw": 0,
+    "maxCalls": 0,
+    "memory": {
+     "geometries": 113,
+     "textures": 6
+    },
+    "programs": 9,
+    "pixelRatio": 1.25
+   }
+  ],
+  "filters": {
+   "backdrop": 2,
+   "backdropOnScreen": 2,
+   "svgFilter": 1,
+   "svgFilterOnScreen": 0,
+   "refract": 0,
+   "ms": 1.9
+  },
+  "heapMB": 25.3,
+  "overlayMs": 13.7,
+  "htmlClass": "glass-frosted q-balanced frost-stage"
+ },
+ "cpu": {
+  "renderer": 3.9,
+  "gpu": 2.1,
+  "browser": 0.5,
+  "utility": 0,
+  "total": 6.5
+ },
+ "gpuUtil": {
+  "samples": [
+   67,
+   2,
+   2,
+   2,
+   2,
+   2,
+   1,
+   51,
+   30,
+   0,
+   1,
+   2,
+   1,
+   0,
+   1
+  ],
+  "avg": 10.9,
+  "max": 67,
+  "idleBaseline": 6.1
+ },
+ "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+ "errors": []
+}

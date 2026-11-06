@@ -1,0 +1,103 @@
+{
+ "id": "lab-high",
+ "scenario": "Signature lab idle · quality=high",
+ "flag": "quality=high",
+ "url": "http://localhost:4173/dashboard.html?page=signatures&intro=0&quality=high&perf=1&debug",
+ "label": "step5-lab",
+ "at": "2026-11-06T10:35:29.427Z",
+ "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 53%; discharging; 7:33 remaining present: true",
+ "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+ "ready": true,
+ "restWaitS": 33.6,
+ "perf": {
+  "secs": 15,
+  "frames": {
+   "frames": 900,
+   "fps": 60.04403229027461,
+   "avgMs": 16.654444444464318,
+   "p95Ms": 18.400000000001455,
+   "maxMs": 18.700000000004366,
+   "over20": 0,
+   "min1s": 60,
+   "perSecond": [
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60
+   ]
+  },
+  "longTasks": {
+   "count": 0,
+   "maxMs": 0,
+   "totalMs": 0
+  },
+  "gl": [
+   {
+    "name": "stage",
+    "drawsPerSec": 0,
+    "drawnFrames": 0,
+    "frames": 900,
+    "callsPerDraw": 0,
+    "trisPerDraw": 0,
+    "maxCalls": 0,
+    "memory": {
+     "geometries": 113,
+     "textures": 6
+    },
+    "programs": 9,
+    "pixelRatio": 1.5
+   }
+  ],
+  "filters": {
+   "backdrop": 2,
+   "backdropOnScreen": 2,
+   "svgFilter": 2,
+   "svgFilterOnScreen": 0,
+   "refract": 0,
+   "ms": 3.3
+  },
+  "heapMB": 33.4,
+  "overlayMs": 16.4,
+  "htmlClass": "q-high glass-frosted frost-stage"
+ },
+ "cpu": {
+  "renderer": 7.7,
+  "gpu": 6.5,
+  "browser": 0.3,
+  "utility": 0.1,
+  "total": 14.6
+ },
+ "gpuUtil": {
+  "samples": [
+   72,
+   41,
+   15,
+   24,
+   18,
+   20,
+   18,
+   19,
+   40,
+   16,
+   35,
+   18,
+   21,
+   18,
+   16
+  ],
+  "avg": 26.1,
+  "max": 72,
+  "idleBaseline": 5.1
+ },
+ "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+ "errors": []
+}

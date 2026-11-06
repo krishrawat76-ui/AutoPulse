@@ -5,7 +5,8 @@
 //            than 8 levels darker in one frame than in both the frame before and after, where those two agree
 //   hidden   the stage says the car is on screen (shot not away, opacity > 0.5) but the canvas is hidden
 // It also prints the number of composited layers (CDP LayerTree) on Signature lab.
-//   node e2e/glass-check.mjs [--base http://localhost:5173] [--out <dir>] [--inject]
+//   node e2e/glass-check.mjs [--base http://localhost:5173] [--out <dir>] [--flag noblur] [--inject] [--themes dark,light] [--size 1280x800]
+// With --out, each flash is saved with the frames before and after it ({theme}-{scenario}-{frame}-{a|b|c}.jpg).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -14,9 +15,12 @@ import sharp from 'sharp';
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
 const BASE = arg('base', 'http://localhost:5173');
 const OUT = arg('out', null);
+const FLAG = arg('flag', null);                     // a kill switch to compare against (spec 5C: noblur, noisland, nonotif)
+const THEMES = arg('themes', 'dark,light').split(',');
+const [VW, VH] = arg('size', '1440x900').split('x').map(Number);   // --size 1280x800: the smaller laptop window
 const INJECT = process.argv.includes('--inject');   // self-test: flash a dark 400 x 300 box once while idling (must be caught)
 const RAIL_NAME = ['Cockpit', 'Health check', 'Live drive', 'Signature lab', 'Insights', 'Evidence'];
-const BW = 180, BH = 112;            // 1440 x 900 in 8 x 8 blocks
+const BW = Math.round(VW / 8), BH = Math.round(VH / 8);   // the window in 8 x 8 blocks (180 x 112 at 1440 x 900)
 
 let failures = 0;
 const check = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${msg}`); if (!cond) failures++; };
@@ -72,8 +76,8 @@ async function layers(cdp) {
 }
 
 const browser = await chromium.launch({ channel: 'chrome' });
-for (const theme of ['dark', 'light']) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+for (const theme of THEMES) {
+  const ctx = await browser.newContext({ viewport: { width: VW, height: VH } });
   await ctx.addInitScript((th) => {
     localStorage.setItem('ap-theme', th);
     // the logic check: sample every frame whether the canvas is hidden while the car should show
@@ -88,7 +92,7 @@ for (const theme of ['dark', 'light']) {
   }, theme);
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
-  await page.goto(`${BASE}/dashboard?page=signatures`);
+  await page.goto(`${BASE}/dashboard?page=signatures${FLAG ? `&${FLAG}` : ''}`);
   await page.waitForTimeout(3500);
   const nLayers = await layers(cdp);
 
@@ -123,7 +127,7 @@ for (const theme of ['dark', 'light']) {
       await page.waitForTimeout(INJECT ? 17000 : 20000);
     },
   };
-  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 70, everyNthFrame: 1, maxWidth: 1440, maxHeight: 900 });
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 70, everyNthFrame: 1, maxWidth: VW, maxHeight: VH });
   for (const [name, run] of Object.entries(scenarios)) {
     frames.length = 0; rec = true;
     await run();
@@ -133,7 +137,7 @@ for (const theme of ['dark', 'light']) {
     const hits = dips(withG);
     if (OUT && hits.length) {
       mkdirSync(OUT, { recursive: true });
-      for (const h of hits.slice(0, 5)) writeFileSync(join(OUT, `${theme}-${name}-${h.i}.jpg`), Buffer.from(withG[h.i].data, 'base64'));
+      for (const h of hits.slice(0, 5)) ['a', 'b', 'c'].forEach((s, d) => writeFileSync(join(OUT, `${theme}-${name}-${h.i}-${s}.jpg`), Buffer.from(withG[h.i + d - 1].data, 'base64')));
     }
     const dur = withG.length ? (withG[withG.length - 1].t - withG[0].t).toFixed(1) : 0;
     check(hits.length === 0, `B15 (${theme}) ${name}: ${withG.length} frames over ${dur} s, ${hits.length} dark flashes${hits.length ? ` (first: frame ${hits[0].i}, ${hits[0].blocks} blocks at ${hits[0].box.join(',')})` : ''}`);

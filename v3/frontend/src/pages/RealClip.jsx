@@ -6,9 +6,10 @@ import { AudioLines, Mic, Upload } from 'lucide-react';
 import LineChart from '../components/charts/LineChart.jsx';
 import Heatmap from '../components/charts/Heatmap.jsx';
 import { HBars, VBars } from '../components/charts/Bars.jsx';
-import { Status, Tabs } from '../components/ui.jsx';
+import { Status } from '../components/ui.jsx';
 import { classifyAudio, useApi } from '../api.js';
 import { record, toWav } from '../audio.js';
+import { GButton, GlassTabs } from '../components/glass/Glass.jsx';
 
 const VIEWS = [
   ['time', 'Waveform'], ['spectrum', 'Spectrum'], ['spectrogram', 'Spectrogram'],
@@ -89,13 +90,13 @@ export default function RealClip() {
     <div className="stack">
       <div className="panel panel-pad">
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-          <button className="btn primary" disabled={!!busy || !!rec} onClick={() => fileRef.current.click()}><Upload size={15} />Upload a clip</button>
+          <GButton variant="filled" disabled={!!busy || !!rec} onClick={() => fileRef.current.click()}><Upload size={15} />Upload a clip</GButton>
           <input ref={fileRef} type="file" hidden accept=".wav,.mp3,.webm,.ogg,.m4a,audio/*"
             onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) run(f, f.name); }} />
-          <button className="btn" disabled={!!busy || !!rec} onClick={onRecord}><Mic size={15} />Record 10 s</button>
+          <GButton variant="glass" disabled={!!busy || !!rec} onClick={onRecord}><Mic size={15} />Record 10 s</GButton>
           <span className="note muted" style={{ marginLeft: 6 }}>Try a sample:</span>
           {SAMPLES.map(([id, label]) => (
-            <button key={id} className="btn ghost" disabled={!!busy || !!rec} onClick={() => sample(id)}><AudioLines size={15} />{label}</button>
+            <GButton variant="clear" key={id}  disabled={!!busy || !!rec} onClick={() => sample(id)}><AudioLines size={15} />{label}</GButton>
           ))}
           <div className="spacer" />
           {meta && <span className="chip" title={`${meta.source} · ${meta.n_windows} windows · trained ${meta.trained_at}`}>
@@ -132,7 +133,7 @@ function ClipResult({ res, src, view, setView }) {
   if (!res.n_windows) {
     return (
       <div className="panel panel-pad">
-        <div className="eyebrow">Sixth sense · diagnosis</div>
+        <div className="eyebrow">Stethoscope · diagnosis</div>
         <div style={{ fontSize: 20, fontWeight: 600, margin: '6px 0' }}>No engine sound found</div>
         <div className="note">All {res.n_dropped} windows of {src?.name} were near-silent (below −60 dBFS, or 20 dB under the clip’s own level).</div>
       </div>
@@ -153,7 +154,7 @@ function ClipResult({ res, src, view, setView }) {
         </div>
         <div className="panel panel-pad">
           <div className="row" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
-            <Tabs items={VIEWS} value={view} onChange={setView} />
+            <GlassTabs inline items={VIEWS} value={view} onChange={setView} />
             <div className="spacer" />
             <span className="note muted">window {res.sig_window + 1}, the one most sure of the verdict · ~{res.sig.rpm} rpm from the sound</span>
           </div>
@@ -178,7 +179,7 @@ function ClipResult({ res, src, view, setView }) {
 
       <div className="stack">
         <div className="panel panel-pad">
-          <div className="eyebrow">Sixth sense · diagnosis · {src?.name}</div>
+          <div className="eyebrow">Stethoscope · diagnosis · {src?.name}</div>
           <div style={{ fontSize: 22, fontWeight: 600, margin: '6px 0 4px', color: unsure ? 'var(--s4)' : undefined }}>
             {unsure ? 'Sound unclear' : FAULT_WORDS[res.verdict] || NAMES[res.verdict] || res.verdict}
           </div>
@@ -258,12 +259,12 @@ function ClipPlot({ view, d, signal = 'Block vibration' }) {
     return <LineChart height={320} xDomain={[0, 400]} markers={marks} xTitle="Hz" fmtY={(v) => v.toFixed(1)} legend={false}
       series={[{ id: 'e', label: 'Envelope spectrum (normalised)', color: 'var(--s1)', x: d.envelope.f, y: d.envelope.y, width: 1.5 }]} />;
   }
-  if (view === 'orders') return <VBars labels={d.orders.labels} values={d.orders.amp} height={300} fmt={(v) => v.toFixed(3)} />;
+  if (view === 'orders') return <VBars label="Order" labels={d.orders.labels} values={d.orders.amp} height={300} fmt={(v) => v.toFixed(3)} />;
   const dev = d.crank.dev;
   if (!dev.length) {
     return <div className="empty" style={{ minHeight: 300 }}><p className="note">A sound recording has no crank-position sensor,
       so there is no per-firing crank speed here. The misfire shows in the 0.5× order and the envelope instead.</p></div>;
   }
-  return <VBars labels={dev.map((_, k) => k + 1)} values={dev} height={300} showEvery={5} fmt={(v) => `${v.toFixed(1)} rpm`}
+  return <VBars label="Firing" labels={dev.map((_, k) => k + 1)} values={dev} height={300} showEvery={5} fmt={(v) => `${v.toFixed(1)} rpm`}
     colorOf={(v) => (v < -15 ? 'var(--critical)' : 'var(--s1)')} />;
 }

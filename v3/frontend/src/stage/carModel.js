@@ -14,6 +14,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { dequantize } from '../lib/dequantize.js';
+import { lampPair } from './carGeometry.js';
+import { sideOfBox } from './straighten.js';
+import { patchXray } from './reveal.js';
+import { straightenFront } from './straightenScene.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
@@ -52,9 +56,16 @@ export const xrayUrl = (type) => `/models/${type}.glb`;
 
 /** Drop a model from the cache and free its GPU resources (the painted car, once the intro is over). */
 export function forgetScene(url) {
+  dropScene(url)();
+}
+/**
+ * Out of the cache now (the next loadScene fetches a fresh copy: nothing of this one is shared with it); the returned
+ * function frees this copy's geometry, materials and textures, whenever its user is done with it.
+ */
+export function dropScene(url) {
   const p = cache.get(url);
   cache.delete(url);
-  p?.then((root) => root.traverse((o) => {
+  return () => p?.then((root) => root.traverse((o) => {
     if (!o.isMesh) return;
     o.geometry?.dispose();
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -134,7 +145,8 @@ function fadeWithDepth(material) {
 function lineMat(color, width, opacity, hidden) {
   const m = new LineMaterial({ color, linewidth: width, transparent: true, opacity, depthWrite: false, worldUnits: false, fog: true });
   if (hidden) m.depthFunc = THREE.GreaterDepth;
-  return fadeWithDepth(m);
+  // (spec 5F add-on 2: the launch intro's nano flip reveals the x-ray where its cubes have landed; off on the dashboard)
+  return patchXray(fadeWithDepth(m), true);
 }
 
 // the skin takes clipping planes too (the launch intro's scan reveals the x-ray behind a moving plane)
@@ -156,10 +168,10 @@ const SKIN_FS = `
     float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.6);
     gl_FragColor = vec4(color, (base + rim * f) * k);
   }`;
-const skin = (color, base, rim) => new THREE.ShaderMaterial({
+const skin = (color, base, rim) => patchXray(new THREE.ShaderMaterial({
   uniforms: { color: { value: new THREE.Color(color) }, base: { value: base }, rim: { value: rim }, k: { value: 1 } },
   vertexShader: SKIN_VS, fragmentShader: SKIN_FS, transparent: true, depthWrite: false, clipping: true,
-});
+}));
 /** xyz as a fresh Float32Array (copies; works for indexed, interleaved and quantized attributes). */
 function floatPositions(attr) {
   const f = new Float32Array(attr.count * 3);
@@ -250,6 +262,14 @@ function addLines(built, o, geo, role, zone, { child = true, phase2 = false, ord
  * Colour the car for these zone statuses and this palette: line widths, opacities and colours, which passes
  * show, the alarm fills, the skins. Cheap: nothing is rebuilt (zone changes and theme switches call it).
  */
+/**
+ * Spec 5M: line widths are in device pixels (worldUnits: false), and the look was drawn at the pixel ratio the canvas
+ * used to get (min(devicePixelRatio, 2)). The stage now draws at a lower ratio (1.5 on Retina, 1 while the camera
+ * sweeps), so widths are scaled by ratio / that, and the lines keep their weight on screen.
+ */
+let lineScale = 1;
+export function setLineScale(k) { lineScale = k; }
+
 export function styleCar(built, zones, C = palette()) {
   built.zones = zones; built.C = C;
   const statusOf = (z) => (z ? zones?.[z] || 'ok' : 'ok');
@@ -260,7 +280,7 @@ export function styleCar(built, zones, C = palette()) {
     e.obj.visible = !!st;
     e.bad = bad;
     if (!st) continue;
-    e.m.linewidth = st[0];
+    e.m.linewidth = st[0] * lineScale;
     e.base = st[1];
     e.m.color.set(bad ? C.status[status] || C.status.warning : C[INK[e.role]]);
   }
@@ -272,6 +292,8 @@ export function styleCar(built, zones, C = palette()) {
   }
   for (const f of built.lightFills) f.m.color.set(C[f.role]);
   for (const sk of built.skins) sk.m.uniforms.color.value.set(C[sk.role]);
+  // spec 5M: the faulty parts pulse (applyLayers), so the stage keeps drawing (at its slow rate) while any are shown
+  built.pulsing = built.lines.some((e) => e.bad && e.obj.visible) || built.fills.some((f) => f.bad);
 }
 
 /**
@@ -282,7 +304,12 @@ export function styleCar(built, zones, C = palette()) {
  */
 export function buildCar(scene, zones, C = palette()) {
   const root = scene.clone(true);
-  const built = { root, lines: [], fills: [], lightFills: [], skins: [], centers: {}, silhouettes: [], owned: [], clip: null, phase2At: 0 };
+  // the front wheels straight (spec 5F add-on 1: the sedan's are modelled steered 26.5 deg), before any line copies a
+  // part's transform; the clone owns its node transforms, the cached glTF is untouched
+  const bb0 = new THREE.Box3().setFromObject(root);
+  straightenFront(root, sideOfBox(bb0.min.toArray(), bb0.max.toArray()));
+  const built = { root, lines: [], fills: [], lightFills: [], skins: [], centers: {}, silhouettes: [], owned: [], clip: null, phase2At: 0,
+    frontLamps: [] };
   const box = new THREE.Box3();
   const extra = [];
   const shell = [];
@@ -326,18 +353,19 @@ export function buildCar(scene, zones, C = palette()) {
       return;
     }
     if (mat === 'Zone') {
-      o.material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.08, depthWrite: false, depthTest: false });
+      o.material = patchXray(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.08, depthWrite: false, depthTest: false }));
       built.owned.push(o.material);
       built.fills.push({ mesh: o, m: o.material, zone });
       edgeJobs.push({ o, angle: 25, role: 'zone', zone });
     } else if (mat === 'Tyre') {
       tyres.push([o, zone]);
-      o.material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.16, depthWrite: false, depthTest: false });
+      o.material = patchXray(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.16, depthWrite: false, depthTest: false }));
       built.owned.push(o.material);
       built.fills.push({ mesh: o, m: o.material, zone });
     } else if (mat === 'LightFront' || mat === 'LightRear') {
+      if (mat === 'LightFront') lampVertices(o, built.frontLamps);   // (spec 5F: the intro's lamp glows)
       const role = mat === 'LightFront' ? 'lightFront' : 'lightRear';
-      o.material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.18, depthWrite: false });
+      o.material = patchXray(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.18, depthWrite: false }));
       built.owned.push(o.material);
       built.lightFills.push({ m: o.material, role, base: 0.18 });
       edgeJobs.push({ o, angle: 30, role, zone: null });
@@ -424,11 +452,25 @@ export function geometryOf(built) {
     fwd, side, engine: [e.x, e.y, e.z], zones, centerY: 0.7,
     radius: Math.max(1.5, 0.5 * Math.hypot(size.x, size.y, size.z)),
     box: { min: bb.min.toArray(), max: bb.max.toArray() },
+    lamps: lampPair(built.frontLamps, centre.toArray(), size.toArray(), fwd, side),
   };
+}
+
+/** A LightFront mesh's vertices in the car's coordinates (at most ~400 of them), onto `out` (flat xyz). */
+function lampVertices(o, out) {
+  const pos = o.geometry?.attributes?.position;
+  if (!pos) return;
+  const v = new THREE.Vector3();
+  const step = Math.max(1, Math.floor(pos.count / 400));
+  for (let i = 0; i < pos.count; i += step) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+    out.push(v.x, v.y, v.z);
+  }
 }
 
 /** Clip every material of the built car to these planes (null: none). Used by the launch intro's scan. */
 export function clipCar(built, planes) {
+  if (!planes && !built.clip) return;                  // nothing to undo: no material is touched (no program re-resolved)
   built.clip = planes;
   for (const m of built.owned) {
     if (!m.isMaterial) continue;
@@ -444,41 +486,123 @@ export function disposeCar(built) {
   for (const x of built.owned) x.dispose?.();
 }
 
-/** The dotted floor and a soft contact shadow, drawn before the shell so they show through the x-ray. */
-export function makeFloor(C = palette()) {
+/**
+ * The floor under the car, drawn before the shell so it shows through the x-ray (5I). Part of the 3-D scene, so it moves with the
+ * camera. Everything is drawn in car lengths (1 = the car's length) inside `fit`, which `fit(length)` scales to the paired car:
+ *   a faint perspective grid   1 px lines, 5 % at the car, fading to nothing by 1.5 car lengths out
+ *   a floor pool               a soft elliptical pool under the car, low opacity, tinted by the car's health (`mood`): neutral
+ *                              when healthy, amber on a warning, red on critical, easing over about 600 ms. In the dark theme
+ *                              it is light (a glow on the floor); in the light theme it is a soft shadow, same tints.
+ *   the contact shadow         the tight dark pool the car stands in (unchanged)
+ * Health colour lives here and on status elements only, never as page decoration.
+ */
+export const FLOOR_MOODS = {
+  dark: { ok: { colour: 'ink', strength: 0.12 }, warning: { colour: 'warning', strength: 0.5 }, critical: { colour: 'critical', strength: 0.5 } },
+  light: { ok: { colour: 'ink', strength: 0.16 }, warning: { colour: 'warning', strength: 0.3 }, critical: { colour: 'critical', strength: 0.34 } },
+};
+export const GRID = { alpha: 0.05, reach: 1.5, cell: 0.1, seg: 0.05 };   // peak alpha, car lengths to nothing, cell size and line segment length
+export const MOOD_MS = 600;
+
+export function makeFloor(C = palette(), theme = 'dark') {
   const group = new THREE.Group();
+  const fit = new THREE.Group();
+  group.add(fit);
+  const moods = FLOOR_MOODS[theme === 'light' ? 'light' : 'dark'];
+  const colours = { ink: new THREE.Color(C.ink || '#EEEAE3'), warning: new THREE.Color(C.status.warning || '#E9B35A'), critical: new THREE.Color(C.status.critical || '#FF6A3D') };
+
+  // ---- the grid: lines along x and z, cut into short segments so each end can carry its own fade
+  const R = GRID.reach, pos = [], col = [];
   const ink = new THREE.Color(C.part || '#a5afbc');
-  const pos = [], col = [], R = 4.6, step = 0.16;
-  for (let x = -R; x <= R + 1e-6; x += step) for (let z = -R; z <= R + 1e-6; z += step) {
-    const r = Math.hypot(x / 1.25, z) / (R / 1.25);
-    if (r >= 1) continue;
-    pos.push(x, 0.002, z);
-    col.push(ink.r, ink.g, ink.b, 0.42 * Math.pow(1 - r, 1.7));
+  const fade = (x, z) => Math.pow(Math.max(0, 1 - Math.hypot(x, z) / R), 1.4);
+  const seg = (x0, z0, x1, z1) => {
+    pos.push(x0, 0.002, z0, x1, 0.002, z1);
+    col.push(ink.r, ink.g, ink.b, GRID.alpha * fade(x0, z0), ink.r, ink.g, ink.b, GRID.alpha * fade(x1, z1));
+  };
+  const n = Math.round(R / GRID.cell);
+  for (let i = -n; i <= n; i++) {
+    const t = i * GRID.cell;
+    for (let j = -Math.round(R / GRID.seg); j < Math.round(R / GRID.seg); j++) {
+      const a = j * GRID.seg, b = a + GRID.seg;
+      if (Math.min(fade(a, t), fade(b, t)) <= 0 && Math.hypot(a, t) > R && Math.hypot(b, t) > R) continue;
+      seg(a, t, b, t);      // along x
+      seg(t, a, t, b);      // along z
+    }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-  const dotsMat = new THREE.PointsMaterial({ vertexColors: true, transparent: true, size: 0.026, sizeAttenuation: true, depthWrite: false, fog: false });
-  const dots = new THREE.Points(g, dotsMat);
-  dots.renderOrder = -2;
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const x = c.getContext('2d');
-  const grad = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(0,0,0,0.55)');
-  grad.addColorStop(0.55, 'rgba(0,0,0,0.22)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  x.fillStyle = grad;
-  x.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c);
-  const shadowMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false });
+  const gg = new THREE.BufferGeometry();
+  gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  gg.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  const gridMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false });
+  const grid = new THREE.LineSegments(gg, gridMat);
+  grid.renderOrder = -2;
+
+  // ---- the pool and the contact shadow: soft radial textures on the floor
+  const radial = (stops) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    stops.forEach(([o, a]) => g.addColorStop(o, a));
+    x.fillStyle = g;
+    x.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  };
+  const poolTex = radial([[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,0.62)'], [0.7, 'rgba(255,255,255,0.18)'], [1, 'rgba(255,255,255,0)']]);
+  const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, color: colours.ink, transparent: true, opacity: 0, depthWrite: false, fog: false,
+    blending: theme === 'light' ? THREE.NormalBlending : THREE.AdditiveBlending });
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), poolMat);
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.y = 0.0015;
+  pool.scale.set(1.4, 0.8, 1);                  // about the car's footprint and a little more, so it is seen under the car, not past it
+  pool.renderOrder = -3;
+
+  const shadowTex = radial([[0, 'rgba(0,0,0,0.55)'], [0.55, 'rgba(0,0,0,0.22)'], [1, 'rgba(0,0,0,0)']]);
+  const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, fog: false });
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shadowMat);
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.001;
-  shadow.scale.set(5.6, 2.9, 1);
+  shadow.scale.set(1.22, 0.63, 1);
   shadow.renderOrder = -3;
-  group.add(shadow, dots);
-  const set = (o) => { dotsMat.opacity = o; shadowMat.opacity = o; group.visible = o > 0.002; };
-  const dispose = () => { g.dispose(); dotsMat.dispose(); tex.dispose(); shadowMat.dispose(); shadow.geometry.dispose(); };
-  return { group, set, dispose };
+  fit.add(pool, shadow, grid);
+
+  // ---- state: the overall level (the stage's fade), and the pool's tint and strength, eased toward the mood
+  let level = 0, current = null, target = null;
+  const tint = new THREE.Color();
+  const apply = () => {
+    if (current) { tint.copy(current.colour); poolMat.color.copy(tint); }
+    poolMat.opacity = level * (current?.strength ?? 0);
+    gridMat.opacity = level;
+    shadowMat.opacity = level;
+    group.visible = level > 0.002;
+  };
+  const of = (m) => { const d = moods[m] ?? moods.ok; return { colour: colours[d.colour], strength: d.strength }; };
+  return {
+    group,
+    /** The overall level 0..1 (the stage's own fade in and out). */
+    set(o) { level = o; apply(); },
+    /** The car's health: 'ok' | 'warning' | 'critical'. The first call sets it at once; later ones ease over MOOD_MS. */
+    mood(m) {
+      const t = of(m);
+      if (!current) { current = { colour: t.colour.clone(), strength: t.strength }; target = t; apply(); return; }
+      if (target && target.colour === t.colour && target.strength === t.strength) return;
+      target = t;
+    },
+    /** Advance the easing by dt seconds; true while it is still moving (the stage keeps rendering). */
+    tick(dt) {
+      if (!current || !target) return false;
+      const k = 1 - Math.exp(-dt / (MOOD_MS / 1000 / 3));        // ~95 % there after MOOD_MS
+      const dS = target.strength - current.strength;
+      const moving = Math.abs(dS) > 0.0015 || Math.abs(current.colour.r - target.colour.r) + Math.abs(current.colour.g - target.colour.g) + Math.abs(current.colour.b - target.colour.b) > 0.006;
+      if (!moving) { current.colour.copy(target.colour); current.strength = target.strength; apply(); return false; }
+      current.colour.lerp(target.colour, k);
+      current.strength += dS * k;
+      apply();
+      return true;
+    },
+    /** Scale the floor to the paired car: its length in the scene's units. */
+    fitTo(length) { fit.scale.setScalar(Math.max(1, length)); },
+    dispose() { gg.dispose(); gridMat.dispose(); poolTex.dispose(); poolMat.dispose(); shadowTex.dispose(); shadowMat.dispose(); pool.geometry.dispose(); shadow.geometry.dispose(); },
+  };
 }
+
+/** The car's length on the ground (the longer of its two horizontal sides), from geometryOf(built).box. */
+export const carLength = (geo) => (geo?.box ? Math.max(geo.box.max[0] - geo.box.min[0], geo.box.max[2] - geo.box.min[2]) : 4.5);

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { featureEdges, silhouetteData } from '../src/stage/carGeometry.js';
+import { featureEdges, lampPair, silhouetteData } from '../src/stage/carGeometry.js';
 
 const arrays = (g) => ({ pos: Float32Array.from(g.attributes.position.array), index: g.index ? Uint32Array.from(g.index.array) : null });
 const segCount = (f32) => f32.length / 6;
@@ -33,4 +33,22 @@ test('silhouetteData merges shared vertices and finds every interior edge twice'
   const a = new THREE.PlaneGeometry(1, 1); const b = new THREE.PlaneGeometry(1, 1).translate(1, 0, 0);
   const two = silhouetteData([arrays(a), arrays(b)]);
   assert.equal(two.P.length / 3, 6);
+});
+
+// spec 5F: the intro's lamp glows sit on the paired model's own lamps
+const LC = [0, 0.7, 0], LS = [4.8, 1.5, 2.1], LF = [1, 0], LSD = [0, 1];
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+test('lampPair splits a lamp mesh merged across both sides into two lamps', () => {
+  const [a, b] = lampPair([2.3, 0.8, -0.7, 2.3, 0.9, -0.6, 2.3, 0.8, 0.7, 2.3, 0.9, 0.6], LC, LS, LF, LSD);
+  near(a[2], -0.65); near(b[2], 0.65); near(a[0], 2.3);
+});
+test('lampPair counts a lamp strip running the whole car only at the front', () => {
+  const pts = [];
+  for (let x = -2.3; x <= 2.3; x += 0.1) pts.push(x, 0.9, 0.8, x, 0.9, -0.8);
+  const [a, b] = lampPair(pts, LC, LS, LF, LSD);
+  assert.ok(a[0] > 0.7 * 2.4 && b[0] > 0.7 * 2.4);
+});
+test('lampPair leaves a side without lamps empty (no guess)', () => {
+  assert.equal(lampPair([2.3, 0.8, 0.7], LC, LS, LF, LSD)[0], null);
+  assert.deepEqual(lampPair([], LC, LS, LF, LSD), [null, null]);
 });

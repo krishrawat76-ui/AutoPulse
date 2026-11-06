@@ -10,7 +10,7 @@
   --rp-line-2: rgba(255, 255, 255, 0.16);
   --rp-ink: #f4f1ec;
   --rp-ink-2: #c3c2b7;
-  --rp-muted: #8a8781;
+  --rp-muted: #9b978f;          /* 5K a11y: 4.5:1 on the amber-tinted tiles too (was #8a8781) */
   --rp-line-ink: #a8a59d;
   --rp-band: rgba(12, 163, 12, 0.13);
   --rp-zone: rgba(255, 255, 255, 0.05);
@@ -28,11 +28,11 @@
   --rp-line-2: rgba(20, 18, 15, 0.22);
   --rp-ink: #1b1916;
   --rp-ink-2: #4a4741;
-  --rp-muted: #7b776f;
+  --rp-muted: #6d6962;          /* 5K a11y: 4.5:1 on the white sheet and the cards (was #7b776f, 4.45:1) */
   --rp-line-ink: #5d5a54;
   --rp-band: rgba(12, 140, 12, 0.12);
   --rp-zone: rgba(20, 18, 15, 0.04);
-  --warning: #c98a00;
+  --warning: #8f5e06;           /* 5K a11y: the app's light amber, 4.5:1 on the cream tiles (was #c98a00, 2.6:1) */
   --info: #6b6862;
 }
 body.rp-open { overflow: hidden; }
@@ -46,10 +46,10 @@ body.rp-open { overflow: hidden; }
   padding: 12px 24px; background: rgba(11, 10, 9, 0.88); backdrop-filter: blur(8px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08); color: #f4f1ec;
 }
-.rp-toolbar .btn { color: #f4f1ec; }
-.rp-toolbar .btn.primary { color: #1a0f08; }
+.rp-toolbar .btn { color: #f4f1ec; background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.18); }   /* the toolbar is always dark */
+.rp-toolbar .btn.primary { color: #1a0f08; background: #ff6a3d; border-color: #ff6a3d; }
 .rp-toolbar .btn:disabled { opacity: .5; cursor: default; }
-.rp-toolbar-title { font: 500 11px var(--mono); letter-spacing: .26em; text-transform: uppercase; color: #8a8781; }
+.rp-toolbar-title { font: 500 11px var(--mono); letter-spacing: .26em; text-transform: uppercase; color: #a29e97; }
 .rp-wait { padding: 80px; text-align: center; color: var(--rp-muted); font: 500 12px var(--mono); letter-spacing: .2em; text-transform: uppercase; }
 
 /* ---------- sheet ---------- */

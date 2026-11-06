@@ -30,6 +30,7 @@ AutoPulse extracts signatures from engine vibration and OBD-II telemetry, recogn
 | **The car** | Double-click [`run.bat`](run.bat) → choose **1 Vehicle** |
 | **The screen** | Double-click [`run.bat`](run.bat) → choose **2 Dashboard** → **Vehicle link** → pick the car → enter its code |
 | **One laptop (demo)** | Double-click [`run.bat`](run.bat) → choose **3 Both** (already paired) |
+| **Showing it (macOS)** | `./run.command demo`: the fast production build, vehicle and dashboard on this laptop, one port: **http://localhost:8000/dashboard** |
 
 The launcher installs only what that role needs, and only when it changed: the vehicle skips PyTorch and the models entirely. It then starts the right services and opens:
 
@@ -38,6 +39,10 @@ The launcher installs only what that role needs, and only when it changed: the v
 The TorqueTwin landing page is at **http://localhost:5173/**; its *Launch dashboard* button opens the dashboard.
 
 The vehicle window prints its **address** and a 4-digit **pairing code**. Both laptops must be on the same network. The first time, Windows asks whether Python may use the network: allow it on **private** networks. **Ctrl+C** stops everything.
+
+**Demo mode (dev server only).** With role 3 running, `http://localhost:5173/dashboard?demo=1` adds a *Run demo* bar that plays a scripted
+90-second story through the vehicle node's control endpoints: healthy, knock injected, alarm, acknowledged, puncture, repair all. It
+has a step indicator, Pause and Reset (`src/demo/`). Without the flag, or in a production build, it does not exist.
 
 <details>
 <summary><strong>Manual run</strong> (developers)</summary>
@@ -206,6 +211,7 @@ Same models and data as the single-laptop app. Real-data rows are the numbers th
 | Path | What it is |
 |------|------------|
 | `run.bat` | Role-aware launcher: 1 Vehicle · 2 Dashboard · 3 Both |
+| `run.command` | The same on macOS / Linux, plus `demo`: the production build on one port (8000) |
 | `vehicle/node.py` | Vehicle node: drives the car, streams sensors, beacon, pairing, breakdown API |
 | `autopulse/livecar.py` | The car, one second at a time, with faults injected live |
 | `autopulse/wire.py` | The wire format (encode on the vehicle, decode on the dashboard) |

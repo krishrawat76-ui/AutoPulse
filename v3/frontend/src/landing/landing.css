@@ -137,6 +137,10 @@ html.is-loading { overflow: hidden; }
 }
 .tt-btn:hover::before, .tt-btn:focus-visible::before { transform: translateY(0); }
 .tt-btn--primary { background: var(--accent); border-color: var(--accent); color: var(--bg-0); }
+/* release-final: "Launch dashboard" is refracting liquid glass on Chromium (landing/glass.ts); the accent stays, a touch clear */
+.tt-btn--primary.g-refract[data-lg-refract] { background-color: color-mix(in srgb, var(--accent) 86%, transparent);
+  background-image: var(--lg-rim, none); background-size: 100% 100%; background-repeat: no-repeat;
+  -webkit-backdrop-filter: blur(6px) saturate(150%); backdrop-filter: var(--lg-filter) blur(6px) saturate(150%); }
 .tt-btn--primary::before { background: var(--text); }
 .tt-btn--primary:hover { border-color: var(--text); }
 .tt-btn--ghost { border-color: transparent; padding: 0 4px; height: auto; }
@@ -486,3 +490,6 @@ html.tt-exiting--reduced .tt-canvas { transition-duration: .3s; }
   box-shadow: 0 0 12px 4px rgba(255, 240, 214, .8), 0 0 60px 18px rgba(255, 236, 206, .25); transition: opacity .1s linear; }
 .tt-exit-dots.on i { opacity: 1; }
 html.tt-exiting--css .tt-exit-dots i { transition-duration: .25s; }
+
+/* spec 5M step 4: while the landing rests (30 s without input, Experience.ts), its looping hints rest too */
+html.tt-idle .tt-index__list button.on .tt-index__label::after, html.tt-idle .tt-cardhint span { animation-play-state: paused; }

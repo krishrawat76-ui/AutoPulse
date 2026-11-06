@@ -21,7 +21,11 @@ export const easeInCubic = (t) => t * t * t;
 export const easeOutCubic = (t) => 1 - (1 - t) ** 3;
 const E = easeInOutCubic;
 
-export const SPIN = 0.11;               // rad/s, Cockpit turntable
+export const SPIN = 0.08;               // rad/s, Cockpit turntable (5M: slower than v4's 0.11)
+/** Spec 5M: the idle motion (turntable, inspect spin, the dive's sway) eases to a stop after this long without input
+ *  (ms), and starts again on any input; while it's stopped the stage draws nothing. */
+export const IDLE_STOP = 30000;
+const MOTION_TAU = 0.8;                 // s: how quickly the idle motion eases out (and back in)
 export const REF = { H: 900 };          // design reference viewport height
 // Fit: the car's bounding sphere spans this share of the slot (width, height), whichever is tighter.
 export const FIT = { kw: 0.8, kh: 1.28 };
@@ -210,11 +214,24 @@ export class Director {
     this.restT = 0;             // time spent resting in the current shot (dive sway)
     this.restAz = 0;
     this.user = false;          // Health check: the user is dragging (OrbitControls drive the camera)
+    this.motion = 1;            // 5M: the idle motion's speed, 0..1 (1 while the user is around, eases to 0)
+    this.lastInput = null;      // 5M: the last input (ms); null until the first update, which counts as one
+    this.hold = false;          // 5M: nobody's looking (tab hidden, window blurred, the car scrolled away): stop now
   }
 
-  /** True while something moves or the car is visible: the stage keeps rendering. */
+  /** 5M: the user did something (pointer, key, wheel, scroll): the idle motion runs again for IDLE_STOP. */
+  poke(now) { this.lastInput = now; }
+
+  /** 5M: the idle motion is still running (or easing out). */
+  get idleMoving() {
+    const idle = this.spec.shot === 'turntable' || this.spec.shot === 'inspect' || this.spec.shot === 'engine-dive';
+    return idle && !this.user && this.motion > 0.001;
+  }
+
+  /** True while something moves on screen: a transition, or the visible car's idle motion. A car that stands still is
+   *  not active (5M: the stage then draws on demand only; before, any visible car kept it rendering every frame). */
   get active() {
-    return !!this.anim || (this.state && this.state.opacity > 0.001);
+    return !!this.anim || (!!this.state && this.state.opacity > 0.001 && this.idleMoving);
   }
 
   /**
@@ -280,14 +297,21 @@ export class Director {
       }
       return this.state;
     }
-    // at rest: idle motion, and keep following the slot (resize, banner) without a tween
+    // at rest: idle motion, and keep following the slot (resize) without a tween
     if (this.user || this.spec.shot === 'away') return this.state;   // away: hold still, invisible, paused
     const pose = poseFor(this.spec, ctx, this.state);
     const s = this.state;
     s.sx = pose.sx; s.sy = pose.sy; s.dist = pose.dist; s.opacity = pose.opacity;
     s.tx = pose.tx; s.ty = pose.ty; s.tz = pose.tz; s.xray = pose.xray; s.el = pose.el; s.fov = pose.fov;
-    this.restT += dt;
-    if (this.spec.shot === 'turntable' || this.spec.shot === 'inspect') s.az += SPIN * dt;
+    // 5M: the idle motion eases to a stop IDLE_STOP after the last input (or at once when nobody's looking) and eases
+    // back in on input; its clock slows with it, so the dive's sway freezes where it is instead of jumping
+    if (this.lastInput == null) this.lastInput = now;
+    const want = !this.hold && now - this.lastInput < IDLE_STOP ? 1 : 0;
+    this.motion += (want - this.motion) * (1 - Math.exp(-dt / MOTION_TAU));
+    if (Math.abs(want - this.motion) < 0.01) this.motion = want;      // 1 % of the spin is invisible: stop (~3.7 s of ease)
+    const step = dt * this.motion;
+    this.restT += step;
+    if (this.spec.shot === 'turntable' || this.spec.shot === 'inspect') s.az += SPIN * step;
     else if (this.spec.shot === 'engine-dive') {
       s.az = this.restAz + 0.16 * Math.sin(0.5 * this.restT);
       s.el = 0.6 + 0.04 * Math.sin(0.37 * this.restT);

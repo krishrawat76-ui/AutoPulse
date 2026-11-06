@@ -8,6 +8,7 @@
 // This module holds no three.js: the WebGL side (StageCanvas.jsx) is a lazy chunk, so panels paint first.
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { DEBUG } from '../lib/debugFlags.js';
 
 const StageCtx = createContext(null);
 const PageCtx = createContext(true);
@@ -50,10 +51,14 @@ function createStore() {
 /**
  * Wraps the shell. type: the paired car type (null before one is known); zones: the zone statuses the
  * pages already compute (after the severity ladder); theme: re-styles the linework; backdrop: drawn behind the canvas;
- * hint: the last paired car type (localStorage), downloaded before the live link says which car this is.
+ * hint: the last paired car type (localStorage), downloaded before the live link says which car this is;
+ * mood: the car's health, 'ok' | 'warning' | 'critical', which tints the floor pool under the car (the only place health colour
+ * is used as light; everywhere else it marks a status element).
  */
-export function CarStageProvider({ type, hint = null, zones, theme, backdrop = null, children }) {
+export function CarStageProvider({ type, hint = null, zones, theme, mood = 'ok', backdrop = null, children }) {
   const store = useMemo(createStore, []);
+  store.mood = mood;                      // read every frame by the canvas (no React state per frame)
+  useEffect(() => { store.wake(); }, [store, mood]);   // the pool eases to the new tint
   const zonesKey = JSON.stringify(zones ?? {});
   useEffect(() => {
     if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) window.__stage = store;
@@ -61,9 +66,11 @@ export function CarStageProvider({ type, hint = null, zones, theme, backdrop = n
   return (
     <StageCtx.Provider value={store}>
       {backdrop}
-      <Suspense fallback={null}>
-        <StageCanvas store={store} type={type} hint={hint} zonesKey={zonesKey} theme={theme} />
-      </Suspense>
+      {!DEBUG.nostage && (
+        <Suspense fallback={null}>
+          <StageCanvas store={store} type={type} hint={hint} zonesKey={zonesKey} theme={theme} />
+        </Suspense>
+      )}
       {children}
     </StageCtx.Provider>
   );

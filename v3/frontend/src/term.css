@@ -1,0 +1,53 @@
+/* Spec 5B B3: hover cards. The trigger is the label itself with a quiet dotted underline; the card is solid glass
+   (the 5B Part A recipe, without backdrop-filter, because a fixed card can sit over the live car anywhere). */
+.term { all: unset; cursor: help; color: inherit; font: inherit; letter-spacing: inherit;
+  text-decoration: underline dotted var(--rule-strong) 1px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
+.term:hover { text-decoration-color: var(--text-dim); }
+.term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+/* the solid-glass surface, in every browser: the rim, sheen and grain of html.glass-solid's cards, with a denser
+   tint (--tip-solid) so the text under a hover card or chart tooltip never shows through */
+.solid-glass { background-color: var(--tip-solid, var(--glass-solid)); background-image: var(--glass-sheen), var(--glass-noise);
+  border: 1px solid var(--edge); box-shadow: var(--glass-rim), 0 18px 40px -22px var(--drop); }
+
+.term-card { position: fixed; z-index: 60; max-width: 300px; padding: 10px 12px; border-radius: 14px; display: flex; flex-direction: column;
+  gap: 2px; font: 400 13.5px/1.5 var(--sans); letter-spacing: -.005em; color: var(--text-1); text-transform: none; text-align: left;
+  white-space: normal; pointer-events: auto; opacity: 0; transform: translateY(4px); transition: opacity .12s ease, transform .12s ease; }
+.term-card.up { transform: translateY(-4px); }
+.term-card.on { opacity: 1; transform: none; }
+.term-card b { font-weight: 500; color: var(--text-max); }
+.term-card .term-more { all: unset; cursor: pointer; align-self: flex-start; margin-top: 4px; font: 500 12.5px var(--sans); color: var(--text-dim); }
+.term-card .term-more:hover { color: var(--text-max); }
+.term-card .term-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) { .term-card, .term-card.up { transition: none; transform: none; } }
+
+/* the details drawer's sections (one per card) */
+.lab-drawer .details-h { margin: 0; font: 600 14px var(--sans); color: var(--text-max); }
+.lab-drawer .details-term { display: flex; flex-direction: column; gap: 2px; scroll-margin-top: 8px; }
+.lab-drawer .details-term b { font: 500 13.5px var(--sans); color: var(--text-1); }
+.lab-drawer .details-sub { display: flex; flex-direction: column; gap: 8px; }
+.lab-drawer .details-sub h4 { margin: 0; font: 500 12.5px var(--sans); color: var(--text-dim); }
+.lab-drawer .details-on b, .lab-drawer section.details-on > .details-h { color: var(--accent); }
+.details-link { color: var(--text-dim); font: 500 12.5px var(--sans); white-space: nowrap; }
+.details-link:hover { color: var(--text-max); }
+
+/* chart hover (spec 5B Part D): a hairline crosshair, a dot per series, and a solid-glass tooltip */
+.chart-hover { outline: none; border-radius: 6px; }
+.chart-hover:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ch-cross { stroke: var(--rule-strong); stroke-width: 1; pointer-events: none; }
+.ch-dot { stroke: var(--bg-0); stroke-width: 1.5; pointer-events: none; }
+.ch-line { transition: opacity .12s ease; }
+.chart-tip { position: absolute; z-index: 5; pointer-events: none; min-width: 120px; max-width: 280px; padding: 8px 10px; border-radius: 10px;
+  font: 400 12.5px/1.45 var(--sans); color: var(--text-1); }
+.chart-tip[hidden] { display: none; }
+.chart-tip .tx { font-weight: 500; color: var(--text-dim); margin-bottom: 2px; }
+.chart svg text.ch-cat { font-family: var(--sans); }   /* category names are words; ticks stay mono */
+.chart-tip .tr { display: flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--text-dim); }
+.chart-tip .tr.hot { color: var(--text-1); }
+.chart-tip .tr b { margin-left: auto; padding-left: 10px; font-weight: 500; color: var(--text-max); }
+.chart-tip .tn { margin-top: 2px; color: var(--text-1); }
+@media (prefers-reduced-motion: reduce) { .ch-line { transition: none; } }
+.spark .spark-cross { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -.5px; background: var(--rule-strong); pointer-events: none; }
+.spark .spark-dot { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; border: 1.5px solid var(--bg-0);
+  pointer-events: none; }
+.spark .chart-tip { white-space: nowrap; min-width: 0; }

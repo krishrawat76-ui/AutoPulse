@@ -74,12 +74,12 @@ export function sectorDev(dev) {
  * the four firings look alike.
  */
 export function describeCycle(fold, dev, base) {
-  if (!fold.ok) return { text: sentence(`Can't align this second: ${fold.reason}`) };
+  if (!fold.ok) return { text: sentence(`Can't align this second: ${fold.reason}`), short: 'Can\'t align this second.' };
   const sd = sectorDev(dev);
   const weak = sd.indexOf(Math.min(...sd));
   const others = sd.filter((_, i) => i !== weak).reduce((a, b) => a + b, 0) / 3;
   if (sd[weak] < others - 10) {
-    return { text: `F${weak + 1} slows the crank by ${Math.round(others - sd[weak])} rpm more than the other three firings, once per cycle.`, weak };
+    return { text: `F${weak + 1} slows the crank by ${Math.round(others - sd[weak])} rpm more than the other three firings, once per cycle.`, short: `F${weak + 1} slows the crank, once per cycle.`, weak };
   }
   if (base?.mean) {
     const upper = (b) => base.mean[b] + 2 * base.std[b];
@@ -93,7 +93,7 @@ export function describeCycle(fold, dev, base) {
       while (hi < PER - 1 && avg[hi + 1] > 3) hi++;
       const peak = [0, 1, 2, 3].map((s) => s * PER + top).reduce((a, i) => (fold.db[i] > fold.db[a] ? i : a));
       const span = lo === hi ? `at ~${Math.round((top + 0.5) * BIN)}°` : `from ~${lo * BIN}° to ~${(hi + 1) * BIN}°`;
-      return { text: `Energy above normal ${span} after every firing, by ${avg[top].toFixed(1)} dB on average over the four.`, peak };
+      return { text: `Energy above normal ${span} after every firing, by ${avg[top].toFixed(1)} dB on average over the four.`, short: `Above normal ${span} after every firing.`, peak };
     }
     // otherwise, one firing on its own
     let bi = 0, bx = -Infinity;
@@ -102,10 +102,14 @@ export function describeCycle(fold, dev, base) {
       if (x > bx) { bx = x; bi = i; }
     }
     if (bx > 3) {
-      return { text: `F${Math.floor(bi / PER) + 1} alone rises ${bx.toFixed(1)} dB above normal at ~${Math.round(((bi % PER) + 0.5) * BIN)}° after its firing.`, peak: bi };
+      return { text: `F${Math.floor(bi / PER) + 1} alone rises ${bx.toFixed(1)} dB above normal at ~${Math.round(((bi % PER) + 0.5) * BIN)}° after its firing.`, short: `Only F${Math.floor(bi / PER) + 1} rises above normal.`, peak: bi };
     }
-    return { text: 'All four firings sit inside this car\'s normal.' };
+    return { text: 'All four firings sit inside this car\'s normal.', short: 'All four firings inside normal.' };
   }
   const e = [0, 1, 2, 3].map((s) => Math.max(...fold.db.slice(s * PER, (s + 1) * PER)));
-  return { text: Math.max(...e) - Math.min(...e) < 3 ? 'The four firings look alike (within 3 dB).' : `F${e.indexOf(Math.min(...e)) + 1} is the weakest impulse this second.` };
+  const alike = Math.max(...e) - Math.min(...e) < 3;
+  return {
+    text: alike ? 'The four firings look alike (within 3 dB).' : `F${e.indexOf(Math.min(...e)) + 1} is the weakest impulse this second.`,
+    short: alike ? 'Four firings alike.' : `F${e.indexOf(Math.min(...e)) + 1} weakest this second.`,
+  };
 }

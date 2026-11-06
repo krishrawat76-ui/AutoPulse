@@ -1,0 +1,106 @@
+{
+ "summary": {
+  "runs": 10,
+  "afterFirstReplay": {
+   "run": 1,
+   "geometries": 90,
+   "textures": 2,
+   "programs": 27,
+   "heapMB": 63
+  },
+  "afterLast": {
+   "run": 10,
+   "geometries": 104,
+   "textures": 2,
+   "programs": 27,
+   "heapMB": 112.9
+  },
+  "growth": {
+   "geometries": 14,
+   "textures": 0,
+   "programs": 0,
+   "heapMB": 49.9
+  },
+  "errors": 0
+ },
+ "rows": [
+  {
+   "run": 0,
+   "geometries": 90,
+   "textures": 2,
+   "programs": 27,
+   "heapMB": 56
+  },
+  {
+   "run": 1,
+   "geometries": 90,
+   "textures": 2,
+   "programs": 27,
+   "heapMB": 63
+  },
+  {
+   "run": 2,
+   "geometries": 90,
+   "textures": 2,
+   "programs": 27,
+   "heapMB": 68.9
+  },
+  {
+   "run": 3,
+   "geometries": 90,
+   "textures": 2,
+   "programs": 27,
+   "heapMB": 74.4
+  },
+  {
+   "run": 4,
+   "geometries": 90,
+   "textures": 2,
+   "programs": 27,
+   "heapMB": 78.8
+  },
+  {
+   "run": 5,
+   "geometries": 104,
+   "textures": 2,
+   "programs": 27,
+   "heapMB": 84.8
+  },
+  {
+   "run": 6,
+   "geometries": 104,
+   "textures": 2,
+   "programs": 27,
+   "heapMB": 90.6
+  },
+  {
+   "run": 7,
+   "geometries": 104,
+   "textures": 2,
+   "programs": 27,
+   "heapMB": 96.5
+  },
+  {
+   "run": 8,
+   "geometries": 104,
+   "textures": 2,
+   "programs": 27,
+   "heapMB": 102.4
+  },
+  {
+   "run": 9,
+   "geometries": 104,
+   "textures": 2,
+   "programs": 27,
+   "heapMB": 107.1
+  },
+  {
+   "run": 10,
+   "geometries": 104,
+   "textures": 2,
+   "programs": 27,
+   "heapMB": 112.9
+  }
+ ],
+ "errors": []
+}

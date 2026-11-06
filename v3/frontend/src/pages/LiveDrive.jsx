@@ -3,12 +3,14 @@
 // No gear readout: the frame carries no gear, and the dashboard does not invent one.
 import { useRef, useState } from 'react';
 import { useNavTarget } from '../assistant/nav.js';
+import { useReportView } from '../assistant/where.js';
 import { CircleCheck } from 'lucide-react';
 import LineChart from '../components/charts/LineChart.jsx';
 import { useSize } from '../components/charts/useWidth.js';
-import { AlertCard, Tabs, UnsureBanner } from '../components/ui.jsx';
+import { AlertCard, UnsureBanner } from '../components/ui.jsx';
 import { series, useLive } from '../live.jsx';
-import { plainAlert, plainAlerts } from '../copy/ladder.js';
+import { plainAlerts } from '../copy/ladder.js';
+import { GlassTabs } from '../components/glass/Glass.jsx';
 
 const VIEWS = {
   coolant: { name: 'Coolant', series: [['coolant_c', 'Coolant temperature (°C)', 'var(--s1)']], hlines: [{ y: 112, label: 'Critical 112 °C' }], fmt: (v) => v.toFixed(0) },
@@ -28,6 +30,7 @@ export default function LiveDrive() {
   const [view, setView] = useState('coolant');
   const [win, setWin] = useState('300');
   useNavTarget('drive', 'tab', setView);
+  useReportView('drive', view);                // and tells Ask AutoPulse which view is open
   const body = useRef(null);
   const { h } = useSize(body);
   const { row, alerts, engine } = latest;
@@ -50,8 +53,8 @@ export default function LiveDrive() {
         <div className="ld-big"><span className="label">Speed</span><b>{fmt(row.speed_kph)}</b><small>km/h</small></div>
         <div className="ld-big"><span className="label">Engine</span><b>{fmt(row.rpm)}</b><small>rpm</small></div>
         {hint && (
+          // the alarm's name is in the notification card and the alert list: the driving tile is only the action, large
           <div className="ld-hint" style={{ '--c': hintTone }}>
-            <span className="label">{plainAlert(worst).title}</span>
             <b>{hint}</b>
           </div>
         )}
@@ -66,9 +69,9 @@ export default function LiveDrive() {
 
       <section className="ld-chart glass tl" style={{ '--i': 1 }} data-spot="drive-chart">
         <div className="row" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
-          <Tabs value={view} onChange={setView} items={Object.entries(VIEWS).map(([k, v]) => [k, v.name])} />
+          <GlassTabs inline value={view} onChange={setView} items={Object.entries(VIEWS).map(([k, v]) => [k, v.name])} />
           <div className="spacer" />
-          <Tabs value={win} onChange={setWin} items={WINDOWS} />
+          <GlassTabs inline value={win} onChange={setWin} items={WINDOWS} />
         </div>
         <div className="chart-body" ref={body}>
           {H.length > 1 && h > 80 ? (
@@ -77,12 +80,12 @@ export default function LiveDrive() {
               series={V.series.map(([k, l, c]) => ({ id: k, label: l, color: c, x, y: series(H, k).map((y) => (y == null ? y : y * (V.scale?.[k] ?? 1))) }))} />
           ) : <div className="muted">Collecting telemetry…</div>}
         </div>
-        <div className="chart-caption">Streamed from the vehicle once a second. Dashed line: the hard limit the safety rules use.</div>
+        <div className="chart-caption">Dashed line: the hard limit the safety rules use.</div>
       </section>
 
       <section className="ld-alerts glass tl" style={{ '--i': 2 }} data-spot="drive-alerts" aria-label="Alerts and guidance">
         <div className="row">
-          <span className="label">Alerts & guidance · newest first</span>
+          <h2 className="label" style={{ margin: 0 }}>Alerts & guidance · newest first</h2>
           <div className="spacer" />
           <span className="muted num" style={{ fontSize: 12 }}>{row.ignition ? `trip ${mmss(row.t)}` : 'engine off'}</span>
         </div>

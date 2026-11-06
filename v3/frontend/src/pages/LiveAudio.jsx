@@ -10,6 +10,7 @@ import { Status } from '../components/ui.jsx';
 import { RingBuffer, level, pushBounded } from '../liveaudio/buffer.js';
 import { MicCapture } from '../liveaudio/mic.js';
 import { LiveAnalyzer, fetchLiveStatus } from '../liveaudio/analyzer.js';
+import { GButton } from '../components/glass/Glass.jsx';
 
 const HISTORY_MAX = 20;
 const BUFFER_S = 4; // rolling buffer: the analysis window plus headroom for the waveform view
@@ -27,7 +28,7 @@ const EVIDENCE_LABEL = {
   env_peak_prominence: ['Envelope peak prominence', (v) => v.toFixed(2)],
 };
 
-/** Sixth sense › Listen. `autoStart` (from "Activate sixth sense") starts the microphone once on mount. */
+/** Stethoscope › Listen. `autoStart` (from the "Stethoscope" header pill) starts the microphone once on mount. */
 export default function LiveAudio({ autoStart = false }) {
   const [status, setStatus] = useState(null);
   const [statusError, setStatusError] = useState(null);
@@ -104,7 +105,7 @@ export default function LiveAudio({ autoStart = false }) {
     await micRef.current.start();
   };
   const stop = () => micRef.current?.stop();
-  useEffect(() => {                         // "Activate sixth sense": the click that got here is the user gesture
+  useEffect(() => {                         // the "Stethoscope" pill: the click that got here is the user gesture
     if (!autoStart) return undefined;
     const t = setTimeout(() => { void start(); }, 0);   // a timer, so StrictMode's mount-unmount-mount starts it once
     return () => clearTimeout(t);
@@ -127,11 +128,11 @@ export default function LiveAudio({ autoStart = false }) {
         <div className="panel panel-pad">
           <div className="row" style={{ flexWrap: 'wrap', gap: 14 }}>
             {!active ? (
-              <button className="btn primary" onClick={start} disabled={mic.state === 'requesting'}>
+              <GButton variant="filled" onClick={start} disabled={mic.state === 'requesting'}>
                 <Mic size={16} />Listen
-              </button>
+              </GButton>
             ) : (
-              <button className="btn" onClick={stop}><MicOff size={16} />Stop microphone</button>
+              <GButton variant="glass" onClick={stop}><MicOff size={16} />Stop microphone</GButton>
             )}
             <span className={`status ${active ? 'ok' : mic.state === 'error' ? 'critical' : 'pending'}`}>
               <span className={`la-dot ${active ? 'on' : ''}`} />{MIC_WORD[mic.state]}
@@ -195,7 +196,7 @@ export default function LiveAudio({ autoStart = false }) {
 
       <div className="stack">
         <div className="panel panel-pad">
-          <div className="eyebrow">Sixth sense · diagnosis</div>
+          <div className="eyebrow">Stethoscope · diagnosis</div>
           {apiError && <div className="la-error">{apiError}</div>}
           {!latest ? <div className="la-empty" style={{ marginTop: 8 }}>{active ? 'Collecting the first window…' : 'Microphone off.'}</div> : (
             <>

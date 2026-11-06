@@ -1,0 +1,122 @@
+[
+ {
+  "car": "sedan",
+  "view": "front",
+  "wheel": "tyre_fl",
+  "centreOffPx": 0,
+  "boxOffPx": 1,
+  "apartPct": 2.4,
+  "introPx": 43164,
+  "dashPx": 28082
+ },
+ {
+  "car": "sedan",
+  "view": "front",
+  "wheel": "tyre_fr",
+  "centreOffPx": 0,
+  "boxOffPx": 1,
+  "apartPct": 8.1,
+  "introPx": 38323,
+  "dashPx": 20227
+ },
+ {
+  "car": "sedan",
+  "view": "three-quarter",
+  "wheel": "tyre_fl",
+  "centreOffPx": 0,
+  "boxOffPx": 0,
+  "apartPct": 8.9,
+  "introPx": 62080,
+  "dashPx": 34387
+ },
+ {
+  "car": "sedan",
+  "view": "three-quarter",
+  "wheel": "tyre_fr",
+  "centreOffPx": 0,
+  "boxOffPx": 0,
+  "apartPct": 2.5,
+  "introPx": 40043,
+  "dashPx": 24684
+ },
+ {
+  "car": "sedan",
+  "view": "side",
+  "wheel": "tyre_fl",
+  "centreOffPx": 0,
+  "boxOffPx": 0,
+  "apartPct": 4.8,
+  "introPx": 40653,
+  "dashPx": 24004
+ },
+ {
+  "car": "sedan",
+  "view": "side",
+  "wheel": "tyre_fr",
+  "centreOffPx": 0,
+  "boxOffPx": 0,
+  "apartPct": 5.9,
+  "introPx": 34939,
+  "dashPx": 20399
+ },
+ {
+  "car": "coupe",
+  "view": "front",
+  "wheel": "tyre_fl",
+  "centreOffPx": 0,
+  "boxOffPx": 1,
+  "apartPct": 1.2,
+  "introPx": 54475,
+  "dashPx": 38544
+ },
+ {
+  "car": "coupe",
+  "view": "front",
+  "wheel": "tyre_fr",
+  "centreOffPx": 0,
+  "boxOffPx": 1,
+  "apartPct": 2.8,
+  "introPx": 47995,
+  "dashPx": 29199
+ },
+ {
+  "car": "coupe",
+  "view": "three-quarter",
+  "wheel": "tyre_fl",
+  "centreOffPx": 0,
+  "boxOffPx": 0,
+  "apartPct": 3,
+  "introPx": 83772,
+  "dashPx": 52083
+ },
+ {
+  "car": "coupe",
+  "view": "three-quarter",
+  "wheel": "tyre_fr",
+  "centreOffPx": 0,
+  "boxOffPx": 1,
+  "apartPct": 1.6,
+  "introPx": 45631,
+  "dashPx": 29494
+ },
+ {
+  "car": "coupe",
+  "view": "side",
+  "wheel": "tyre_fl",
+  "centreOffPx": 0,
+  "boxOffPx": 1,
+  "apartPct": 2.4,
+  "introPx": 51773,
+  "dashPx": 34562
+ },
+ {
+  "car": "coupe",
+  "view": "side",
+  "wheel": "tyre_fr",
+  "centreOffPx": 0,
+  "boxOffPx": 1,
+  "apartPct": 2.7,
+  "introPx": 46991,
+  "dashPx": 31183
+ }
+]

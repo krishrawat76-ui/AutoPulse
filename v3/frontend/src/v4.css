@@ -6,46 +6,46 @@ body { font: 400 13.5px/1.5 var(--sans); background: var(--bg-0); background-ima
 .label, .eyebrow, .kpi-label { font: 500 12.5px/1.35 var(--sans); letter-spacing: 0; text-transform: none; color: var(--text-dim); }
 .eyebrow.accent { color: var(--accent); }
 .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+/* 5B C2c: one style for secondary text (captions, sub-lines, units, legends, pin labels, fault descriptions) */
+:root { --text-secondary-size: 12.5px; --text-secondary-line: 1.45; --text-secondary-color: var(--text-dim); }
+.t-secondary { font-size: var(--text-secondary-size); line-height: var(--text-secondary-line); color: var(--text-secondary-color); }
 .big-num { font: 500 40px/1 var(--sans); letter-spacing: -.035em; font-variant-numeric: tabular-nums; color: var(--text-max); }
 .headline { font: 500 clamp(40px, 3.8vw, 56px)/.96 var(--sans); letter-spacing: -.045em; color: var(--text-max); margin: 0; }
 .status, .tabs button, .btn, .link-btn, .live-tag, .ask-q, .vl-help summary, table.data th, .veh-guide b { text-transform: none; letter-spacing: 0; }
 .status { font: 500 12.5px var(--sans); }
-table.data th { font: 500 12.5px var(--sans); color: var(--text-dim); }
+table.data th, table.data th.num { font: 500 12.5px var(--sans); color: var(--text-dim); }   /* headers are words: sans (5B) */
 
 /* ---------- glass ---------- */
-.glass, .panel {
-  border-radius: 22px; background: var(--glass); border: 1px solid var(--edge);
-  box-shadow: inset 0 1px 0 var(--hi), 0 24px 48px -30px var(--drop);
-  backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%);
-}
+/* the cards' glass (radius, tint, edge, shadow, no backdrop-filter) is glass.css's: spec 5M §2 removed the copy here, which
+   glass.css overrode in every property */
 .panel:has(> .phead) { border-top: 1px solid var(--edge); }
 /* 5B Part A, --glass-mode (lib/engine.js): 'solid' glass in WebKit, where a backdrop blur over the live WebGL canvas
    re-samples the redrawing canvas (grey blobs bleeding in at the edges) and strains the GPU budget (stale or dropped
    tiles). Styled as liquid glass rather than frost: a clear tint, the light on the edges (a bright top-left rim, a
    faint bottom-right return, a soft inner glow), a specular sweep across the top, and only a trace of grain.
    Everything that can sit over the car goes solid: the page's cards and pills, the pin labels, the doorway (not
-   Health check's car panel: it is a clear window onto the car). The rail, the banner and the header pills keep their
+   Health check's car panel: it is a clear window onto the car). The rail and the header pills keep their
    blur (the car is never behind them). */
-:root { --glass-solid: rgba(20, 19, 18, .66);
+:root { --glass-solid: rgba(20, 19, 18, .66); --tip-solid: rgba(24, 22, 20, .97);
   --glass-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .025 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --glass-sheen: radial-gradient(130% 70% at 12% -10%, rgba(255, 255, 255, .07), rgba(255, 255, 255, .02) 45%, transparent 70%),
     radial-gradient(90% 60% at 100% 110%, rgba(255, 255, 255, .02), transparent 70%);
   --glass-rim: inset 1px 1px 0 rgba(255, 255, 255, .12), inset -1px -1px 0 rgba(255, 255, 255, .035), inset 0 0 22px rgba(255, 255, 255, .02); }
-:root[data-theme="light"] { --glass-solid: rgba(255, 253, 248, .66);
+:root[data-theme="light"] { --glass-solid: rgba(255, 253, 248, .66); --tip-solid: rgba(255, 253, 248, .98);
   --glass-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3  0 0 0 0 .3  0 0 0 0 .3  0 0 0 .02 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --glass-sheen: radial-gradient(130% 70% at 12% -10%, rgba(255, 255, 255, .45), rgba(255, 255, 255, .12) 45%, transparent 70%),
     radial-gradient(90% 60% at 100% 110%, rgba(255, 255, 255, .18), transparent 70%);
   --glass-rim: inset 1px 1px 0 rgba(255, 255, 255, .7), inset -1px -1px 0 rgba(255, 255, 255, .28), inset 0 0 22px rgba(255, 255, 255, .22); }
-html.glass-solid .main .glass:not(.car-panel), html.glass-solid .main .panel:not(.car-panel), html.glass-solid .main .hpill, html.glass-solid .car-chip, html.glass-solid .doorway {
-  backdrop-filter: none; -webkit-backdrop-filter: none; background-color: var(--glass-solid); background-image: var(--glass-sheen), var(--glass-noise);
-  box-shadow: var(--glass-rim), 0 24px 48px -30px var(--drop); }
+/* 5M 3c: the solid fallback's card rule (a sheen and an SVG noise on every card) is gone: re-drawn with each live update
+   it cost more GPU than the glass itself. ?glass=solid and Safari use the same glass as Chrome (glass.css), minus the
+   refraction. */
 .panel-pad { padding: 16px 18px; }
 .phead { border-bottom: 1px solid var(--line); }
 .sect-head { border-bottom: 0; }
 
 /* ---------- controls ---------- */
 .btn { height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--softEdge); background: var(--soft);
-  color: var(--text-1); font: 500 13px var(--sans); }
+  color: var(--text-1); font: 500 13.5px var(--sans); }
 .btn:hover { border-color: var(--hover-edge); color: var(--text-max); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.ghost { background: transparent; }
@@ -60,24 +60,24 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 
 /* ---------- shell: floating glass rail, a transparent bar, the page on the backdrop ---------- */
 .shell { grid-template-columns: 92px minmax(0, 1fr); grid-template-rows: var(--bar-h) auto minmax(0, 1fr); }
-.rail { grid-row: 1 / span 3; margin: 16px 12px 16px 16px; width: 64px; border-radius: 22px; border: 1px solid var(--edge);
-  background: var(--glass); box-shadow: inset 0 1px 0 var(--hi), 0 24px 48px -30px var(--drop);
-  backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); }
+.rail { grid-row: 1 / span 3; margin: 16px 12px 16px 16px; width: 64px; }   /* its glass: glass.css */
 .rail-logo { height: 58px; border-bottom: 0; }
 .rail-logo { border-radius: 12px; transition: opacity .15s ease; }   /* a link to the landing page */
 .rail-logo:hover { opacity: .8; }
 .rail-logo:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
 .rail nav { padding-top: 6px; }
-.rail nav button { height: 48px; color: var(--text-dim); }
-.rail nav button:hover { background: transparent; color: var(--text-1); }
-.rail nav button.on { color: var(--text-max); }
-.rail-pill { left: 8px; width: 46px; height: 40px; border-radius: 14px; background: var(--on); box-shadow: inset 0 0 0 1px var(--softEdge);
-  top: calc(6px + 4px + var(--k, 0) * 48px); }
+/* release-final: an icon is as bright as the share of the rail's lens over it (--lens, written by RailLens as it moves), so
+   the new one lights as the lens arrives; .on is the same before the lens has measured */
+.rail nav button { height: 48px; --rail-ico: var(--text-dim); color: color-mix(in srgb, var(--text-max) calc(var(--lens, 0) * 100%), var(--rail-ico)); }
+.rail nav button.on { --lens: 1; }
+.rail nav button:hover { background: transparent; --rail-ico: var(--text-1); }
+.rail nav[data-moving] button { transition: background var(--dur-micro); }   /* the lens drives the colour, frame by frame */
+.rail nav button:focus-visible { border-radius: 16px; }   /* the keyboard ring, rounded to sit with the lens */
 .rail nav button svg { position: relative; z-index: 1; }
 .rail nav button .tip { left: calc(100% + 14px); border-radius: 10px; font: 500 12.5px var(--sans); text-transform: none; letter-spacing: 0;
   background: var(--pop); border-color: var(--line-2); }
 .rail-foot { font: 500 10.5px var(--mono); }
-.statusbar { grid-column: 2; background: transparent; border: 0; padding: 12px 16px 0 0; gap: 12px; }
+.statusbar { grid-column: 2; background: transparent; border: 0; padding: 0 16px 4px 0; gap: 12px; }
 .statusbar .brandmark { font: 600 14px var(--sans); letter-spacing: -.01em; text-transform: none; color: var(--text-max); }
 .statusbar .crumb { margin: 0 -6px; }
 .statusbar .sep { display: none; }
@@ -85,51 +85,29 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .page-title { font: 400 14px var(--sans); color: var(--text-dim); }
 .bar-pills { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
 .hpill { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; white-space: nowrap;
-  background: var(--soft); border: 1px solid var(--softEdge); font: 500 12.5px var(--sans); color: var(--text-1);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  background: var(--soft); border: 1px solid var(--softEdge); font: 500 12.5px var(--sans); color: var(--text-1); }
 .hpill .num { font-size: 12.5px; }
 .hpill.quiet { color: var(--text-dim); background: transparent; }
 .pill-btn { background: var(--soft); border-color: var(--softEdge); }
-.banner { grid-column: 2; margin: 8px 16px 0 0; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: 16px;
-  background: color-mix(in srgb, var(--c) 12%, var(--glass)); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); }
-.banner b { font: 600 15px var(--sans); letter-spacing: -.01em; }
+.pill-btn { font-size: 12.5px; }
 .main { grid-column: 2; }
 .content, .content.fit { padding: 8px 16px 16px 0; }
 
-/* ---------- backdrop: state-tinted blobs, and the night garage in the dark theme (spec 03 §3) ---------- */
+/* ---------- backdrop: the page colour, and the night garage in the dark theme (spec 03 §3) ---------- */
+/* 5I: the three ambient colour blobs are gone (no radial colour gradients behind the cards). The page is its own colour
+   (body, --bg-0); the car's floor pool and grid are part of the 3-D stage. */
 .backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-/* 5B: soft by construction (a radial gradient, no CSS filter: big filtered layers strain WebKit's GPU budget), placed
-   in viewport units and moved with transform (compositor only), the tint fading through a registered colour */
-@property --blob { syntax: '<color>'; inherits: false; initial-value: transparent; }
-.bd-blob { position: absolute; left: 0; top: 0; border-radius: 50%; opacity: .55;
-  background: radial-gradient(closest-side, var(--blob) 0%, var(--blob) 52%, transparent 100%);
-  transform: translate(calc(var(--bx, 50vw) - 50%), calc(var(--by, 50vh) - 50%));
-  transition: transform .9s cubic-bezier(.16, 1, .3, 1), --blob 1.2s ease; }
-:root[data-theme="light"] .bd-blob { opacity: .9; }
-/* blob positions per tab: they drift with the tab (.9 s) */
-.bd-blob.b0 { --bx: 62vw; --by: 42vh; width: 640px; height: 640px; }
-.bd-blob.b1 { --bx: 22vw; --by: 78vh; width: 520px; height: 520px; }
-.bd-blob.b2 { --bx: 88vw; --by: 18vh; width: 420px; height: 420px; }
-:root[data-page="overview"] .bd-blob.b0 { --bx: 62vw; --by: 42vh; width: 640px; height: 640px; }
-:root[data-page="overview"] .bd-blob.b1 { --bx: 22vw; --by: 78vh; width: 520px; height: 520px; }
-:root[data-page="overview"] .bd-blob.b2 { --bx: 88vw; --by: 18vh; width: 420px; height: 420px; }
-:root[data-page="check"] .bd-blob.b0 { --bx: 34vw; --by: 46vh; width: 620px; height: 620px; }
-:root[data-page="check"] .bd-blob.b1 { --bx: 80vw; --by: 76vh; width: 520px; height: 520px; }
-:root[data-page="check"] .bd-blob.b2 { --bx: 70vw; --by: 12vh; width: 420px; height: 420px; }
-:root[data-page="signatures"] .bd-blob.b0 { --bx: 56vw; --by: 34vh; width: 600px; height: 600px; }
-:root[data-page="signatures"] .bd-blob.b1 { --bx: 18vw; --by: 70vh; width: 520px; height: 520px; }
-:root[data-page="signatures"] .bd-blob.b2 { --bx: 90vw; --by: 72vh; width: 440px; height: 440px; }
-:root[data-page="drive"] .bd-blob.b0 { --bx: 50vw; --by: 50vh; width: 560px; height: 560px; }
-:root[data-page="drive"] .bd-blob.b1 { --bx: 12vw; --by: 20vh; width: 460px; height: 460px; }
-:root[data-page="drive"] .bd-blob.b2 { --bx: 90vw; --by: 86vh; width: 420px; height: 420px; }
-:root[data-page="insights"] .bd-blob.b0 { --bx: 70vw; --by: 30vh; width: 560px; height: 560px; }
-:root[data-page="insights"] .bd-blob.b1 { --bx: 20vw; --by: 80vh; width: 480px; height: 480px; }
-:root[data-page="insights"] .bd-blob.b2 { --bx: 92vw; --by: 70vh; width: 420px; height: 420px; }
-:root[data-page="evidence"] .bd-blob.b0 { --bx: 30vw; --by: 30vh; width: 560px; height: 560px; }
-:root[data-page="evidence"] .bd-blob.b1 { --bx: 80vw; --by: 60vh; width: 520px; height: 520px; }
-:root[data-page="evidence"] .bd-blob.b2 { --bx: 60vw; --by: 92vh; width: 420px; height: 420px; }
+/* the page's grain (from 5K): one tiled image, no blend mode and no filter (5B: cheap in WebKit); on every page, with or without the car */
+.backdrop { --grain-a: .5;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+:root[data-theme="light"] .backdrop { --grain-a: .6;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2  0 0 0 0 .16  0 0 0 0 .1  0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.bd-grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 180px 180px; opacity: var(--grain-a); }
 .bd-garage { position: absolute; inset: 0; display: none; }
 :root:not([data-theme="light"]) .bd-garage { display: block; }
+/* the strip light, its cable, its cone and the pool and spill under the car hang from the top of the page as one piece: they
+   scroll away with it (the stage writes the page's scroll as --page-scroll), so the lamp only ever shows at the top */
+.bd-lamp { transform: translateY(calc(var(--page-scroll, 0) * -1px)); }
 .bd-cable { position: absolute; top: 0; width: 1px; height: 46px; left: var(--car-x, 62%); background: #2A2826; transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s; }
 .bd-fixture { position: absolute; top: 46px; left: var(--car-x, 62%); width: 306px; height: 10px; margin-left: -153px; border-radius: 3px; background: #1B1A19;
   transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s, opacity .7s ease; }
@@ -142,8 +120,6 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .bd-pool { position: absolute; top: var(--car-y, 58%); left: var(--car-x, 62%); width: 760px; height: 220px; margin: -40px 0 0 -380px; border-radius: 50%;
   background: radial-gradient(closest-side, rgba(255, 238, 212, .22), rgba(255, 238, 212, .07) 55%, rgba(255, 238, 212, 0));
   transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s, top .85s cubic-bezier(.16, 1, .3, 1) .12s, opacity .7s ease; }
-.bd-spill { position: absolute; top: var(--car-y, 58%); left: var(--car-x, 62%); width: 420px; height: 160px; margin: -60px 0 0 -210px; border-radius: 50%;
-  background: radial-gradient(closest-side, var(--spill, rgba(168, 208, 141, .10)), transparent); opacity: 0; transition: opacity .8s ease, left .85s ease .12s; }
 .bd-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 75% at 63% 40%, transparent 35%, rgba(0, 0, 0, .6) 100%); }
 /* the light exists only where the car is (spec 01 §9.2 "Lights down", revised by v4 bug B3): it goes out with
    the car (0.4 s), flickers back on with it (lights up: the fixture is back at full opacity at once, so the
@@ -151,10 +127,9 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .bd-cable { transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s, opacity 0s; }
 .bd-fixture { transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s, opacity 0s; }
 :root[data-car="off"] .bd-fixture, :root[data-car="off"] .bd-cable { opacity: 0; transition: left .85s cubic-bezier(.16, 1, .3, 1) .12s, opacity .4s ease; }
-:root[data-car="off"] .bd-cone, :root[data-car="off"] .bd-pool, :root[data-car="off"] .bd-spill { opacity: 0; transition-duration: .4s; transition-delay: 0s; }
+:root[data-car="off"] .bd-cone, :root[data-car="off"] .bd-pool { opacity: 0; transition-duration: .4s; transition-delay: 0s; }
 :root[data-page="signatures"][data-car="on"] .bd-cone { height: 470px; }
 :root[data-page="signatures"][data-car="on"] .bd-pool { opacity: .25; }
-:root[data-page="signatures"][data-car="on"] .bd-spill { opacity: 1; }
 @keyframes bd-flicker-up { 0% { opacity: .35; } 15% { opacity: 1; } 25% { opacity: .6; } 40%, 100% { opacity: 1; } }
 :root[data-stage="lightsUp"] .bd-tube { animation: bd-flicker-up .3s steps(1) both; }
 @keyframes bd-flicker-on { 0% { opacity: 0; } 8% { opacity: .85; } 12% { opacity: .1; } 20% { opacity: .9; } 26% { opacity: .25; } 34% { opacity: 1; } 40% { opacity: .6; } 48%, 100% { opacity: 1; } }
@@ -165,7 +140,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 @media (prefers-reduced-motion: reduce) {
   .bd-garage.boot .bd-tube, :root[data-stage="lightsUp"] .bd-tube { animation: none; }
   .bd-garage.boot .bd-cone, .bd-garage.boot .bd-pool { animation: bd-fade-in .3s ease both; }
-  .bd-blob, .bd-fixture, .bd-cone, .bd-pool, .bd-cable { transition-duration: .25s; transition-delay: 0s; }
+  .bd-fixture, .bd-cone, .bd-pool, .bd-cable { transition-duration: .25s; transition-delay: 0s; }
 }
 
 /* ---------- status dot, chips around the car ---------- */
@@ -173,8 +148,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .sdot.s-ok { --sd: var(--ok); } .sdot.s-info { --sd: var(--p4); } .sdot.s-warning { --sd: var(--p2); } .sdot.s-critical { --sd: var(--p1); }
 .car-chip { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px 0 10px; border-radius: 999px;
   background: var(--glass); border: 1px solid var(--edge); box-shadow: inset 0 1px 0 var(--hi); font: 500 12.5px var(--sans); color: var(--text-1); white-space: nowrap;
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
-.car-chip .v { color: var(--text-dim); font-weight: 400; }
+  backdrop-filter: blur(var(--g-blur-sm)); -webkit-backdrop-filter: blur(var(--g-blur-sm)); }
 
 /* ---------- Cockpit (spec 03 §4) ---------- */
 .ck { display: grid; height: 100%; min-height: 0; gap: 16px;
@@ -196,7 +170,9 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .sr-track .rail-l { position: absolute; left: 0; right: 0; top: 3.5px; height: 1px; background: var(--rule-strong); }
 .sr-track .nb { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--normal); }
 .sr-track .lim { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--text-dim); }
-.sr-track .mk { position: absolute; top: -3px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: var(--text-max); transition: left .5s var(--ease); }
+/* 5M step 6: the marker's runner moves by a transform (composited), not `left` (a layout and a repaint per frame) */
+.sr-track .mk-run { position: absolute; inset: 0; pointer-events: none; transition: transform .5s var(--ease); }
+.sr-track .mk { position: absolute; left: 0; top: -3px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: var(--text-max); }
 .sr-track .mk.out { background: var(--amber); }
 .sr .spk { height: 22px; }
 /* B11: Record demo is the tile's full-width action; Share is an icon in its top-right corner. Nothing overflows. */
@@ -227,17 +203,22 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .ck-rec .pbar .bar > div { border-radius: 2px; }
 
 /* the doorway: one card that is Cockpit's "Signature lab · Open" and becomes the lab's Spectrum card */
-.doorway { position: absolute; z-index: 2; display: flex; flex-direction: column; padding: 16px 18px 14px; overflow: hidden; text-align: left;
-  transition: left .8s cubic-bezier(.16, 1, .3, 1) .1s, top .8s cubic-bezier(.16, 1, .3, 1) .1s, width .8s cubic-bezier(.16, 1, .3, 1) .1s,
+/* 5M step 4: the position is the `translate` property (composited, no layout per frame; separate from `transform`, which
+   the intro's rise animates); the size still eases (a scale would stretch the text mid-morph), contained so its layout
+   stays inside the card */
+.doorway { position: absolute; left: 0; top: 0; z-index: 2; display: flex; flex-direction: column; padding: 16px 18px 14px; overflow: hidden; text-align: left;
+  contain: layout; transition: translate .8s cubic-bezier(.16, 1, .3, 1) .1s, width .8s cubic-bezier(.16, 1, .3, 1) .1s,
     height .8s cubic-bezier(.16, 1, .3, 1) .1s, opacity .35s ease; }
 /* B9: leaving for a tab without it, the doorway is gone in 0.18 s (opacity only, nothing delays it); arriving
    from such a tab it appears in place with the page, no morph */
 .doorway.hidden, html.intro-rise .doorway.hidden { opacity: 0; pointer-events: none; transition: opacity .18s ease 0s; animation: none; }
+/* 5K a11y: a hidden doorway leaves the tab order and the accessibility tree too (after its fade) */
+.doorway.hidden { visibility: hidden; transition: opacity .18s ease 0s, visibility 0s linear .18s; }
 .doorway.instant { transition: opacity .35s ease; }
 .doorway button.door-open { all: unset; position: absolute; inset: 0; cursor: pointer; border-radius: 22px; }
 .doorway button.door-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .doorway .door-head { display: flex; align-items: center; gap: 8px; }
-.doorway .door-head h2 { margin: 0; flex: 1; font: 500 15px var(--sans); color: var(--text-max); letter-spacing: -.01em; }
+.doorway .door-head h2 { margin: 0; flex: 1; font: 600 14px var(--sans); color: var(--text-max); letter-spacing: -.01em; }
 .doorway .door-chart { flex: 1; min-height: 0; display: flex; }
 .doorway .door-chart > * { flex: 1; min-width: 0; }
 .doorway .door-note { font-size: 12.5px; color: var(--text-dim); }
@@ -246,43 +227,52 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 @media (prefers-reduced-motion: reduce) { .doorway { transition-duration: .25s; } }
 
 /* ---------- Signature lab, first screen (same frame as the Cockpit) ---------- */
-/* B16: the first row is at least as tall as the Detectors card's content, so the card grows (and the grid with it)
-   rather than clipping "Mark serviced"; the side list scrolls inside its own box and never sets the row height */
-.lh { display: grid; gap: 16px; min-height: max(620px, calc(100vh - var(--bar-h) - 24px));
+/* The first row's height comes from the viewport, never from content: the Detectors card takes it as a fixed height (the
+   same with Why? open or closed, any number of rows), so the cards below never move. The card's middle scrolls instead
+   (lab.css), and the 500 px floor keeps its top, two rows and its bottom on screen. The side list scrolls in its own box. */
+.lh { display: grid; gap: 16px; min-height: max(620px, calc(100vh - var(--topbar-h, var(--bar-h)) - 24px));
   grid-template-columns: clamp(220px, 17.2vw, 260px) minmax(0, 1fr) clamp(260px, 21.1vw, 320px);
-  grid-template-rows: minmax(min-content, 1fr) auto clamp(150px, 20vh, 180px); }
+  grid-template-rows: minmax(500px, 1fr) clamp(150px, 20vh, 180px); }
 .lh-side { grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; gap: 16px; padding: 18px 16px; min-height: 0; overflow: auto; contain: size; }
-.lh-side h3 { margin: 0 0 6px; font: 500 12.5px var(--sans); color: var(--text-dim); }
+.lh-side h2, .lh-side h3 { margin: 0 0 6px; font: 500 12.5px var(--sans); color: var(--text-dim); }
 .lh-views { display: flex; flex-direction: column; gap: 2px; }
-.lh-views a, .lh-views button { all: unset; cursor: pointer; display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 10px; font-size: 13px; color: var(--text-1); }
+.lh-views a, .lh-views button { all: unset; cursor: pointer; display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 10px; font-size: 13.5px; color: var(--text-1); }
 .lh-views a:hover, .lh-views button:hover { background: var(--wash); }
 .lh-views a:focus-visible, .lh-views button:focus-visible { outline: 2px solid var(--accent); }
 .lh-lib { display: flex; flex-direction: column; gap: 4px; }
 .lh-lib .f { padding: 8px 10px; border-radius: 12px; border: 1px solid transparent; }
-.lh-lib .f b { display: block; font: 500 13px var(--sans); color: var(--text-1); }
-.lh-lib .f span { font-size: 12px; color: var(--text-dim); }
+.lh-lib .f b { display: block; font: 500 13.5px var(--sans); color: var(--text-1); }
+.lh-lib .f > span { display: block; font-size: var(--text-secondary-size); line-height: var(--text-secondary-line); color: var(--text-secondary-color); }
 .lh-lib .f.on { background: var(--soft); border-color: var(--softEdge); }
 .lh-lib .f.on b { color: var(--fc, var(--text-max)); }
 .lh-slot { grid-column: 2; grid-row: 1; position: relative; min-height: 0; }
 .lh-head { position: absolute; z-index: 3; left: 20px; top: 14px; width: min(340px, 46%); display: flex; flex-direction: column; gap: 8px; }
-.lh-head .evidence { margin: 0; font: 400 14px var(--mono); color: var(--text-1); font-variant-numeric: tabular-nums; }
-.lh-head .do { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--text-max); }
-.lh-head .do .label { color: var(--text-dim); }
+/* the evidence line sits over the car (the glow behind it carries the headline): the secondary size, one step stronger than
+   the secondary colour, so it keeps 4.5:1 where the lit engine bay is behind it (e2e/layout-check.mjs; --text-dim was 3.1-4.5) */
+.lh-head .evidence { margin: 0; font: 400 var(--text-secondary-size)/var(--text-secondary-line) var(--sans); color: var(--text-2); }
+.lh-head .do { margin: 0; font: 600 14px/1.35 var(--sans); color: var(--text-max); }
+.lh-head .do.quiet { color: var(--text-1); }
+/* 5B C2c: a soft dark glow behind the headline block, so the wireframe car never runs through the words. A plain
+   gradient on the page colour: no backdrop-filter, no filter, no blurred shadow (Part A's Safari rule). */
+.lab-glow { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 8px; }
+.lab-glow::before { content: ''; position: absolute; inset: -24px -48px; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgb(var(--glow-rgb) / var(--glow-in)) 0%, rgb(var(--glow-rgb) / var(--glow-mid)) 55%, transparent 88%); }
+/* release-final: the plateau reaches further (55 % / 88 %, was 45 % / 75 %): the sub-line starts at the block's left edge, where
+   the old glow had faded to about 40 % over the wireframe wheel at 1280 x 800 */
+/* the spec's page colour at .72 / .45 in the dark. The cream needs more: the amber headline is only 4.8:1 on the
+   page itself, so over the peach garage light the glow is the cards' lighter cream, denser (e2e/layout-check.mjs) */
+:root { --glow-rgb: var(--bg-rgb); --glow-in: .86; --glow-mid: .64; }
+/* release-final: the dark glow was .72 / .45; the engine bay's lit yellow lines behind the evidence line kept it near 3.6-4.5:1 */
+:root[data-theme="light"] { --glow-rgb: 255 253 248; --glow-in: .97; --glow-mid: .9; }
 .lh-head .row { gap: 8px; margin-top: 4px; }
-.lh-det { grid-column: 3; grid-row: 1; min-height: 0; }
-.lh-kpis { grid-column: 2 / span 2; grid-row: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.kpi4 { padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.kpi4 .v { font: 500 24px/1 var(--sans); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--text-max); }
-.kpi4 .v small { font: 400 12px var(--sans); color: var(--text-dim); margin-left: 4px; letter-spacing: 0; }
-.barcode { display: flex; align-items: flex-end; gap: 1px; height: 22px; }
-.barcode i { flex: 1; min-width: 1px; background: var(--text-dim); opacity: .55; border-radius: 1px; }
-.barcode i.hot { background: var(--bc, var(--amber)); opacity: 1; }
-.lh-bottom { grid-column: 2 / span 2; grid-row: 3; display: grid; grid-template-columns: minmax(0, 640fr) minmax(0, 412fr); gap: 16px; min-height: 0; }
+.lh-det { grid-column: 3; grid-row: 1; min-height: 0; contain: size; }
+.lh-bottom { grid-column: 2 / span 2; grid-row: 2; display: grid; grid-template-columns: minmax(0, 640fr) minmax(0, 412fr); gap: 16px; min-height: 0; }
 .lh-votes { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: auto; align-items: flex-start; }
 .lh-votes > .row { align-self: stretch; }
 /* classes are rows (full names, wrapping if they must, never cut), models are columns */
 .votes { display: grid; gap: 4px 14px; align-items: center; font-size: 12.5px; align-self: stretch; }
-.votes .m { color: var(--text-dim); font: 400 11px var(--mono); text-align: center; white-space: nowrap; }
+.votes .votes-row { display: contents; }
+.votes .m { color: var(--text-dim); font: 400 12.5px var(--sans); text-align: center; white-space: nowrap; }
 .votes .c { color: var(--text-2); line-height: 1.25; }
 .votes .c.win { color: var(--text-max); font-weight: 500; }
 .votes .dc { display: grid; place-items: center; min-height: 18px; }
@@ -311,7 +301,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 /* alerts: a soft tinted card */
 .alert { border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); border-left-width: 1px; border-radius: 16px; padding: 10px 14px;
   background: color-mix(in srgb, var(--c) 9%, transparent); }
-.alert h4 { font: 500 15px var(--sans); letter-spacing: -.01em; }
+.alert h3, .alert h4 { font: 500 15px var(--sans); letter-spacing: -.01em; }
 .alert .maps { font: 500 12px var(--sans); letter-spacing: 0; text-transform: none; }
 
 /* misc v3 pieces in the new language */
@@ -348,7 +338,7 @@ html.intro-rise .ck-side { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1)
 html.intro-rise .statusbar { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .12s both; }
 html.intro-rise .ck-status, html.intro-rise .car-chip { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .18s both; }
 html.intro-rise .ck-rec { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .24s both; }
-html.intro-rise .ck-sig, html.intro-rise .doorway, html.intro-rise .banner { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .3s both; }
+html.intro-rise .ck-sig, html.intro-rise .doorway { animation: intro-rise .7s cubic-bezier(.2, .7, .1, 1) .3s both; }
 html.intro-rise .car-pins { animation: intro-fade .4s ease .4s both; }
 .intro-ui { position: fixed; inset: 0; z-index: 9000; pointer-events: none; font-family: var(--sans); }
 .intro-black { position: absolute; inset: 0; background: #000; animation: intro-fade .175s ease both; }
@@ -358,7 +348,134 @@ html.intro-rise .car-pins { animation: intro-fade .4s ease .4s both; }
 .intro-sound { position: absolute; right: 24px; bottom: 56px; pointer-events: auto; color: #FFF6E8; background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .2); }
 @media (prefers-reduced-motion: reduce) {
   html.intro-rise .rail, html.intro-rise .ck-side, html.intro-rise .statusbar, html.intro-rise .ck-status, html.intro-rise .car-chip,
-  html.intro-rise .ck-rec, html.intro-rise .ck-sig, html.intro-rise .doorway, html.intro-rise .banner { animation: intro-fade .4s ease both; }
+  html.intro-rise .ck-rec, html.intro-rise .ck-sig, html.intro-rise .doorway { animation: intro-fade .4s ease both; }
 }
 button.rail-foot { border: 0; background: none; cursor: pointer; color: var(--text-dim); }
 button.rail-foot:hover { color: var(--text-1); }
+
+/* ---------- spec 5C §1: the rail's foot (vehicle link, theme) and the bell ---------- */
+.rail-tools { margin-top: auto; display: flex; flex-direction: column; width: 100%; }
+.rail-tools + .rail-foot { margin-top: 0; }
+.rail-tools button { position: relative; height: 44px; width: 100%; display: grid; place-items: center; border: 0; background: transparent;
+  color: var(--text-dim); transition: color .2s; }
+.rail-tools button:hover { color: var(--text-1); }
+.rail-tools button:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 12px; }
+.rail-tools button .tip { position: absolute; left: calc(100% + 14px); top: 50%; transform: translateY(-50%); white-space: nowrap; z-index: 50;
+  padding: 4px 8px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--pop); color: var(--text-1);
+  font: 500 12.5px var(--sans); opacity: 0; pointer-events: none; transition: opacity var(--dur-micro); }
+.rail-tools button:hover .tip, .rail-tools button:focus-visible .tip { opacity: 1; }
+.rail.tips-off .rail-tools button .tip { opacity: 0 !important; transition: none; }
+.rail-link .dot { position: absolute; top: 10px; left: calc(50% + 5px); width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim);
+  box-shadow: 0 0 0 2px var(--glass-solid, var(--bg-1)); }
+.rail-link.good .dot { background: color-mix(in srgb, var(--accent) 70%, var(--text-dim)); }
+.rail-link.warning, .rail-link.warning:hover { color: var(--p2); }
+.rail-link.warning .dot { background: var(--p2); }
+.rail-link.critical, .rail-link.critical:hover { color: var(--p1); }
+.rail-link.critical .dot { background: var(--p1); }
+.rail-link.muted .dot { display: none; }
+.rail nav { overflow-y: auto; scrollbar-width: none; flex: 0 1 auto; min-height: 0; }
+/* the vehicle link opens beside the rail, not across the page */
+.drawer.vl { left: 92px; right: auto; top: 16px; bottom: 16px; border-radius: 22px; border: 1px solid var(--edge);
+  box-shadow: 0 30px 60px -30px var(--drop); animation: slide-r .22s ease-out; }
+@keyframes slide-r { from { transform: translateX(-24px); opacity: 0; } }
+.bell { position: relative; }
+.bell-badge { position: absolute; top: -3px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; display: grid;
+  place-items: center; font: 600 10px/1 var(--mono); color: #fff; background: var(--c, var(--p2)); box-shadow: 0 0 0 2px var(--bg); }
+
+/* ---------- spec 5C §3: the page scrolls under the bar, through a progressive blur ---------- */
+.statusbar { position: relative; z-index: 20; }
+.main { grid-row: 1 / -1; padding-top: var(--topbar-h, 56px); scroll-padding-top: calc(var(--topbar-h, 56px) + 8px); }
+/* the page being left is absolute (inset 0 ignores padding): keep it where it was, under the bar's height */
+.content.leaving, .content.leaving.fit { top: var(--topbar-h, 56px); height: auto; }
+/* the strip runs from the top of the window to the bar's real bottom edge (--topbar-h) and from the rail's real right edge
+   (--rail-edge), both measured by TopBlur.jsx; the bar's row sits in its strong top half. Content scrolling under the bar
+   dissolves through the whole band. */
+.top-blur { position: fixed; top: 0; left: var(--rail-edge, var(--rail-w)); right: 0; height: var(--topbar-h, 56px); z-index: 15; pointer-events: none; }
+.top-blur > i, .top-blur > b { position: absolute; inset: 0; }
+.top-blur > i { backdrop-filter: blur(var(--r)); -webkit-backdrop-filter: blur(var(--r)); mask-image: var(--m); -webkit-mask-image: var(--m); }
+.top-blur > b { background: linear-gradient(to bottom, rgb(var(--bg-rgb) / .45), rgb(var(--bg-rgb) / 0)); }
+
+/* ---------- spec 5C §4: island pills ---------- */
+.bar-pills { overflow: visible; }
+.island { position: relative; display: inline-flex; flex: none; }
+.island-pill { position: relative; z-index: 2; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
+.island-pill:hover { background: color-mix(in srgb, var(--text-max) 8%, var(--soft)); border-color: var(--line-2); color: var(--text-max); }
+.island-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.island.is-open .island-pill { background: transparent; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.island.over .island-pill .num { color: var(--p4); }
+.island-card { position: absolute; top: 0; left: 0; z-index: 1; width: max-content; }
+.island-bg { position: absolute; inset: 0; transform-origin: 0 0; border-radius: 18px; border: 1px solid var(--edge);
+  background: color-mix(in srgb, var(--pop) 82%, transparent); box-shadow: inset 0 1px 0 var(--hi), 0 24px 48px -24px var(--drop);
+  backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
+.island-body { position: relative; padding: 8px 16px 14px; }
+.isl { display: flex; flex-direction: column; gap: 6px; padding-top: 24px; }   /* the pill's own row stays clear */
+.isl-state { width: 300px; }
+.isl-chart { width: 300px; }
+.isl-line { margin: 0; font: 400 13px/1.45 var(--sans); color: var(--text-1); }
+.isl-status { margin: 0; font: 500 12.5px var(--sans); color: var(--text-dim); }
+.isl-head { font: 500 12px var(--sans); color: var(--text-dim); }
+.isl-big { font: 500 26px/1.1 var(--mono); color: var(--text-max); letter-spacing: -.02em; }
+.isl-big small { font: 400 12px var(--sans); color: var(--text-dim); margin-left: 6px; letter-spacing: 0; }
+
+/* ---------- spec 5C §5 / 5H: the notification card, growing out of the bell ---------- */
+/* An overlay: a fixed box over the page area (from the page's left edge to the window's right edge), just under the bar, so the
+   card is centred over the page and nothing in the layout moves. The bar is z-index 20; the card sits above the blur. */
+.nt-anchor { position: fixed; z-index: 30; top: calc(var(--topbar-h, 56px) + 6px); left: var(--page-left, var(--rail-edge, 92px)); right: 0;
+  display: flex; justify-content: center; pointer-events: none; padding: 0 16px; }
+:root { --nt-rim: rgba(0, 0, 0, .38); --nt-edge: rgba(255, 255, 255, .2); --nt-hi: rgba(255, 255, 255, .3); --nt-lift: rgba(255, 255, 255, .07); }
+:root[data-theme="light"] { --nt-rim: rgba(70, 45, 20, .12); --nt-edge: rgba(255, 255, 255, .85); --nt-hi: #fff; --nt-lift: rgba(255, 255, 255, 0); }
+/* One width in both sizes (it fits the content, 320 to 440 px; the buttons need about 290), so opening it only grows it downward:
+   nothing inside it moves sideways, and the layout-shift counter stays at zero. The card itself only moves (transform); the glass
+   and the text animate their own opacity and blur, because a filter or an opacity on an ancestor would stop the backdrop blur. */
+.nt-card { position: relative; pointer-events: auto; width: max-content; min-width: min(320px, 100%); max-width: min(440px, 100%); outline: none;
+  color: var(--text-1); transform-origin: 50% 50%; }
+.nt-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 25px; }
+/* frosted glass: the page shows through (about 55 % of the page colour over a 24 px blur), a faint tint of the alarm's colour, a
+   1 px light inner edge, a hairline outside it, and a soft large shadow */
+.nt-bg { position: absolute; inset: 0; border-radius: 22px; transform-origin: 0 0;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 12%, transparent), transparent 64%), linear-gradient(var(--nt-lift), var(--nt-lift)), rgb(var(--bg-rgb) / .55);
+  -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat));
+  box-shadow: 0 0 0 1px var(--nt-rim), inset 0 0 0 1px var(--nt-edge), inset 0 1px 0 var(--nt-hi), 0 30px 70px -26px var(--drop), 0 6px 18px -8px rgba(0, 0, 0, .28); }
+.nt-body { position: relative; }
+.nt-top { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px 12px 14px; cursor: pointer; }
+.nt-head { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto; border-radius: 14px; outline: none; }
+.nt-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.nt-ico { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px;
+  background: color-mix(in srgb, var(--c) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 28%, transparent); }
+.nt-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.nt-title { font: 600 14px/1.3 var(--sans); letter-spacing: -.01em; color: var(--text-max); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-none { color: var(--text-dim); font-weight: 500; }
+.nt-act { font: 400 13px/1.3 var(--sans); color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding-top: 1px; }
+.nt-time { font: 400 12px/1.2 var(--sans); color: var(--text-dim); }
+.nt-chip { height: 20px; padding: 0 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--text-max); font: 600 11px var(--mono); cursor: pointer; }
+.nt-chip:hover, .nt-chip[aria-expanded="true"] { background: color-mix(in srgb, var(--c) 34%, transparent); }
+.nt-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nt-more { padding: 0 16px 14px 60px; }
+.nt-btns { display: flex; gap: 8px; }
+.nt-list { list-style: none; margin: 0; padding: 4px 10px 8px; border-top: 1px solid var(--nt-edge); max-height: 216px; overflow: auto; }
+.nt-row { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 6px; }
+.nt-rowtitle { flex: 1 1 auto; min-width: 0; font: 500 13px var(--sans); color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-row .btn { height: 26px; padding: 0 11px; font-size: 12px; }
+
+/* ---------- 5K: the Cockpit's gradient background (dark theme) ----------
+   Obsidian Ink #151311 for the top 45 %, a darker Velvet Curfew (#3A1C24) for the next 30 %, and the remaining 25 % the dulled Almond (#B79E8A) rising from the bottom right, soft
+   and a little wavy (from the palette reference). Only the Cockpit and the Signature lab have it; the other tabs keep the plain page and the layer fades
+   in and out with the tab. The garage vignette would darken the almond at the corners, so it stands down here. The cards, chips and
+   the rail sit on a dark tint of their own there, so their text keeps its contrast over the light bottom. */
+.bd-grad { --grad-shade: .34; display: none; position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease;
+  /* checkpoints 45 / 30 / 25: Obsidian to 45 %, velvet through 75 %, the almond for the last 25 %. The blends are long and eased: Obsidian
+     fades to velvet over about 34 % of the height (centred on 45 %), the velvet to the almond over about 25 % (centred on 75 %), with
+     intermediate stops so there is no visible edge where a blend starts or ends */
+  background:
+    linear-gradient(rgba(0, 0, 0, var(--grad-shade)), rgba(0, 0, 0, var(--grad-shade))),   /* one even shade over all of it: every colour drops by the same amount */
+    radial-gradient(ellipse 110% 46% at 78% 116%, #B79E8A 0%, rgba(183, 158, 138, .92) 26%, rgba(183, 158, 138, .6) 52%, rgba(183, 158, 138, .24) 78%, rgba(183, 158, 138, 0) 100%),
+    radial-gradient(ellipse 80% 34% at 2% 110%, rgba(140, 112, 108, .62) 0%, rgba(140, 112, 108, .3) 55%, rgba(140, 112, 108, 0) 100%),
+    radial-gradient(ellipse 130% 32% at 24% 62%, #3A1C24 0%, rgba(58, 28, 36, .85) 40%, rgba(58, 28, 36, .4) 72%, rgba(58, 28, 36, 0) 100%),
+    linear-gradient(#151311 0%, #151311 28%, #181012 34%, #1F1215 39%, #29151B 45%, #33191F 53%, #3A1C24 62%, #3A1C24 65%, #3D2128 71%, #41262C 77%, #482E33 88%, #4F3A3C 100%); }
+:root:not([data-theme="light"]) .bd-grad { display: block; }
+:root:is([data-page="overview"], [data-page="signatures"]):not([data-theme="light"]) .bd-grad { opacity: 1; }
+:root:is([data-page="overview"], [data-page="signatures"]):not([data-theme="light"]) .bd-vignette { opacity: 0; }
+:root:is([data-page="overview"], [data-page="signatures"]):not([data-theme="light"]) { --text-dim: #CFC8BD; }
+/* (the cards on the gradient use the shared glass tokens: glass.css --g-tint, the same on every tab) */

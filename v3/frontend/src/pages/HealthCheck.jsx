@@ -6,6 +6,7 @@ import { Ring, Status, StatusIcon, UnsureBanner } from '../components/ui.jsx';
 import { displaySystems, ladder, modelsOf } from '../copy/ladder.js';
 import { carName } from '../cars.js';
 import { useLive } from '../live.jsx';
+import { GButton } from '../components/glass/Glass.jsx';
 
 // What each check reads and how, so a click explains the verdict (shown under the list).
 const EXPLAIN = {
@@ -39,7 +40,7 @@ export default function HealthCheck() {
   useNavTarget('check', 'select', (id) => { clearInterval(timer.current); setStep(99); setSel(id); });
 
   const { vehicle: v, engine } = latest;
-  const L = ladder(latest);                       // the same score and headline as the Cockpit and the banner
+  const L = ladder(latest);                       // the same score and headline as the Cockpit and the notification card
   const checks = displaySystems(latest);
   const { names } = modelsOf(engine);
   const howOf = (id) => { const h = EXPLAIN[id]?.how; return typeof h === 'function' ? h(names.length ? names.join(', ') : 'the models') : h; };
@@ -61,7 +62,7 @@ export default function HealthCheck() {
         <div style={{ position: 'absolute', right: 18, bottom: 16, zIndex: 2, display: 'flex', gap: 14 }}>
           {['ok', 'warning', 'critical'].map((x) => <Status key={x} status={x} />)}
         </div>
-        <div ref={slot} className="car-slot" data-spot="car-stage" style={{ position: 'absolute', inset: 0 }} aria-label="Drag to rotate the car" />
+        <div ref={slot} className="car-slot" data-spot="car-stage" style={{ position: 'absolute', inset: 0 }} role="img" aria-label="X-ray view of the car, coloured by each system's status. Drag to rotate." />
       </div>
 
       <div className="stack" style={{ minHeight: 0 }}>
@@ -73,7 +74,7 @@ export default function HealthCheck() {
               <div className="kpi-label">Health score {revealed && <span className="live-tag">live</span>}</div>
               <div style={{ fontSize: 20, fontWeight: 600, margin: '4px 0 2px' }}>{revealed ? L.headline : 'Scanning…'}</div>
               <div className="note" style={{ marginBottom: 8 }}>{revealed ? L.note : ' '}</div>
-              <button className="btn" onClick={run}>{revealed ? <RotateCcw size={15} /> : <Play size={15} />}{revealed ? 'Scan again' : 'Scanning'}</button>
+              <GButton variant="glass" onClick={run}>{revealed ? <RotateCcw size={15} /> : <Play size={15} />}{revealed ? 'Scan again' : 'Scanning'}</GButton>
             </div>
           </div>
         </div>
@@ -109,7 +110,7 @@ export default function HealthCheck() {
               <div className="note" style={{ marginTop: 4 }}>{howOf(selected.id)}</div>
             </>
           ) : (
-            <div className="note">Select a check to see which sensors it reads and how the verdict is reached. The car turns to that part. Results keep updating every second.</div>
+            <div className="note">Select a check to see how it's judged. Results update every second.</div>
           )}
         </div>
       </div>

@@ -7,11 +7,11 @@
   color-scheme: dark;
   /* v4 "night garage" (spec 03 §3): warm ink on near-black, orange accent, frosted glass */
   --bg: #0B0B0C; --ink: #EEEAE3; --mute: #A29B90; --ok: #A8D08D; --amber: #E9B35A;
-  --glass: rgba(255, 250, 242, .045); --edge: rgba(255, 245, 230, .09); --hi: rgba(255, 245, 230, .08); --drop: rgba(0, 0, 0, .9);
-  --soft: rgba(255, 255, 255, .05); --softEdge: rgba(255, 255, 255, .08); --wash: rgba(255, 255, 255, .06); --on: rgba(255, 255, 255, .07);
+  --glass: var(--g-tint); --edge: var(--g-edge); --hi: var(--g-hi); --drop: var(--g-drop);      /* glass.css tokens */
+  --soft: var(--g-tint-frost); --softEdge: var(--g-edge-frost); --wash: rgba(255, 255, 255, .06); --on: rgba(255, 255, 255, .07);
   --normal: rgba(168, 208, 141, .14);
   /* neutrals (the names the v3 screens use) */
-  --bg-0: #0B0B0C;
+  --bg-0: #0B0B0C; --bg-rgb: 11 11 12;
   --bg-1: #151413;
   --bg-2: #1D1B19;
   --bg-3: #282522;
@@ -93,10 +93,10 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #F3EEE4; --ink: #23201B; --mute: #675F53; --ok: #7E9F2F; --amber: #B97A12;
-  --glass: rgba(255, 253, 248, .55); --edge: rgba(255, 255, 255, .78); --hi: rgba(255, 255, 255, .9); --drop: rgba(80, 50, 20, .38);
-  --soft: rgba(255, 255, 255, .62); --softEdge: rgba(35, 32, 27, .08); --wash: rgba(35, 32, 27, .06); --on: rgba(255, 255, 255, .8);
+  --glass: var(--g-tint); --edge: var(--g-edge); --hi: var(--g-hi); --drop: var(--g-drop);      /* glass.css tokens */
+  --soft: var(--g-tint-frost); --softEdge: var(--g-edge-frost); --wash: rgba(35, 32, 27, .06); --on: rgba(255, 255, 255, .8);
   --normal: rgba(122, 154, 46, .16);
-  --bg-0: #F3EEE4;
+  --bg-0: #F3EEE4; --bg-rgb: 243 238 228;
   --bg-1: #FBF8F2;
   --bg-2: #EEE8DC;
   --bg-3: #E3DBCB;
@@ -173,7 +173,7 @@ a { color: var(--accent); text-decoration: none; }
 .flash { animation: flash 1s steps(1, end) infinite; }
 @media (prefers-reduced-motion: reduce) { .flash { animation: none; outline: 1px dashed currentColor; } }
 
-/* ---------- shell: icon rail, status bar, alarm banner ---------- */
+/* ---------- shell: icon rail, status bar ---------- */
 .shell { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); grid-template-rows: var(--bar-h) auto minmax(0, 1fr); height: 100%; }
 .rail { grid-row: 1 / span 3; display: flex; flex-direction: column; align-items: center; border-right: 1px solid var(--line); background: var(--bg-1); }
 .rail-logo { height: var(--bar-h); width: 100%; display: grid; place-items: center; border-bottom: 1px solid var(--line); }
@@ -182,7 +182,7 @@ a { color: var(--accent); text-decoration: none; }
   transition: color var(--dur-micro) var(--ease), background var(--dur-micro) var(--ease); }
 .rail nav button:hover { background: var(--bg-2); color: var(--text-1); }
 .rail nav button.on { color: var(--text-max); }
-/* the active bar is .rail-pill, which slides between tabs */
+/* the active icon sits on the rail's glass lens (RailLens), which slides between tabs */
 .rail nav button .tip { position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); white-space: nowrap; z-index: 50;
   background: var(--bg-2); border: 1px solid var(--line-2); padding: 4px 8px; font: 500 12px var(--cond); letter-spacing: .04em; text-transform: uppercase;
   color: var(--text-1); opacity: 0; pointer-events: none; transition: opacity var(--dur-micro); }
@@ -204,13 +204,6 @@ a { color: var(--accent); text-decoration: none; }
 .page-title { font: 400 15px var(--sans); letter-spacing: 0; color: var(--text-1); white-space: nowrap; }
 .statusbar .kv b.car { font: 500 14px var(--sans); color: var(--text-1); }
 
-.banner { grid-column: 2; grid-row: 2; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--c);
-  background: color-mix(in srgb, var(--c) 14%, var(--bg-1)); animation: fade .24s var(--ease); }
-.banner b { font: 600 15px var(--cond); color: var(--text-max); letter-spacing: .02em; }
-.banner .act { color: var(--text-1); font-size: 13px; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.banner b { white-space: nowrap; }
-.banner .ack { flex: none; }
-.banner .ack { margin-left: auto; }
 
 .main { grid-column: 2; grid-row: 3; min-width: 0; min-height: 0; overflow: auto; }
 .content { padding: 16px 20px 24px; }
@@ -286,8 +279,10 @@ table.data td.num, table.data th.num { text-align: right; font-family: var(--mon
 .gauge-scale .track { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--rule-strong); }
 .gauge-scale .bandz { position: absolute; top: 0; bottom: 0; background: var(--band); border-left: 1px solid var(--band-edge); border-right: 1px solid var(--band-edge); }
 .gauge-scale .lim { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--text-dim); }
-.gauge-scale .ptr { position: absolute; top: -4px; bottom: -4px; width: 2px; transform: translateX(-50%); background: var(--text-max);
-  transition: left .5s var(--ease), background var(--dur-state); }
+/* 5M step 6: the pointer rides a full-width runner moved by a transform, not `left` */
+.gauge-scale .ptr-run { position: absolute; inset: 0; pointer-events: none; transition: transform .5s var(--ease); }
+.gauge-scale .ptr { position: absolute; left: 0; top: -4px; bottom: -4px; width: 2px; transform: translateX(-50%); background: var(--text-max);
+  transition: background var(--dur-state); }
 .kpi { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 10px 14px; border: 1px solid transparent; background: color-mix(in srgb, var(--bg-1) 72%, transparent);
   transition: border-color var(--dur-state), background var(--dur-state); min-width: 0; }
 .kpi .big { font: 400 40px/1 var(--mono); font-variant-numeric: tabular-nums slashed-zero; color: var(--text-max); letter-spacing: -.02em; }
@@ -321,8 +316,7 @@ table.data td.num, table.data th.num { text-align: right; font-family: var(--mon
 .srow-spark { flex: 1 1 34px; min-height: 16px; max-height: 76px; display: flex; }
 .srow-spark svg { height: 100% !important; }
 /* the stage: label row, the car, footer row — text is never drawn over the car */
-.stage { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 0 18px;
-  background: radial-gradient(ellipse 46% 44% at 50% 58%, color-mix(in srgb, var(--glow, var(--accent)) 7%, transparent), transparent 72%); }
+.stage { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 0 18px; }
 .stage-top, .stage-bottom { flex: none; display: flex; gap: 16px; min-width: 0; }
 .stage-top { align-items: flex-start; }
 .stage-bottom { align-items: flex-end; padding-bottom: 4px; }
@@ -353,7 +347,7 @@ table.data td.num, table.data th.num { text-align: right; font-family: var(--mon
 .pbar .n { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pbar.top .n { color: var(--text-max); }
 .pbar .bar { grid-column: 1 / -1; height: 2px; background: var(--rule); }
-.pbar .bar > div { height: 100%; background: var(--trace-ref); transition: width .5s var(--ease); }
+.pbar .bar > div { height: 100%; background: var(--trace-ref); transform-origin: 0 50%; transition: transform .5s var(--ease); }   /* 5M: scaleX, not width */
 .pbar.top .bar > div { background: var(--c, var(--text-1)); }
 .pbar .v { text-align: right; font-family: var(--mono); color: var(--text-1); }
 .dev { display: flex; flex-direction: column; gap: 6px; }
@@ -430,7 +424,7 @@ button.link-pill:hover { border-color: var(--hover-edge); }
 /* ---------- vehicle control panel ---------- */
 .veh { min-height: 100vh; display: flex; flex-direction: column; }
 .veh-top { display: flex; align-items: center; gap: 18px; padding: 14px 24px; border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg-1) 75%, transparent); backdrop-filter: blur(8px); flex-wrap: wrap; }
+  background: color-mix(in srgb, var(--bg-1) 75%, transparent); backdrop-filter: blur(var(--g-blur-sm)); flex-wrap: wrap; }
 .veh-role { font: 500 10.5px var(--mono); letter-spacing: .24em; text-transform: uppercase; color: var(--accent);
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: var(--r); padding: 2px 8px; margin-left: 4px; }
 .veh-pair { display: flex; align-items: center; gap: 22px; }
@@ -512,7 +506,7 @@ button.link-pill:hover { border-color: var(--hover-edge); }
 .alert { border: 0; border-left: 2px solid var(--c); border-radius: 0; padding: 4px 0 4px 14px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 8%, transparent), transparent 70%); }
 .alert.compact h4 { font-size: 14px; margin: 4px 0 2px; }
 .alert.compact ul { margin: 2px 0 4px; }
-.alert h4 { margin: 6px 0 4px; font-size: 15px; font-weight: 600; }
+.alert h3, .alert h4 { margin: 6px 0 4px; font-size: 15px; font-weight: 600; }
 .alert p { margin: 0 0 8px; color: var(--ink-2); font-size: 13px; }
 .alert ul { margin: 0 0 8px; padding-left: 18px; font-size: 13px; }
 .alert li { margin-bottom: 3px; }
@@ -520,7 +514,7 @@ button.link-pill:hover { border-color: var(--hover-edge); }
 
 /* ---------- charts ---------- */
 .chart { position: relative; width: 100%; }
-.chart svg text { font: 400 10.5px var(--mono); fill: var(--muted); }
+.chart svg text { font: 400 11px var(--mono); fill: var(--muted); }
 .chart .tip {
   position: absolute; pointer-events: none; z-index: 5; min-width: 140px; padding: 8px 10px; border-radius: 8px;
   background: color-mix(in srgb, var(--pop) 94%, transparent); border: 1px solid var(--line-2); font-size: 12px; box-shadow: 0 8px 24px var(--shadow);
@@ -559,19 +553,19 @@ button.link-pill:hover { border-color: var(--hover-edge); }
 
 /* ---------- Ask AutoPulse ---------- */
 .ask { position: relative; }
-/* "Activate sixth sense": the header pill that opens Signature lab › Sixth sense with the microphone armed */
+/* "Stethoscope": the header pill that opens Signature lab › Stethoscope with the microphone armed */
 .pill-btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px 0 11px; border-radius: 999px;
   border: 1px solid var(--line-2); background: transparent; color: var(--text-1); font: 500 13px var(--sans); cursor: pointer;
   transition: background var(--dur-micro), border-color var(--dur-micro); }
 .pill-btn:hover { background: var(--bg-2); border-color: var(--accent); }
 .pill-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.pill-btn.sixth svg { color: var(--accent); }
+.pill-btn.stethoscope svg { color: var(--accent); }
 .ask-trigger { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid transparent;
   background: none; color: var(--text-2); transition: border-color var(--dur-micro), color var(--dur-micro), background var(--dur-micro); }
 .ask-trigger:hover { color: var(--text-max); background: var(--bg-2); }
 .ask-trigger.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
 .ask-pop { position: absolute; z-index: 60; top: calc(100% + 8px); right: 0; width: min(400px, 92vw); max-height: min(560px, calc(100vh - 80px));
-  display: flex; flex-direction: column; background: color-mix(in srgb, var(--bg-1) 96%, transparent); backdrop-filter: blur(10px);
+  display: flex; flex-direction: column; background: color-mix(in srgb, var(--bg-1) 96%, transparent); backdrop-filter: blur(var(--g-blur-sm));
   border: 1px solid var(--line-2); border-radius: 4px; box-shadow: 0 24px 60px var(--shadow); overflow: hidden; }
 .ask-input { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); color: var(--text-dim); }
 .ask-input input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text-max); font-size: 14px; }
@@ -727,7 +721,7 @@ button.link-pill:hover { border-color: var(--hover-edge); }
 .source-tag.src-simulink { border-style: double; border-width: 3px; padding: 1px 7px; }
 .source-tag.src-simulator { border-style: dashed; color: var(--ink-2); }
 .evi-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 2px; }
-.evi-head h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.evi-head h2, .evi-head h3 { margin: 0; font-size: 16px; font-weight: 600; }
 details.sim-upper > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; }
 details.sim-upper > summary::-webkit-details-marker { display: none; }
 details.sim-upper > summary::before { content: '▸'; color: var(--muted); }
@@ -764,8 +758,7 @@ pre.vib-code { font: 12px var(--mono); background: var(--surface-2); border-radi
 
 .rail nav { position: relative; }
 .rail nav button { transition: color .35s, background var(--dur-micro); }
-.rail-pill { position: absolute; left: 0; width: 2px; height: 32px; background: var(--accent); pointer-events: none;
-  top: calc(6px + 8px + var(--k, 0) * 48px); transition: top .5s cubic-bezier(.16, 1, .3, 1); }
+/* the active icon's glass: RailLens (components/glass/RailLens.jsx), styled in glass.css */
 
 /* panels: the page being left drops out in 0.18 s, starting --tl-leave-delay after the switch (B8: it ends as the
    new panels begin, so the screen is never left empty); the new one rises in on the transition's timing */
@@ -786,11 +779,12 @@ pre.vib-code { font: 12px var(--mono); background: var(--surface-2); border-radi
 @media (prefers-reduced-motion: reduce) {
   .content.entering .tl, .content.entering .tl-auto > * { animation: tl-fade .25s both; animation-delay: 0s; }
   .content.leaving .tl, .content.leaving .tl-auto > * { transform: none; }
-  .rail-pill { transition: none; }
 }
 
 /* pins and leader lines that follow the car (written every frame by the stage) */
-.car-pins { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+/* 5M §2: the pins are part of the car's layer: over the canvas (z 0, earlier in the DOM), under the shell (z 1) and so under
+   the cards and the notification card. At z 2 they drew over the notification card and over any card the car is behind. */
+.car-pins { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
 .car-leaders { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .car-leaders path { fill: none; stroke: currentColor; stroke-width: 1; color: var(--text-2); opacity: 0; }
 .car-pin { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; opacity: 0;
@@ -798,3 +792,30 @@ pre.vib-code { font: 12px var(--mono); background: var(--surface-2); border-radi
   outline: 1px solid color-mix(in srgb, var(--pin, var(--text-2)) 30%, transparent); outline-offset: 7px; }
 .s-info { --pin: var(--p4); } .s-warning { --pin: var(--p2); } .s-critical { --pin: var(--p1); }
 .car-leaders path.s-info { color: var(--p4); } .car-leaders path.s-warning { color: var(--p2); } .car-leaders path.s-critical { color: var(--p1); }
+
+/* 5K: the live data is cut off (components/ConnectionNotice.jsx). Bottom centre, so the alarm banner stays readable; the
+   live screens' readings dim so frozen values never pass for live ones (Insights and Evidence are not live: untouched). */
+.conn-notice { position: fixed; left: calc(50% + var(--rail-w) / 2); bottom: 72px; transform: translateX(-50%); z-index: 45;
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 18px; max-width: min(560px, calc(100vw - var(--rail-w) - 32px));
+  color: var(--text-1); box-shadow: 0 10px 30px var(--shadow); }
+.conn-notice > svg { color: var(--p2); flex: none; }
+.conn-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.conn-text b { font-weight: 500; color: var(--text-max); }
+.conn-notice .btn { flex: none; }
+:root.is-offline:is([data-page="overview"], [data-page="check"], [data-page="drive"], [data-page="signatures"]) .content .page { opacity: .5; transition: opacity .3s ease; }
+@media (prefers-reduced-motion: reduce) { .conn-notice .spin { animation: none; } }
+/* 5K: loading and failed states (components/Pending.jsx) */
+.pending { display: flex; align-items: center; gap: 8px; color: var(--text-dim); padding: 4px 0; }
+.pending.is-error { flex-direction: column; align-items: flex-start; gap: 6px; max-width: 520px; padding: 16px 18px; border-radius: 18px; color: var(--text-1); }
+.pending.is-error b { font-weight: 500; color: var(--text-max); }
+.pending.is-error .btn { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .pending .spin { animation: none; } }
+/* 5K a11y: skip link (off screen until focused), and the main area takes focus without a ring around the whole page */
+.skip-link { position: fixed; left: 12px; top: 10px; z-index: 100; padding: 8px 14px; border-radius: 999px; background: var(--accent);
+  color: var(--on-accent); font: 500 13px var(--sans); text-decoration: none; transform: translateY(-160%); }
+.skip-link:focus, .skip-link:focus-visible { transform: none; outline: 2px solid var(--text-max); outline-offset: 2px; }
+.main:focus { outline: none; }
+.veh-main { display: flex; flex-direction: column; }
+.console:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* 5K a11y: links inside running text are underlined, not told apart by colour alone */
+.credits a { text-decoration: underline; text-underline-offset: 2px; }

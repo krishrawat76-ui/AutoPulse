@@ -2,19 +2,24 @@
 // Charts take whatever height their row gets, so nothing scrolls and nothing is left empty.
 import { useRef, useState } from 'react';
 import { useNavTarget } from '../assistant/nav.js';
+import { useReportView } from '../assistant/where.js';
 import { useApi } from '../api.js';
+import Pending from '../components/Pending.jsx';
 import LineChart from '../components/charts/LineChart.jsx';
 import { HBars } from '../components/charts/Bars.jsx';
 import { useSize } from '../components/charts/useWidth.js';
-import { Tabs } from '../components/ui.jsx';
+
+import { Caption } from '../components/details.jsx';
 import VibrationTab from './VibrationTab.jsx';
+import { GlassTabs } from '../components/glass/Glass.jsx';
 
 export default function Insights() {
   const [tab, setTab] = useState('baseline');
   useNavTarget('insights', 'tab', setTab);
+  useReportView('insights', tab);                // and tells Ask AutoPulse which view is open
   return (
     <div className="ins tl-auto" data-spot="insights-panel">
-      <Tabs items={[['baseline', 'Adaptive baseline'], ['wear', 'Component wear'], ['vibration', 'Vibration analysis']]} value={tab} onChange={setTab} />
+      <GlassTabs inline items={[['baseline', 'Adaptive baseline'], ['wear', 'Component wear'], ['vibration', 'Vibration analysis']]} value={tab} onChange={setTab} />
       {tab === 'baseline' ? <Baseline /> : tab === 'wear' ? <Wear /> : <div className="ins-scroll"><VibrationTab /></div>}
     </div>
   );
@@ -48,13 +53,14 @@ function Num({ label, value, unit, sub }) {
 }
 
 function Baseline() {
-  const { data } = useApi('/baseline');
-  if (!data) return <div className="muted">Simulating 8 months of one car…</div>;
-  const band = [{ x0: data.fault_day, x1: 239, label: 'valve wear begins' }];
+  const req = useApi('/baseline');
+  const { data } = req;
+  if (!data) return <Pending req={req}>Simulating 8 months of one car…</Pending>;
+  const band = [{ x0: data.fault_day, x1: 239, label: 'valve wear begins', tip: 'valve wear under way' }];
   const chart = (ctx, title) => {
     const c = data.contexts[ctx];
     return (
-      <Sect title={title} meta="log scale">
+      <Sect title={title} meta="log scale" className="glass">
         <FillChart yLog xDomain={[0, 239]} bands={band} hlines={[{ y: data.threshold, label: 'Alarm threshold' }]}
           fmtX={(v) => `d${v}`} fmtY={(v) => (v >= 1 ? v.toFixed(0) : v.toFixed(1))}
           series={[{ id: 's', label: 'Fixed baseline', color: 'var(--s4)', x: c.day, y: c.static },
@@ -65,7 +71,7 @@ function Baseline() {
   const amb = data.contexts.cold_start;
   return (
     <div className="ins-base">
-      <div className="ins-nums">
+      <div className="ins-nums glass">
         <Num label="False-alarm days · fixed" value={data.static_false_alarm_days} sub="Alarms before any fault existed" />
         <Num label="False-alarm days · adaptive" value={data.adaptive_false_alarm_days} sub="Seasons and ageing absorbed" />
         <Num label="Detection delay · adaptive" value={data.adaptive_detection_delay} unit="days" sub="From the first sign of valve wear" />
@@ -74,29 +80,30 @@ function Baseline() {
         {chart('cold_start', 'Cold start · anomaly score')}
         {chart('warm_idle', 'Warm idle · anomaly score')}
       </div>
-      <Sect title="Ambient temperature · summer → winter" className="ins-amb">
+      <Sect title="Ambient temperature · summer → winter" className="ins-amb glass">
         <FillChart xDomain={[0, 239]} fmtX={(v) => `d${v}`} fmtY={(v) => `${v.toFixed(0)}°`} legend={false}
           series={[{ id: 't', label: 'Ambient °C', color: 'var(--s2)', x: amb.day, y: amb.ambient }]} />
-        <div className="chart-caption">One simulated car over 240 days. The fixed baseline false-alarms as winter cold starts get noisier;
-          the adaptive one stays quiet until valve wear begins on day {data.fault_day}, then rises in both contexts.</div>
+        <Caption id="ins.baseline" title="Adaptive baseline" short="One simulated car over 240 days."
+          long={`One simulated car over 240 days. The fixed baseline false-alarms as winter cold starts get noisier; the adaptive one stays quiet until valve wear begins on day ${data.fault_day}, then rises in both contexts.`} />
       </Sect>
     </div>
   );
 }
 
 function Wear() {
-  const { data } = useApi('/wear');
-  if (!data) return <div className="muted">Loading…</div>;
+  const req = useApi('/wear');
+  const { data } = req;
+  if (!data) return <Pending req={req}>Loading the wear forecast…</Pending>;
   const b = data.battery;
   return (
     <div className="ins-wear">
-      <div className="ins-side">
+      <div className="ins-side glass">
         <Sect title="Component health · normal ageing">
           <div className="ins-bars">
             <HBars max={100} fmt={(v) => `${Math.round(v)}%`} items={data.components.map((c) => ({ label: c.name, value: c.health,
               color: c.health > 50 ? 'var(--good)' : c.health > 25 ? 'var(--warning)' : 'var(--critical)' }))} />
           </div>
-          <div className="chart-caption">Like a phone's battery health: slow, expected decline. A sudden step would raise an alert instead.</div>
+          <div className="chart-caption">Slow, expected decline. A sudden step raises an alert instead.</div>
         </Sect>
         {b.months_left && (
           <Sect title="Battery replacement">
@@ -104,7 +111,7 @@ function Wear() {
           </Sect>
         )}
       </div>
-      <Sect title="Battery · cranking voltage dip" className="ins-main">
+      <Sect title="Battery · cranking voltage dip" className="ins-main glass">
         <FillChart xDomain={[0, b.day.length - 1]} hlines={[{ y: b.limit, label: 'Replace battery' }]} fmtX={(v) => `d${v}`}
           fmtY={(v) => `${v.toFixed(1)} V`}
           series={[{ id: 'r', label: 'Measured (cold mornings dip more)', color: 'var(--s4)', x: b.day, y: b.raw, width: 1.2, dim: true },

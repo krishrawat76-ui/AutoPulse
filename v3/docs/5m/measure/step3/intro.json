@@ -1,0 +1,125 @@
+{
+ "id": "intro",
+ "scenario": "Ignition intro + nano flip",
+ "flag": "none",
+ "url": "http://localhost:4173/dashboard.html?intro=ignition&perf=1&debug",
+ "label": "step3",
+ "at": "2026-11-05T20:47:32.825Z",
+ "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 42%; discharging; 6:09 remaining present: true",
+ "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+ "perf": {
+  "secs": 13.36,
+  "frames": {
+   "frames": 711,
+   "fps": 53.25164585783083,
+   "avgMs": 18.77876230661041,
+   "p95Ms": 33.29999999999927,
+   "maxMs": 214.9000000000001,
+   "over20": 62,
+   "min1s": 32,
+   "perSecond": [
+    32,
+    60,
+    60,
+    60,
+    60,
+    60,
+    56,
+    53,
+    53,
+    52,
+    48,
+    37,
+    59
+   ]
+  },
+  "longTasks": {
+   "count": 5,
+   "maxMs": 177,
+   "totalMs": 524
+  },
+  "gl": [
+   {
+    "name": "stage",
+    "drawsPerSec": 50.8,
+    "drawnFrames": 679,
+    "frames": 710,
+    "callsPerDraw": 328,
+    "trisPerDraw": 841758,
+    "maxCalls": 955,
+    "memory": {
+     "geometries": 112,
+     "textures": 3
+    },
+    "programs": 7,
+    "pixelRatio": 1.5
+   }
+  ],
+  "filters": {
+   "backdrop": 6,
+   "backdropOnScreen": 6,
+   "svgFilter": 1,
+   "svgFilterOnScreen": 0,
+   "refract": 0,
+   "ms": 1.7
+  },
+  "heapMB": 55.6,
+  "overlayMs": 10.1,
+  "htmlClass": "glass-frosted"
+ },
+ "cpu": {
+  "renderer": 33.9,
+  "gpu": 30.6,
+  "browser": 1.4,
+  "utility": 0.2,
+  "total": 66.1
+ },
+ "gpuUtil": {
+  "samples": [
+   47,
+   88,
+   86,
+   84,
+   84,
+   84,
+   94,
+   100,
+   100,
+   100,
+   100,
+   99,
+   93,
+   57
+  ],
+  "avg": 86.9,
+  "max": 100,
+  "idleBaseline": 7
+ },
+ "intro": {
+  "sawIgn": true,
+  "handoffMs": 12318,
+  "durationS": 13.3,
+  "memory": {
+   "start": {
+    "t": 1,
+    "ign": true
+   },
+   "peak": {
+    "t": 6166,
+    "ign": true,
+    "name": "stage",
+    "geometries": 207,
+    "textures": 54,
+    "programs": 123
+   },
+   "after5s": {
+    "name": "stage",
+    "geometries": 112,
+    "textures": 3,
+    "programs": 7
+   }
+  }
+ },
+ "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+ "errors": []
+}

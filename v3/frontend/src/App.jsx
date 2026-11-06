@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AudioWaveform, ChevronRight, Ear, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Sun, TrendingUp, Volume2, VolumeX } from 'lucide-react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AudioWaveform, ChevronRight, FlaskConical, Gauge, HeartPulse, LayoutDashboard, Link2, Moon, Printer, Stethoscope, Sun, TrendingUp } from 'lucide-react';
 import { setTheme, useTheme } from './theme.js';
-import { LiveProvider, useLive } from './live.jsx';
+import { LiveProvider, useLive, useLiveSelect } from './live.jsx';
 import { CAR_INFO, carName } from './cars.js';
 import PairDrawer from './components/PairDrawer.jsx';
 import Report from './components/Report.jsx';
-import { LinkButton } from './components/LinkPill.jsx';
-import { AlarmShape, PRIORITY, prio } from './components/hmi.jsx';
+import { RailLink } from './components/LinkPill.jsx';
+import Notifications from './components/notify/Notifications.jsx';
+import TopBlur from './components/TopBlur.jsx';
 import Ask from './assistant/Ask.jsx';
+import { Refractor } from './components/glass/Glass.jsx';
+import { RailLens } from './components/glass/RailLens.jsx';
 import { goTo, spotlight } from './assistant/nav.js';
 import { displayZones, ladder } from './copy/ladder.js';
 import { CarStageProvider, PageScope, useStage } from './stage/stage.jsx';
@@ -16,16 +19,25 @@ import Backdrop from './components/Backdrop.jsx';
 import { createScrollMemory } from './lib/scrollMemory.js';
 import { mark } from './lib/timing.js';
 import Doorway from './components/Doorway.jsx';
+import { DetailsProvider } from './components/details.jsx';
+import { Hint } from './components/Term.jsx';
 import Credits from './components/Credits.jsx';
+import ConnectionNotice from './components/ConnectionNotice.jsx';
 import Intro, { INTRO_MODE, lastCar } from './intro/Intro.jsx';
 import Ignition from './intro/ignition/Ignition.jsx';
-import { onSoundChange, setSoundOn, soundOn } from './intro/sound.js';
 import Overview from './pages/Overview.jsx';
 import HealthCheck from './pages/HealthCheck.jsx';
 import LiveDrive from './pages/LiveDrive.jsx';
 import Signatures from './pages/Signatures.jsx';
 import Insights from './pages/Insights.jsx';
 import Evidence from './pages/Evidence.jsx';
+import { demoEnabled } from './demo/script.js';
+
+// Demo mode (src/demo/): dev builds, or a production build made for the demo (./run.command demo builds with
+// VITE_ALLOW_DEMO=1, spec 5M), and only with ?demo=1. Any other production build drops the import entirely.
+const ALLOW_DEMO = import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEMO === '1';
+const DemoMode = ALLOW_DEMO && demoEnabled(window.location.search, ALLOW_DEMO)
+  ? lazy(() => import('./demo/DemoMode.jsx')) : null;
 
 const PAGES = [
   { id: 'overview', name: 'Cockpit', icon: LayoutDashboard, live: true },
@@ -36,27 +48,15 @@ const PAGES = [
   { id: 'evidence', name: 'Evidence', icon: FlaskConical },
 ];
 
-/** The launch intro's sound, on or off (remembered in this browser, 'ap-sound'). */
-function SoundToggle() {
-  const [on, setOn] = useState(soundOn);
-  useEffect(() => onSoundChange(setOn), []);
-  return (
-    <button className="ask-trigger" aria-pressed={on} onClick={() => setSoundOn(!on)} aria-label="Sound"
-      title={on ? 'Sound on: the launch intro plays the engine. Click to mute.' : 'Sound off. Click to turn it on.'}>
-      {on ? <Volume2 size={16} /> : <VolumeX size={16} />}
-    </button>
-  );
-}
-
-/** Light for bright rooms and projectors, dark for screens. Remembered in this browser. */
+/** Light for bright rooms and projectors, dark for screens. Remembered in this browser. In the rail (spec 5C §1b): the
+ *  hover label names the theme it switches to. */
 function ThemeToggle() {
   const theme = useTheme();
   const light = theme === 'light';
   return (
-    <button className="ask-trigger" aria-pressed={light} onClick={() => setTheme(light ? 'dark' : 'light')}
-      title={light ? 'Switch to the dark theme' : 'Switch to the light theme (bright rooms, projectors)'}
-      aria-label={light ? 'Dark theme' : 'Light theme'}>
-      {light ? <Moon size={16} /> : <Sun size={16} />}
+    <button aria-pressed={light} onClick={() => setTheme(light ? 'dark' : 'light')} aria-label={light ? 'Dark theme' : 'Light theme'}>
+      {light ? <Moon size={19} strokeWidth={1.6} /> : <Sun size={19} strokeWidth={1.6} />}
+      <span className="tip">{light ? 'Dark' : 'Light'}</span>
     </button>
   );
 }
@@ -70,20 +70,24 @@ function Logo({ size = 26 }) {
   );
 }
 
-/** Shown on live screens until a vehicle is streaming. */
+/** Shown on live screens until a vehicle is streaming. Says which link is missing: the AutoPulse server itself (this
+ *  page reconnects by itself), the vehicle (still trying), or no vehicle paired yet. */
 function NoVehicle({ onPair }) {
-  const { link, stale } = useLive();
+  const { link, stale, api, replay } = useLive('link', 'stale', 'api', 'replay');
+  const noServer = !replay && api !== 'open';
   const waiting = ['connecting', 'lost'].includes(link.state) || stale;
+  const title = noServer ? 'Can’t reach the AutoPulse server…' : waiting ? 'Waiting for the vehicle…' : 'No vehicle connected';
+  const note = noServer
+    ? 'The dashboard API (run.bat or run.command, role 2 or 3) isn’t answering. This page reconnects by itself as soon as it is back.'
+    : waiting
+      ? `Trying ${link.host}:${link.port}. Check the vehicle laptop is running and on the same network.`
+      : 'This laptop is the dashboard. Start the vehicle laptop (run.bat or run.command, role 1), then connect with the code it shows.';
   return (
-    <div className="empty tl-auto">
-      <div className="empty-ico"><Link2 size={28} strokeWidth={1.5} /></div>
-      <h2>{waiting ? 'Waiting for the vehicle…' : 'No vehicle connected'}</h2>
-      <p className="note">
-        {waiting
-          ? `Trying ${link.host}:${link.port}. Check the vehicle laptop is running and on the same network.`
-          : 'This laptop is the dashboard. Start the vehicle laptop (run.bat or run.command, role 1), then connect with the code it shows.'}
-      </p>
-      <button className="btn primary" onClick={onPair}><Link2 size={15} />{waiting ? 'Vehicle link' : 'Connect a vehicle'}</button>
+    <div className="empty tl-auto" role={noServer ? 'status' : undefined}>
+      <div className="empty-ico"><Link2 size={28} strokeWidth={1.5} aria-hidden /></div>
+      <h2>{title}</h2>
+      <p className="note">{note}</p>
+      {!noServer && <button className="btn primary" onClick={onPair}><Link2 size={15} aria-hidden />{waiting ? 'Vehicle link' : 'Connect a vehicle'}</button>}
     </div>
   );
 }
@@ -111,19 +115,20 @@ function Shell() {
   const stage = useStage();
   useEffect(() => { document.documentElement.dataset.page = page; }, [page]);   // the backdrop follows the tab
   const [drawer, setDrawer] = useState(false);
+  // spec 5F: while the ignition intro plays, the notification card is neither shown nor announced; it alerts once the HUD
+  // has handed over (or the intro is skipped)
+  const [ignOn, setIgnOn] = useState(INTRO_MODE === 'ignition');
   const [report, setReport] = useState(() => new URLSearchParams(window.location.search).has('report'));
-  const [acked, setAcked] = useState(() => new Set());
   const [tipsOff, setTipsOff] = useState(false);   // rail tooltips hide on click and after navigation
   const [credits, setCredits] = useState(false);
-  const live = useLive();
-  const { link, latest, ready } = live;
+  // 5M step 4: the shell reads only what it shows, so a live frame doesn't re-render the whole app from here
+  const hasLatest = useLiveSelect((s) => !!s.latest);
+  const ready = useLiveSelect((s) => s.ready);
+  const linkState = useLiveSelect((s) => s.link.state);
+  const v = useLiveSelect((s) => s.latest?.vehicle || s.link.vehicle, sameVehicle);
   const P = PAGES.find((p) => p.id === page);
-  const v = latest?.vehicle || link.vehicle;
-  const L = ladder(latest);                 // one severity ladder: banner, headline and score agree
-  const top = L?.top ?? null;
-  const topP = top ? prio(top.status) : null;
   const carRef = useRef(false);
-  carRef.current = !!latest;
+  carRef.current = hasLatest;
 
   /** Every tab switch goes through here: the stage plays the matrix transition, the panels follow it. */
   const setPage = useCallback((to, { deepLink = false } = {}) => {
@@ -164,12 +169,6 @@ function Shell() {
     return () => clearTimeout(id);
   }, [leaving, page, trans]);
 
-  useEffect(() => {                       // Acknowledge from the Signature lab's diagnosis
-    const on = (e) => setAcked((s) => new Set(s).add(e.detail));
-    window.addEventListener('autopulse:ack', on);
-    return () => window.removeEventListener('autopulse:ack', on);
-  }, []);
-
   useEffect(() => {                       // number keys 1-6 switch tabs, through the same transitions
     const on = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || typing(document.activeElement)) return;
@@ -182,6 +181,17 @@ function Shell() {
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
   }, [setPage]);
+
+  // the rail's arrow keys, as the segmented control's: up and down (wrapping), Home and End, focus and screen together
+  const onRailKey = (e) => {
+    const i = railBtns.current.indexOf(document.activeElement);
+    const n = PAGES.length;
+    const next = { ArrowDown: (i + 1) % n, ArrowUp: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+    if (i < 0 || next == null || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    setPage(PAGES[next].id);
+    railBtns.current[next]?.focus({ preventScroll: true });
+  };
 
   useEffect(() => {                       // Ask AutoPulse: go to the screen that holds the answer, then spotlight it
     const on = (e) => {
@@ -196,7 +206,7 @@ function Shell() {
 
   const renderPage = (id) => {
     const live = PAGES.find((x) => x.id === id)?.live;
-    if (live && !latest && id !== 'signatures') return <NoVehicle onPair={() => setDrawer(true)} />;
+    if (live && !hasLatest && id !== 'signatures') return <NoVehicle onPair={() => setDrawer(true)} />;
     switch (id) {
       case 'overview': return <Overview go={setPage} />;
       case 'check': return <HealthCheck />;
@@ -208,20 +218,22 @@ function Shell() {
   };
 
   useEffect(() => {                       // first visit with nothing paired: open the pairing drawer once
-    if (ready && link.state === 'unpaired' && !sessionStorage.getItem('ap-paired-once')) {
+    if (ready && linkState === 'unpaired' && !sessionStorage.getItem('ap-paired-once')) {
       sessionStorage.setItem('ap-paired-once', '1');
       if (INTRO_MODE === 'ignition') return;                // its hold offers Pair itself
       if (INTRO_MODE && INTRO_MODE !== 'reduced') setTimeout(() => setDrawer(true), 6500);   // after the launch intro
       else setDrawer(true);
     }
-  }, [ready, link.state]);
+  }, [ready, linkState]);
 
   return (
     <div className={`shell ${FIT.has(page) ? 'fit-page' : ''}`}>
-      <aside className={`rail ${tipsOff ? 'tips-off' : ''}`} onPointerDown={() => setTipsOff(true)} onPointerLeave={() => setTipsOff(false)}>
+      {/* 5K a11y: the first Tab stop jumps past the rail and the top bar to the screen itself */}
+      <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); mainRef.current?.focus(); }}>Skip to content</a>
+      <aside className={`rail ${tipsOff ? 'tips-off' : ''}`} aria-label="Screens and settings" onPointerDown={() => setTipsOff(true)} onPointerLeave={() => setTipsOff(false)}>
         <a className="rail-logo" href="/" aria-label="AutoPulse home page" title="AutoPulse home page"><Logo /></a>
-        <nav aria-label="Screens">
-          <span className="rail-pill" aria-hidden style={{ '--k': PAGES.findIndex((x) => x.id === page) }} />
+        <nav aria-label="Screens" onKeyDown={onRailKey}>
+          <RailLens index={PAGES.findIndex((x) => x.id === page)} />
           {PAGES.map(({ id, name, icon: Icon }, i) => (
             <button key={id} ref={(el) => { railBtns.current[i] = el; }} className={page === id ? 'on' : ''} onClick={() => setPage(id)} aria-label={name}
               aria-current={page === id ? 'page' : undefined}>
@@ -230,6 +242,11 @@ function Shell() {
             </button>
           ))}
         </nav>
+        {/* spec 5C §1b: the vehicle link and the theme live at the foot of the rail, above the version */}
+        <div className="rail-tools">
+          <RailLink onClick={() => setDrawer(true)} />
+          <ThemeToggle />
+        </div>
         <button className="rail-foot" onClick={() => setCredits(true)} title="Credits: car models, sound, fonts" aria-label="Credits">v4</button>
       </aside>
 
@@ -241,38 +258,27 @@ function Shell() {
         <div className="bar-pills" id="bar-pills" />
         {!v ? <span className="hpill quiet">No vehicle</span> : !['overview', 'signatures'].includes(page) && (
           <span className="hpill quiet" title={CAR_INFO[v.car_type]?.spec}>{carName(v.car_type)} · unit {v.unit}
-            {latest && <> · {latest.row.ignition ? <span className="num">{mmss(latest.row.t)}</span> : 'engine off'}</>}</span>
+            <CarClock /></span>
         )}
         <div className="right">
-          <button className="pill-btn sixth" onClick={() => goTo({ page: 'signatures', mode: 'real', audio: 'mic', arm: true })}
-            title="Open Signature lab › Sixth sense and start listening">
-            <Ear size={15} aria-hidden />Activate sixth sense
-          </button>
-          <Ask page={page} />
-          <SoundToggle />
-          <ThemeToggle />
+          <Hint id="stethoscope">
+            <button className="pill-btn stethoscope" onClick={() => goTo({ page: 'signatures', mode: 'real', audio: 'mic', arm: true })}>
+              <Stethoscope size={15} aria-hidden />Stethoscope
+            </button>
+          </Hint>
+          <Ask page={page} held={ignOn} />
+          <Notifications held={ignOn} onGuidance={() => setPage('drive')} />
           <button className="ask-trigger" onClick={() => setReport(true)} aria-label="Health report" title="Printable health report for this car">
             <Printer size={16} />
           </button>
-          <LinkButton onClick={() => setDrawer(true)} />
         </div>
       </header>
-
-      {top && (
-        <div className="banner" style={{ '--c': PRIORITY[topP].color }} role="alert">
-          <AlarmShape priority={topP} size={18} flash={!acked.has(top.raw)} />
-          <b>{top.title}</b>
-          <span className="act">{top.sub}</span>
-          <span className="ack row" style={{ gap: 10 }}>
-            <span className="ack-state">{acked.has(top.raw) ? 'Acknowledged' : 'Unacknowledged'}</span>
-            {!acked.has(top.raw) && <button className="btn primary" onClick={() => setAcked((s) => new Set(s).add(top.raw))}>Acknowledge</button>}
-            <button className="btn ghost" onClick={() => setPage('drive')}>Guidance</button>
-          </span>
-        </div>
-      )}
+      <TopBlur />
+      <Refractor />
 
       {/* B15: any scroll wakes the stage for a frame (cheap insurance against a stale canvas under the glass) */}
-      <main className="main" ref={mainRef} onScroll={() => stage?.wake()}>
+      <main className="main" id="main" tabIndex={-1} ref={mainRef} onScroll={() => stage?.wake()} aria-label={P.name}>
+        <h1 className="sr-only">{P.name}</h1>
         {/* Nothing remounts on a tab switch (spec 01 §2): each page keeps its own keyed layer. The page being
             left stays mounted while its panels drop out (0.18 s, starting --tl-leave-delay after the switch, so it
             ends as the new panels begin: v4 bug B8); the new one's panels rise in on the transition's timing
@@ -289,7 +295,7 @@ function Shell() {
               style={timing} aria-hidden={on ? undefined : true}>
               <PageScope active={on}>
                 <div className="page" style={FIT.has(id) ? { height: '100%' } : undefined}>
-                  {renderPage(id)}
+                  <DetailsProvider page={id}>{renderPage(id)}</DetailsProvider>
                 </div>
               </PageScope>
             </div>
@@ -297,25 +303,41 @@ function Shell() {
         })}
         <Doorway page={page} go={setPage} mainRef={mainRef} />
       </main>
-      {INTRO_MODE === 'ignition' ? <Ignition onPair={() => setDrawer(true)} /> : INTRO_MODE && <Intro mode={INTRO_MODE} />}
+      {INTRO_MODE === 'ignition' ? <Ignition onPair={() => setDrawer(true)} onEnd={() => setIgnOn(false)} /> : INTRO_MODE && <Intro mode={INTRO_MODE} />}
+      <ConnectionNotice onPair={() => setDrawer(true)} />
       {drawer && <PairDrawer onClose={() => setDrawer(false)} />}
       {credits && <Credits onClose={() => setCredits(false)} />}
       {report && <Report onClose={() => setReport(false)} />}
+      {DemoMode && <Suspense fallback={null}><DemoMode /></Suspense>}
     </div>
   );
 }
 
+const sameVehicle = (a, b) => a === b || (!!a && !!b && a.car_type === b.car_type && a.unit === b.unit);
+
+/** The trip clock in the bar's car pill: the only part of the shell that changes every second. */
+function CarClock() {
+  const row = useLiveSelect((s) => s.latest?.row ?? null);
+  return row ? <> · {row.ignition ? <span className="num">{mmss(row.t)}</span> : 'engine off'}</> : null;
+}
+
 /** The persistent car stage, fed the paired car and the zone colours the ladder gives the pages. */
 function StageRoot({ children }) {
-  const { latest, link } = useLive();
+  // 5M step 4: one string for what the stage shows (car, zone colours, mood): it re-renders only when that changes
+  const key = useLiveSelect((s) => {
+    const latest = s.latest;
+    const status = latest ? ladder(latest)?.status : 'ok';
+    return JSON.stringify([(latest?.vehicle || s.link.vehicle)?.car_type ?? null, latest ? displayZones(latest) : {},
+      status === 'critical' ? 'critical' : status === 'warning' ? 'warning' : 'ok', !!latest]);   // the floor pool's tint (advisory is neutral)
+  });
+  const [carType, zones, mood, hasLatest] = useMemo(() => JSON.parse(key), [key]);
+  const v = carType ? { car_type: carType } : null;
   const theme = useTheme();
-  const v = latest?.vehicle || link.vehicle;
-  const zones = latest ? displayZones(latest) : {};
-  if (latest) mark('ws');
+  if (hasLatest) mark('ws');
   useEffect(() => {                       // the launch intro shows this car before the live link says which is paired
     if (v?.car_type) { try { localStorage.setItem('ap-last-car', v.car_type); } catch { /* storage blocked */ } }
   }, [v?.car_type]);
-  return <CarStageProvider type={v?.car_type ?? (INTRO_MODE ? lastCar() : null)} hint={lastCar()} zones={zones} theme={theme} backdrop={<Backdrop />}>{children}</CarStageProvider>;
+  return <CarStageProvider type={v?.car_type ?? (INTRO_MODE ? lastCar() : null)} hint={lastCar()} zones={zones} theme={theme} mood={mood} backdrop={<Backdrop />}>{children}</CarStageProvider>;
 }
 
 export default function App() {

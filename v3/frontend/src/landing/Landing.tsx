@@ -11,6 +11,7 @@ import { Cursor } from './Cursor';
 import { Preloader } from './Preloader';
 import { heroIntro, setupReveals } from './reveals';
 import { installExit } from './exit';
+import { useRefract } from './glass';
 import { CTA, DASHBOARD_URL, EVENT, GITHUB_URL, HERO, NAV_LABELS, RECOGNITION, SENSOR_ARRAY, SIGNATURES, STATE_KEYS, TEAM_NAME } from './content';
 import type { StateKey } from './content';
 
@@ -50,6 +51,10 @@ export function Landing() {
   const nav = useRef({ section: 0, card: 0, detail: false });
   nav.current = { section, card, detail };
   const root = useRef<HTMLDivElement>(null);
+  const launchHero = useRef<HTMLAnchorElement>(null);    // "Launch dashboard": refracting glass on Chromium
+  const launchCta = useRef<HTMLAnchorElement>(null);
+  useRefract(launchHero);
+  useRefract(launchCta);
   const pre = useRef<Preloader | null>(null);
   const clusterTags = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -271,7 +276,7 @@ export function Landing() {
                 {HERO.sub}
               </p>
               <div className="tt-actions" data-hero>
-                <a className="tt-btn tt-btn--primary" href={DASHBOARD_URL}>
+                <a ref={launchHero} className="tt-btn tt-btn--primary g-refract" href={DASHBOARD_URL}>
                   {HERO.primary} <span className="tt-btn__arrow">→</span>
                 </a>
                 <a className="tt-btn tt-btn--ghost" href="#sensors" onClick={(e) => goTo(e, '#sensors')}>
@@ -408,7 +413,7 @@ export function Landing() {
                 {CTA.sub}
               </p>
               <div className="tt-actions" data-reveal="fade">
-                <a className="tt-btn tt-btn--primary tt-btn--lg" href={DASHBOARD_URL}>
+                <a ref={launchCta} className="tt-btn tt-btn--primary tt-btn--lg g-refract" href={DASHBOARD_URL}>
                   {CTA.button} <span className="tt-btn__arrow">→</span>
                 </a>
               </div>

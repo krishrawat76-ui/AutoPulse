@@ -1,0 +1,309 @@
+[
+ {
+  "id": "interact",
+  "scenario": "Interacting (tabs, hover)",
+  "flag": "none",
+  "url": "http://localhost:4173/dashboard.html?page=overview&intro=0&perf=1&debug",
+  "label": "edges-lens-after2",
+  "at": "2026-11-06T15:27:19.003Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 79%; discharging; 6:09 remaining present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "ready": true,
+  "perf": {
+   "secs": 15.1,
+   "frames": {
+    "frames": 897,
+    "fps": 59.45949529030419,
+    "avgMs": 16.818171683389075,
+    "p95Ms": 17.700000000000728,
+    "maxMs": 83.29999999999927,
+    "over20": 6,
+    "min1s": 59,
+    "perSecond": [
+     60,
+     59,
+     60,
+     60,
+     59,
+     60,
+     60,
+     60,
+     60,
+     59,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 1,
+    "maxMs": 73,
+    "totalMs": 73
+   },
+   "gl": [
+    {
+     "name": "stage",
+     "drawsPerSec": 55.8,
+     "drawnFrames": 843,
+     "frames": 897,
+     "callsPerDraw": 218,
+     "trisPerDraw": 915506,
+     "maxCalls": 218,
+     "memory": {
+      "geometries": 113,
+      "textures": 6
+     },
+     "programs": 9,
+     "pixelRatio": 1
+    }
+   ],
+   "filters": {
+    "backdrop": 2,
+    "backdropOnScreen": 2,
+    "svgFilter": 1,
+    "svgFilterOnScreen": 0,
+    "refract": 0,
+    "ms": 1.7
+   },
+   "heapMB": 35.8,
+   "overlayMs": 8.9,
+   "htmlClass": "glass-frosted q-balanced frost-stage"
+  },
+  "cpu": {
+   "renderer": 34.9,
+   "gpu": 25.6,
+   "browser": 2.8,
+   "utility": 0.1,
+   "total": 63.4
+  },
+  "gpuUtil": {
+   "samples": [
+    73,
+    79,
+    73,
+    75,
+    76,
+    75,
+    76,
+    75,
+    73,
+    77,
+    74,
+    73,
+    74,
+    72,
+    77
+   ],
+   "avg": 74.8,
+   "max": 79,
+   "idleBaseline": 71
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ },
+ {
+  "id": "high",
+  "scenario": "Cockpit idle · quality=high",
+  "flag": "quality=high",
+  "url": "http://localhost:4173/dashboard.html?page=overview&intro=0&quality=high&perf=1&debug",
+  "label": "edges-lens-after2",
+  "at": "2026-11-06T15:28:25.161Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 78%; discharging; 5:59 remaining present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "ready": true,
+  "perf": {
+   "secs": 15,
+   "frames": {
+    "frames": 900,
+    "fps": 60.04643591041352,
+    "avgMs": 16.653777777784402,
+    "p95Ms": 18,
+    "maxMs": 18.700000000000728,
+    "over20": 0,
+    "min1s": 60,
+    "perSecond": [
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 0,
+    "maxMs": 0,
+    "totalMs": 0
+   },
+   "gl": [
+    {
+     "name": "stage",
+     "drawsPerSec": 30,
+     "drawnFrames": 450,
+     "frames": 900,
+     "callsPerDraw": 218,
+     "trisPerDraw": 912012,
+     "maxCalls": 218,
+     "memory": {
+      "geometries": 113,
+      "textures": 6
+     },
+     "programs": 9,
+     "pixelRatio": 1.5
+    }
+   ],
+   "filters": {
+    "backdrop": 2,
+    "backdropOnScreen": 2,
+    "svgFilter": 1,
+    "svgFilterOnScreen": 0,
+    "refract": 0,
+    "ms": 1.3
+   },
+   "heapMB": 30.5,
+   "overlayMs": 9.1,
+   "htmlClass": "q-high glass-frosted frost-stage"
+  },
+  "cpu": {
+   "renderer": 22.3,
+   "gpu": 20.3,
+   "browser": 0.5,
+   "utility": 0.1,
+   "total": 43.2
+  },
+  "gpuUtil": {
+   "samples": [
+    77,
+    79,
+    80,
+    78,
+    83,
+    80,
+    76,
+    73,
+    74,
+    76,
+    77,
+    70,
+    77,
+    80,
+    78
+   ],
+   "avg": 77.2,
+   "max": 83,
+   "idleBaseline": 71.3
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ },
+ {
+  "id": "high-turning",
+  "scenario": "Cockpit, turntable turning · quality=high",
+  "flag": "quality=high",
+  "url": "http://localhost:4173/dashboard.html?page=overview&intro=0&quality=high&perf=1&debug",
+  "label": "edges-lens-after2",
+  "at": "2026-11-06T15:29:31.469Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 78%; discharging; 6:13 remaining present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "ready": true,
+  "perf": {
+   "secs": 15,
+   "frames": {
+    "frames": 900,
+    "fps": 60.04483347561407,
+    "avgMs": 16.654222222235468,
+    "p95Ms": 18.19999999999891,
+    "maxMs": 18.700000000000728,
+    "over20": 0,
+    "min1s": 60,
+    "perSecond": [
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 0,
+    "maxMs": 0,
+    "totalMs": 0
+   },
+   "gl": [
+    {
+     "name": "stage",
+     "drawsPerSec": 30,
+     "drawnFrames": 450,
+     "frames": 900,
+     "callsPerDraw": 218,
+     "trisPerDraw": 912013,
+     "maxCalls": 218,
+     "memory": {
+      "geometries": 113,
+      "textures": 6
+     },
+     "programs": 9,
+     "pixelRatio": 1.5
+    }
+   ],
+   "filters": {
+    "backdrop": 2,
+    "backdropOnScreen": 2,
+    "svgFilter": 1,
+    "svgFilterOnScreen": 0,
+    "refract": 0,
+    "ms": 2.6
+   },
+   "heapMB": 32,
+   "overlayMs": 10.1,
+   "htmlClass": "q-high glass-frosted frost-stage"
+  },
+  "cpu": {
+   "renderer": 23,
+   "gpu": 20.1,
+   "browser": 0.5,
+   "utility": 0.1,
+   "total": 43.7
+  },
+  "gpuUtil": {
+   "samples": [
+    77,
+    75,
+    80,
+    71,
+    71,
+    73,
+    72,
+    69,
+    68,
+    69,
+    73,
+    75,
+    73,
+    71,
+    76
+   ],
+   "avg": 72.9,
+   "max": 80,
+   "idleBaseline": 70.8
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ }
+]

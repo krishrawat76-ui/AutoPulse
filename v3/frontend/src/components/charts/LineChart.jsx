@@ -1,29 +1,27 @@
-// Line chart: thin 2px lines, hairline grid, one y-axis, crosshair + tooltip on hover.
-// Legend for 2+ series (text in ink, colour only on the swatch). Optional markers, bands, threshold.
-import { useMemo, useRef, useState } from 'react';
+// Line chart: thin 2px lines, hairline grid, one y-axis. Legend for 2+ series (text in ink, colour only on the
+// swatch). Optional markers, bands, threshold. Hover (spec 5B Part D, useChartHover): a crosshair snapped to the
+// nearest point with a dot on each series, the series nearest the pointer highlighted (the others dim to 25 %), and
+// a solid-glass tooltip; focus and the arrow keys do the same. All of it moves through refs, never a re-render.
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { scaleLinear, scaleLog } from 'd3-scale';
 import { line } from 'd3-shape';
 import { useWidth } from './useWidth.js';
+import { nearestIndex, placeTip, setAttrs, useChartHover } from './useChartHover.js';
 
 const M = { l: 48, r: 16, t: 12, b: 30 };
-
-function nearest(xs, v) {
-  let lo = 0, hi = xs.length - 1;
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (xs[mid] < v) lo = mid; else hi = mid;
-  }
-  return Math.abs(xs[lo] - v) <= Math.abs(xs[hi] - v) ? lo : hi;
-}
+const finite = (v) => v != null && Number.isFinite(v);
 
 export default function LineChart({
   series, height = 280, yLog = false, xDomain, yDomain, markers = [], bands = [], hlines = [], guides = [],
-  cursorX = null, fmtX = (v) => v, fmtY = (v) => v, xTitle, yTitle, legend = true,
+  cursorX = null, fmtX = (v) => v, fmtY = (v) => v, xTitle, yTitle, legend = true, fmtTipX,
 }) {
   const ref = useRef(null);
   const width = useWidth(ref);
-  const [hover, setHover] = useState(null);
   const H = height, W = Math.max(width, 200);
+  const cross = useRef(null);
+  const dots = useRef([]);
+  const lines = useRef([]);
+  const tipEl = useRef(null);
 
   const { x, y } = useMemo(() => {
     const xs = series.flatMap((s) => s.x);
@@ -46,17 +44,53 @@ export default function LineChart({
       .x((d) => x(d[0])).y((d) => y(d[1]))(pts);
   });
 
-  const onMove = (e) => {
-    const r = ref.current.getBoundingClientRect();
-    const px = e.clientX - r.left;
-    if (px < M.l || px > W - M.r) return setHover(null);
-    const xv = x.invert(px);
-    const rows = series.map((s) => {
-      const i = nearest(s.x, xv);
-      return { s, i, xv: s.x[i], yv: s.y[i] };
-    });
-    setHover({ px: x(rows[0].xv), xv: rows[0].xv, rows });
-  };
+  // the crosshair snaps to the first series' points; every other series shows its value nearest that x
+  const base = series[0]?.x ?? [];
+  const hover = useChartHover({
+    n: base.length,
+    label: `${series.map((s) => s.label).join(', ')}. Arrow keys read the values.`,
+    pick: (px) => (px < M.l - 4 || px > W - M.r + 4 ? null : nearestIndex(base, x.invert(px))),
+    draw: (i, pointer) => {
+      if (i == null || !finite(base[i])) {
+        setAttrs(cross.current, null);
+        dots.current.forEach((d) => setAttrs(d, null));
+        lines.current.forEach((l, k) => {
+          if (!l) return;
+          l.style.opacity = series[k]?.dim ? 0.55 : 1;
+          l.style.strokeWidth = '';
+        });
+        placeTip(tipEl.current, null);
+        return;
+      }
+      const xv = base[i], px = x(xv);
+      setAttrs(cross.current, { x1: px, x2: px, y1: M.t, y2: H - M.b });
+      const rows = series.map((s, k) => {
+        const j = k === 0 ? i : nearestIndex(s.x, xv);
+        const yv = s.y[j];
+        const ok = finite(yv) && (!yLog || yv > 0);
+        setAttrs(dots.current[k], ok ? { cx: x(s.x[j]), cy: y(yv) } : null);
+        return { s, yv, py: ok ? y(yv) : null };
+      });
+      // the series nearest the pointer (or the first, from the keyboard) is the one in focus
+      let hot = 0;
+      if (pointer && rows.length > 1) {
+        hot = rows.reduce((b, r, k) => (r.py != null && Math.abs(r.py - pointer.py) < Math.abs((rows[b].py ?? 1e9) - pointer.py) ? k : b), 0);
+      }
+      lines.current.forEach((l, k) => {
+        if (!l) return;
+        const multi = rows.length > 1;
+        l.style.opacity = !multi || k === hot ? 1 : 0.25;
+        l.style.strokeWidth = !multi || k === hot ? `${(series[k].width || 2) + 0.5}px` : '';
+      });
+      const band = bands.find((b) => b.label && xv >= b.x0 && xv <= b.x1);
+      placeTip(tipEl.current, {
+        head: fmtTipX ? fmtTipX(xv) : `${fmtX(xv)}${xTitle ? ` ${xTitle}` : ''}`,
+        rows: rows.map((r, k) => ({ label: r.s.label, value: finite(r.yv) ? fmtY(r.yv) : '–', unit: r.s.unit, color: rows.length > 1 ? r.s.color : undefined, hot: k === hot })),
+        note: band ? band.tip ?? `inside ${band.label}` : undefined,
+      }, { x: px, y: rows[hot].py ?? M.t }, { w: W, h: H });
+    },
+  });
+  useLayoutEffect(() => { hover.redraw(); });              // new data under a still pointer: follow it
 
   // Marker labels: each goes on the first row where it clears every label already placed, and flips to the
   // left of its line near the right edge. Markers that land on the same pixel with the same text are drawn once.
@@ -83,15 +117,14 @@ export default function LineChart({
   const yt = (yLog ? y.ticks(4) : y.ticks(Math.min(5, yMax))).filter((v, i, a) => a.length <= yMax || i % Math.ceil(a.length / yMax) === 0);
 
   return (
-    <div className="chart" ref={ref}>
+    <div className="chart chart-hover" ref={ref} {...hover.props}>
       {legend && series.length > 1 && (
         <div className="legend">
           {series.map((s) => <span key={s.id}><i className="sw line" style={{ background: s.color }} />{s.label}</span>)}
           {hlines.map((h) => <span key={h.label}><i className="sw line" style={{ background: 'var(--ink-2)' }} />{h.label}</span>)}
         </div>
       )}
-      <svg width={W} height={H} onMouseMove={onMove} onMouseLeave={() => setHover(null)} role="img"
-        aria-label={series.map((s) => s.label).join(', ')}>
+      <svg width={W} height={H} aria-hidden>
         {bands.map((b) => (
           <g key={b.label}>
             <rect x={x(b.x0)} y={M.t} width={Math.max(0, x(b.x1) - x(b.x0))} height={H - M.t - M.b} fill={b.fill || 'var(--band)'} />
@@ -105,7 +138,7 @@ export default function LineChart({
           </g>
         ))}
         {/* faint unlabelled vertical guides, e.g. one per engine firing */}
-        {guides.map((g) => <line key={g} x1={x(g)} x2={x(g)} y1={M.t} y2={H - M.b} stroke="var(--grid)" strokeDasharray="2 3" />)}
+        {guides.map((g, i) => <line key={i} x1={x(g)} x2={x(g)} y1={M.t} y2={H - M.b} stroke="var(--grid)" strokeDasharray="2 3" />)}
         <line x1={M.l} x2={W - M.r} y1={H - M.b} y2={H - M.b} stroke="var(--axis)" />
         {xt.map((v) => <text key={v} x={x(v)} y={H - M.b + 16} textAnchor="middle">{fmtX(v)}</text>)}
         {xTitle && <text x={W - M.r} y={H - 2} textAnchor="end">{xTitle}</text>}
@@ -122,26 +155,13 @@ export default function LineChart({
             <line x1={M.l} x2={W - M.r} y1={y(h.y)} y2={y(h.y)} stroke="var(--ink-2)" strokeDasharray="5 4" strokeWidth="1" />
           </g>
         ))}
-        {paths.map((d, i) => <path key={series[i].id} d={d} fill="none" stroke={series[i].color} strokeWidth={series[i].width || 2}
-          strokeLinejoin="round" strokeLinecap="round" opacity={series[i].dim ? 0.55 : 1} />)}
+        {paths.map((d, i) => <path key={series[i].id} ref={(el) => { lines.current[i] = el; }} d={d} fill="none" stroke={series[i].color}
+          strokeWidth={series[i].width || 2} strokeLinejoin="round" strokeLinecap="round" opacity={series[i].dim ? 0.55 : 1} className="ch-line" />)}
         {cursorX != null && <line x1={x(cursorX)} x2={x(cursorX)} y1={M.t} y2={H - M.b} stroke="var(--accent)" strokeWidth="1.5" />}
-        {hover && (
-          <g>
-            <line x1={hover.px} x2={hover.px} y1={M.t} y2={H - M.b} stroke="var(--muted)" />
-            {hover.rows.map(({ s, xv, yv }) => yv != null && Number.isFinite(yv) && (
-              <circle key={s.id} cx={x(xv)} cy={y(yv)} r="4.5" fill={s.color} stroke="var(--surface)" strokeWidth="2" />
-            ))}
-          </g>
-        )}
+        <line ref={cross} className="ch-cross" style={{ display: 'none' }} />
+        {series.map((s, k) => <circle key={s.id} ref={(el) => { dots.current[k] = el; }} r="4" className="ch-dot" fill={s.color} style={{ display: 'none' }} />)}
       </svg>
-      {hover && (
-        <div className="tip" style={{ left: Math.min(hover.px + 12, W - 170), top: 18 }}>
-          <div className="tx">{fmtX(hover.xv)}{xTitle ? ` ${xTitle}` : ''}</div>
-          {hover.rows.map(({ s, yv }) => (
-            <div className="tr" key={s.id}><i className="sw" style={{ background: s.color }} />{s.label}<b>{yv == null ? '–' : fmtY(yv)}</b></div>
-          ))}
-        </div>
-      )}
+      <div ref={tipEl} className="chart-tip solid-glass" hidden aria-live="polite" />
     </div>
   );
 }

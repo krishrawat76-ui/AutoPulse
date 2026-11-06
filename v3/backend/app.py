@@ -34,6 +34,8 @@ from autopulse.realdata import estimate_rpm
 from autopulse.vibclassify import make_classifier
 from autopulse.vibstream import run_session
 from backend.live import LiveHub, build_sig
+from backend.agent.events import EventLog
+from backend.agent.route import make_router as agent_router
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / "models"
@@ -79,6 +81,12 @@ def meta():
 # ------------------------------------------------------------------ live link to the vehicle
 hub = LiveHub(models)
 
+# ------------------------------------------------------------------ Ask AutoPulse, the agent (spec 5I, backend/agent)
+agent_events = EventLog()
+hub.on_frame.append(agent_events.observe)
+agent = agent_router(lambda: (hub.latest, list(hub.history), agent_events))
+app.include_router(agent)
+
 
 class Pair(BaseModel):
     host: str
@@ -115,6 +123,7 @@ async def unpair():
 @app.post("/api/serviced")
 def serviced():
     hub.serviced()
+    agent_events.serviced()
     return {"ok": True}
 
 
@@ -355,6 +364,7 @@ async def warm():
     threading.Thread(target=lambda: (models(), real_audio.load_real_models(), _life(), live_model()), daemon=True).start()
     hub.loop = asyncio.get_running_loop()
     hub.start_discovery()
+    agent.client.warm()                                   # load the local model now so the first question is quick
     auto = os.environ.get("AUTOPULSE_AUTOPAIR")          # "host:port:code", set by run.bat in the Both role
     if auto:
         host, port, code = auto.rsplit(":", 2)
@@ -372,6 +382,36 @@ async def _autopair(host, port, code):
             return
         hub.set_link(state="connecting", error=None)       # still starting up: say so, not "couldn't connect"
         await asyncio.sleep(2)
+
+
+# ------------------------------------------------------------------ /vapi -> the vehicle node (single-port mode)
+# Spec 5M: in single-port mode (./run.command demo) nothing else proxies /vapi, which the vehicle control panel, the demo
+# bar and the ignition intro's Start call; Vite's dev server does it in the other modes (vite.config.js). Plain HTTP to the
+# node's /api, standard library only, in a thread (the node is on this laptop: AUTOPULSE_VEHICLE_URL to point elsewhere).
+VEHICLE_URL = os.environ.get("AUTOPULSE_VEHICLE_URL", "http://127.0.0.1:8200").rstrip("/")
+
+
+def _forward(method: str, url: str, body: bytes, content_type: str):
+    import urllib.error
+    import urllib.request
+    req = urllib.request.Request(url, data=body if method not in ("GET", "HEAD") else None, method=method,
+                                 headers={"Content-Type": content_type} if content_type else {})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, r.read(), r.headers.get("Content-Type", "application/json")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(), e.headers.get("Content-Type", "application/json")
+    except (urllib.error.URLError, OSError) as e:
+        return 502, json.dumps({"detail": f"vehicle node not reachable at {VEHICLE_URL}: {e}"}).encode(), "application/json"
+
+
+@app.api_route("/vapi/{path:path}", methods=["GET", "POST", "PUT", "DELETE"])
+async def vapi(path: str, request: Request):
+    from fastapi.responses import Response
+    query = f"?{request.url.query}" if request.url.query else ""
+    status, content, ctype = await run_in_threadpool(
+        _forward, request.method, f"{VEHICLE_URL}/api/{path}{query}", await request.body(), request.headers.get("content-type", ""))
+    return Response(content=content, status_code=status, media_type=ctype)
 
 
 # ------------------------------------------------------------------ built frontend (single-port mode)
