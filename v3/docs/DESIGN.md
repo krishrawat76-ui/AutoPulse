@@ -215,7 +215,7 @@ The car is one fixed WebGL canvas behind the shell (`z-index: 0`), shared by all
 pin labels and chips are glass pills; a card with a CSS `filter` or an `opacity` animation must not wrap a `backdrop-filter`. The stage, the floor pool/grid and the intro are out of scope here.
 
 ## 13. Kill switches and dev hooks
-`?noblur` (progressive blur), `?noisland` (pill morph), `?nonotif` (card animation), `?nofrost` (the stage's frost under the cards), `?glass=solid` / `?noglass` (Liquid Glass / every backdrop-filter), `?nostage` (no 3-D canvas: use it for screenshots on a machine without a GPU), `?debug` (enables the `__island`, `__notify`, `__notifySeek` hooks in a production build; they are always on in `vite dev`).
+`?noblur` (progressive blur), `?noisland` (pill morph), `?nonotif` (card animation), `?nofrost` (the stage's frost under the cards), `?quality=high|balanced|low|auto` (spec 5M §1f, `lib/quality.js`: the automatic level, overridden and remembered), `?glass=solid` / `?noglass` (Liquid Glass / every backdrop-filter), `?nostage` (no 3-D canvas: use it for screenshots on a machine without a GPU), `?debug` (enables the `__island`, `__notify`, `__notifySeek` hooks in a production build; they are always on in `vite dev`).
 
 ## 14. Where things live
 `src/styles.css` (tokens, v3 base) · `src/v4.css` (v4 look: glass, shell, pills, notification card `.nt-*`, gradient `.bd-grad`) · `src/components/Backdrop.jsx`, `TopBlur.jsx`, `Island.jsx`, `islands.jsx`, `hmi.jsx`, `Term.jsx` ·

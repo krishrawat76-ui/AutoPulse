@@ -97,3 +97,12 @@ test('5M 3c: cards over the stage get the light tint, in both themes, and fade o
   assert.match(stage, /KILL\.frost/);
   assert.match(stage, /prefers-reduced-transparency: reduce/);
 });
+
+test('5M §1f: the Low quality level is solid glass; the pins sit under the shell', () => {
+  const g = read('glass.css');
+  assert.match(g, /html\.q-low \{[^}]*--g-tint: rgba\(24, 22, 20, \.94\)/);
+  assert.match(g, /html\.q-low :is\(\.nt-bg, \.agent, \.g-refract\[data-lg-refract\]\) \{[^}]*backdrop-filter: none/);
+  assert.match(g, /html\.q-low \.top-blur > i \{ display: none; \}/);
+  assert.match(read('styles.css'), /\.car-pins \{[^}]*z-index: 0;/);
+  assert.match(read('stage/StageCanvas.jsx'), /quality\.tier !== 'low'/);
+});

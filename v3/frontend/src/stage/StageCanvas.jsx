@@ -21,6 +21,7 @@ import { registerRenderer } from '../lib/perfOverlay.js';
 import { KILL } from '../lib/killSwitch.js';
 import { createFrost } from './frost.js';
 import { createFrostRects } from './frostRects.js';
+import { DPR as TIER_DPR, quality } from '../lib/qualityApp.js';
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // a direct load of a tab without the car downloads nothing early (dashboard.html skips its preload too)
@@ -49,7 +50,8 @@ const WATCH_MS = 250;
 const SWEEPS = new Set(['dive', 'pullout']);
 /** The pixel ratio the look was drawn at (before 5M the canvas used min(devicePixelRatio, 2)): line widths scale from it. */
 const LOOK_DPR = Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, 2);
-const restDpr = () => Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, MAX_DPR);
+// spec 5M §1f: the quality level caps it further (High 1.5, Balanced 1.25, Low 1)
+const restDpr = () => Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, MAX_DPR, TIER_DPR[quality.tier] ?? MAX_DPR);
 /**
  * Spec 5M step 3c: the cards over the car are frosted by the stage itself (stage/frost.js): a blurred copy of the scene
  * inside their rounded rects, drawn only when the stage draws anyway. Off with ?nofrost and for reduced transparency
@@ -122,8 +124,9 @@ function Scene({ store, type, hint, zonesKey, theme, want }) {
   const xrayPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(1, 0, 0), -1e4), []);   // the HUD scan's, on the x-ray car
   const shown = useRef(true);          // 5M: the canvas is visible (hidden while nothing is on it, B15)
   const timer = useRef(0);             // 5M: the next slow frame
-  const dprNow = useRef(restDpr());
+  const dprNow = useRef(0);            // 0: the first frame applies the rest ratio (the Canvas starts at its own 1.5)
   const pruneIn = useRef(0);           // 5M: frames until the intro's stale programs are released
+  const lastFrame = useRef({ t: 0, expected: 1000 / 60 });   // 5M §1f: frame times for the quality level
   const frost = useRef({ target: 0, mix: 0 });   // 5M 3c: the stage's frost, fading 0..1
   const frostRects = useRef(null);     // 5M 3c: the cards it frosts (stage/frostRects.js)
   // 5M step 4: the frost pass lives as long as the stage and compiles at once, in the background: created on its first
@@ -310,19 +313,27 @@ function Scene({ store, type, hint, zonesKey, theme, want }) {
       const r = director.spec.rect;
       scrolledAway.current = r.y + r.h < 0 || r.y > H;
     }
-    director.hold = hidden.current || scrolledAway.current;
+    // 5M §1f: the turntable's idle spin is High only (Balanced and Low: ambient motion off)
+    director.hold = hidden.current || scrolledAway.current || quality.tier !== 'high';
     // 5M: two frames after the intro is done, the dashboard has drawn with its own state: drop the intro's variants
     if (pruneIn.current > 0 && --pruneIn.current === 0) {
       const n = pruneStalePrograms(gl, scene);
       if (import.meta.env.DEV) console.info(`[stage] released ${n} intro program references; ${gl.info.programs.length} programs left`);
     }
     // 5M 3c: the frost (and the cards' light tint) while the car is on screen and no intro owns the canvas
-    const frostWant = FROST_ON && visible && !introOn ? 1 : 0;
+    const frostWant = FROST_ON && quality.tier !== 'low' && visible && !introOn ? 1 : 0;   // Low: solid glass, no frost
     if (FROST_ON) { frost.current.target = frostWant; setFrostClass(frostWant === 1); }
     const frostFading = frost.current.mix !== frost.current.target;
     const fast = introOn || !!director.anim || director.user || fading || frostFading || store.dirty || pruneIn.current > 0;
-    const slow = visible && (director.idleMoving || !!cur?.built.pulsing);
+    const slow = visible && (director.idleMoving || (!!cur?.built.pulsing && quality.tier !== 'low'));   // Low: no pulse
     schedule(fast ? 'fast' : slow ? 'slow' : 'off');
+    // 5M §1f: this frame's time for the quality level (the interval it was scheduled for: a display frame, or the slow slot)
+    if (!introOn) {
+      const lf = lastFrame.current;
+      if (lf.t) quality.frame(now, now - lf.t, lf.expected);
+      lf.t = now;
+      lf.expected = fast ? 1000 / 60 : slow ? 2000 / 60 : Infinity;
+    }
     // the full-screen sweeps draw at pixel ratio 1, everything else at the rest ratio (never during the intro: its
     // composer is sized to the canvas)
     const dpr = !introOn && director.anim && SWEEPS.has(director.anim.kind) ? 1 : restDpr();
@@ -351,7 +362,10 @@ function Scene({ store, type, hint, zonesKey, theme, want }) {
     setLineScale(dpr / LOOK_DPR);
     for (const c of cars.current) if (c.built.zones) styleCar(c.built, c.built.zones, c.built.C);
   }
-  useEffect(() => { setLineScale(dprNow.current / LOOK_DPR); }, []);
+  useEffect(() => { setLineScale(restDpr() / LOOK_DPR); }, []);
+
+  // 5M §1f: a new quality level: draw (the pixel ratio, the spin and the frost follow it in the frame)
+  useEffect(() => quality.subscribe(() => invalidate()), [invalidate]);
 
   // the store has something new (a shot, a style, the model): draw
   useEffect(() => {

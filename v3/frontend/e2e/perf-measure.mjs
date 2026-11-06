@@ -51,14 +51,16 @@ const RUNS = [
   // --custom "id=qs;id=qs": extra Cockpit-idle runs with any query string (bisecting); 'nooverlay' in qs drops ?perf=1
   // (then only the CPU and GPU numbers are recorded: the overlay's own cost is ruled out)
   ...(arg('custom', '') ? arg('custom').split(';').map((x) => {
-    // tokens: 'notify' (the looping alarm), 'knock' (the lab with a knock), 'turning' (the first seconds, turntable going),
+    // tokens: 'notify' (the looping alarm), 'knock' (the lab with a knock), 'turning' (the first seconds, turntable going), 'lab',
     // 'nooverlay'; the rest is the query string
-    const [id, qs = ''] = x.split('=');
+    const cut = x.indexOf('=');                      // the id ends at the first '=' (the query string may have its own)
+    const id = cut < 0 ? x : x.slice(0, cut), qs = cut < 0 ? '' : x.slice(cut + 1);
     const toks = qs.split('&').filter(Boolean);
     const bare = toks.includes('nooverlay'), notify = toks.includes('notify'), knock = toks.includes('knock'), turning = toks.includes('turning');
-    const q = toks.filter((y) => !['nooverlay', 'notify', 'knock', 'turning'].includes(y)).join('&');
-    const page = knock ? 'signatures' : 'overview';
-    const what = notify ? 'Notification card animating' : knock ? 'Signature lab, knock' : turning ? 'Cockpit, turntable turning' : 'Cockpit idle';
+    const lab = toks.includes('lab');                // the Signature lab idle instead of the Cockpit
+    const q = toks.filter((y) => !['nooverlay', 'notify', 'knock', 'turning', 'lab'].includes(y)).join('&');
+    const page = knock || lab ? 'signatures' : 'overview';
+    const what = notify ? 'Notification card animating' : knock ? 'Signature lab, knock' : turning ? 'Cockpit, turntable turning' : lab ? 'Signature lab idle' : 'Cockpit idle';
     return { id, group: 'custom', scenario: `${what} · ${q || 'baseline'}${bare ? ' · no overlay' : ''}`, flag: q || 'none', bare,
       loop: notify ? 2500 : undefined, fault: knock ? 'knock' : undefined, turning: turning || undefined,
       path: bare ? `/dashboard.html?page=${page}&intro=0&debug${q ? `&${q}` : ''}` : dash(`page=${page}&intro=0${q ? `&${q}` : ''}`) };

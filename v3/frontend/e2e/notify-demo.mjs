@@ -28,7 +28,7 @@ await ctx.addInitScript((t) => {
 const page = await ctx.newPage();
 page.setDefaultTimeout(30000);
 const mock = await mockLive(page);
-await page.goto(`${BASE}/dashboard?page=overview&nostage&intro=0`, { waitUntil: 'domcontentloaded' });
+await page.goto(`${BASE}/dashboard?page=overview&nostage&intro=0&debug`, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('.bell');
 const say = (t) => page.evaluate((s) => { const c = document.getElementById('demo-caption'); c.textContent = s; c.style.opacity = s ? 1 : 0; }, t);
 const bellPos = async () => { const b = await page.locator('.bell').boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };

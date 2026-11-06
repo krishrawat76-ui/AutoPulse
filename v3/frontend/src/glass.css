@@ -130,6 +130,14 @@ html.frost-anim .doorway:not(.hidden):not(.instant) { transition: translate .8s 
   .top-blur > i { display: none; }
   .top-blur > b { background: rgb(var(--bg-rgb) / .94); }
 }
+/* spec 5M §1f, the Low quality level (lib/qualityApp.js): solid glass, as for reduced transparency: nothing blurs, bends
+   or is frosted by the stage (StageCanvas leaves the frost off) */
+html.q-low { --g-tint: rgba(24, 22, 20, .94); --g-tint-chart: rgba(24, 22, 20, .96); --g-tint-frost: rgba(40, 37, 34, .95); --g-tint-chip: rgba(24, 22, 20, .95); --g-tint-stage: var(--g-tint); }
+html.q-low[data-theme="light"] { --g-tint: rgba(255, 253, 248, .96); --g-tint-chart: rgba(255, 253, 248, .98); --g-tint-frost: rgba(255, 255, 255, .96); --g-tint-chip: rgba(255, 253, 248, .97); --g-tint-stage: var(--g-tint); }
+html.q-low :is(.nt-bg, .agent, .g-refract[data-lg-refract]) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.q-low .nt-bg { background-color: rgb(var(--bg-rgb) / .96); }
+html.q-low .top-blur > i { display: none; }
+html.q-low .top-blur > b { background: rgb(var(--bg-rgb) / .94); }
 /* tab rows in page headers: the library's segments are equal width (its lens slides by index), so keep them tight */
 .glass-tabs.inline .lg-track { --lg-item-w: 44px; }
 .glass-tabs.inline .lg-track__item { padding: 0 8px; }

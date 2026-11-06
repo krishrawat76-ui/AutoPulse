@@ -16,6 +16,7 @@ import '@zakisheriff/liquid-glass/styles.css';
 import { useEffect, useRef, useState } from 'react';
 import { Tabs } from '../ui.jsx';
 import { REFRACTS } from '../../lib/refraction.js';
+import { quality, useQuality } from '../../lib/qualityApp.js';
 
 const SURFACE = { kind: 'surface', strength: 0.6, bezel: 16, thickness: 22 };
 
@@ -33,7 +34,8 @@ export function GlassTabs({ items, value, onChange, label, inline = false }) {
 
 /** A button. variant 'filled' | 'clear' | 'glass'. Frosted (.btn on the glass tokens) unless `refract` on Chromium. */
 export const GButton = ({ variant = 'glass', size = 'sm', icon, refract = false, className = '', children, ...rest }) => {
-  if (refract && REFRACTS) {
+  const tier = useQuality();                           // spec 5M §1f: refraction is High only
+  if (refract && REFRACTS && tier === 'high') {
     return <GlassButton variant={variant} size={size} icon={icon} className={`g-btn ${className}`} data-refract="" {...rest}>{children}</GlassButton>;
   }
   const tone = variant === 'filled' ? 'primary' : variant === 'clear' ? 'ghost' : 'g-frost';
@@ -47,7 +49,8 @@ export function GChip({ ref, className = '', children, ...rest }) {
 
 /** The library's refraction on one element of your own (a big surface, or one of the main actions). */
 export function useRefract(ref, enabled = true) {
-  useRefraction(ref, SURFACE, REFRACTS && enabled);
+  const tier = useQuality();                           // spec 5M §1f: refraction is High only
+  useRefraction(ref, SURFACE, REFRACTS && enabled && tier === 'high');
 }
 
 /** A large glass surface: `kind` 'card' (default) | 'chart' (more opaque) | 'sheet'. Refracts on Chromium. */
@@ -97,14 +100,15 @@ export function Refractor() {
     const scan = () => {
       raf = 0;
       const html = document.documentElement.classList;
-      if (html.contains('ign') || html.contains('intro-running')) { setEls((p) => (p.length ? [] : p)); return; }   // an intro owns the screen
+      // an intro owns the screen; below High (spec 5M §1f) there is no refraction at all
+      if (html.contains('ign') || html.contains('intro-running') || quality.tier !== 'high') { setEls((p) => (p.length ? [] : p)); return; }
       const found = [...document.querySelectorAll(REFRACT_SELECTOR)].slice(0, REFRACT_MAX);
       setEls((prev) => (prev.length === found.length && prev.every((e, i) => e === found[i]) ? prev : found));
     };
     const later = () => { if (!raf) raf = requestAnimationFrame(scan); };
     const mo = new MutationObserver(later);
     mo.observe(document.body, { childList: true, subtree: true });
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });   // the intro starting or ending
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });   // the intro starting or ending, the tier
     scan();
     return () => { mo.disconnect(); cancelAnimationFrame(raf); };
   }, []);

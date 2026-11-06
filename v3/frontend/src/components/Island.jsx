@@ -12,7 +12,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ISLAND, NEIGHBOUR } from '../lib/spring.js';
 import { KILL } from '../lib/killSwitch.js';
-import { DEBUG } from '../lib/debugFlags.js';
+import { DEBUG_ON } from '../lib/debugFlags.js';
 
 // ---- one open at a time
 let openId = null;
@@ -25,7 +25,7 @@ export const islands = {
   get: () => openId,
 };
 const useOpenId = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => openId, () => null);
-if (typeof window !== 'undefined' && DEBUG) window.__island = islands;
+if (typeof window !== 'undefined' && DEBUG_ON) window.__island = islands;
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const R_OPEN = 18;              // px: the expanded surface's corner radius
