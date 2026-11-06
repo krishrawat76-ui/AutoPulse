@@ -36,7 +36,7 @@ test('vote table takes the four clip models when they vote', () => {
   assert.deepEqual(t.rows[0].top, [true, true, true, false]);
 });
 
-import { detectorSentence } from '../src/copy/detectors.js';
+import { detectorDetail, detectorSentence } from '../src/copy/detectors.js';
 import { contextShort } from '../src/pages/lab/derive.js';
 
 test('spec 5B: the Detectors card says what both detectors mean together, in one live sentence', () => {
@@ -52,10 +52,14 @@ test('spec 5B: the Detectors card says what both detectors mean together, in one
 
 test('Detectors: a confirmed fault under the deviation line, with signals far off in the Why? list, says both', () => {
   const k = { fault: 'knock', status: 'warning', anomaly: 1.7, threshold: 3.5 };
-  assert.equal(detectorSentence(k, { far: 'above' }),
-    'Knock confirmed. Overall the sound is still inside this car\'s normal range, but a few signals are well above it.');
-  assert.equal(detectorSentence(k, { far: 'below' }),
-    'Knock confirmed. Overall the sound is still inside this car\'s normal range, but a few signals are well below it.');
+  assert.equal(detectorSentence(k, { far: 'above' }), 'Knock confirmed. A few signals are well above normal.');
+  assert.equal(detectorSentence(k, { far: 'below' }), 'Knock confirmed. A few signals are well below normal.');
+  assert.equal(detectorDetail(k, { far: 'above' }),
+    'Overall the sound is still inside this car\'s normal range (deviation 1.7, under its 3.5 line). Why? shows the signals that are furthest from normal.',
+    'the overall picture goes in the hover');
+  assert.equal(detectorDetail(k, { far: null }), null, 'no far rows: no hover');
+  assert.equal(detectorDetail({ ...k, anomaly: 5 }, { far: 'above' }), null, 'over the line: no hover');
+  assert.equal(detectorDetail({ fault: 'healthy', status: 'ok', anomaly: 1, threshold: 3.5 }, { far: 'above' }), null);
   assert.equal(detectorSentence(k, { far: null }), 'Knock confirmed. The sound is still within this car\'s normal range.');
   assert.equal(detectorSentence({ ...k, anomaly: 5 }, { far: 'above' }), 'Knock confirmed. The sound is outside this car\'s normal range too.',
     'over the line: the far rows add nothing');

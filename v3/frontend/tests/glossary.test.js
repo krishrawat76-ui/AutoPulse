@@ -71,3 +71,15 @@ test('jargon coverage: no acronym on screen without a glossary entry (or a unit)
   }
   assert.deepEqual([...new Set(missing)], []);
 });
+
+test('the 22 measured signals have short names (18 characters at most), so a Why? row never truncates', async () => {
+  const { FEATURE_TERMS, glossaryText } = await import('../src/copy/glossary.js');
+  const { FEATURE_IDS } = await import('../src/pages/lab/charts/features.js');
+  assert.equal(FEATURE_TERMS.length, 22);
+  assert.deepEqual([...FEATURE_TERMS].sort(), [...FEATURE_IDS].sort(), 'one name for every signal the browser measures');
+  for (const id of FEATURE_TERMS) {
+    const g = glossaryText(`feature.${id}`);
+    assert.ok(g.label.length <= 18, `${id}: "${g.label}" is ${g.label.length} characters`);
+    assert.ok(g.hover.length > g.label.length, `${id}: the full description stays in the hover`);
+  }
+});

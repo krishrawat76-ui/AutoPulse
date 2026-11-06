@@ -175,46 +175,45 @@
 .ns > svg { flex: none; }
 .ns-note { margin-top: 2px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Detectors: a fixed height from the page grid (v4.css .lh-det), in three zones. The top and the bottom never scroll;
-   the middle (the Why? list, or its hint) takes what is left and scrolls inside itself. */
+/* Detectors: a fixed height from the page grid (v4.css .lh-det), and compact: the meters, one summary line and Why? at the
+   top, the sentence and Mark serviced pinned at the bottom. The full list is the Why? pop-out (charts/WhyPop.jsx). */
 .lab-detectors { height: 100%; min-height: 0; }
 .det-top, .det-foot { flex: none; display: flex; flex-direction: column; gap: 14px; }
-.det-mid { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
-/* room for three lines, so a longer sentence takes nothing from the list above */
+.det-foot { margin-top: auto; }
+/* room for two lines (the learning note), so a change of summary never moves Why? */
+.det-sum { margin: 0; min-height: calc(2 * 19px); font: 400 13px/19px var(--sans); color: var(--text-1); }
+.det-sum b { font-weight: 600; color: var(--text-max); }
+.det-sum .nw { white-space: nowrap; }       /* the name and its word stay together */
+.det-sum.is-note { color: var(--lab-caption); font-size: 12.5px; }
+/* room for three lines */
 .lab-det__note { line-height: 20px; min-height: calc(3 * 20px + 13px); }
+.lab-det__note.has-hover { cursor: help; border-radius: 4px; outline: none; }
+.lab-det__note.has-hover:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-/* Chart 2 (5G): "Why?" inside Detectors, the card's middle zone. Closed: a one-line hint. Open: the title, then the rows
-   in their own scroll area (thin bar, a soft fade at an edge with more beyond it, page scrolling never trapped). */
+/* Chart 2 (5G): the Why? pop-out. A frosted sheet (glass.css: the floating-surfaces rule) beside the card, over the stage.
+   Three layers, as the notification card: the sheet moves, the surface morphs, the body is clipped (notify/motion.js). */
+.why-pop { position: fixed; z-index: 25; width: 380px; max-width: calc(100vw - 16px); outline: none; color: var(--text-1); }
+.why-pop-bg { position: absolute; inset: 0; border: 1px solid var(--g-edge); border-radius: 22px; transform-origin: 0 0; }
+/* a little denser than the other floating surfaces: with no blur under it, the wireframe car and the headline must not
+   read through the rows */
+.why-pop .why-pop-bg { background-color: var(--g-tint-sheet); }
+.why-pop-body { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 18px; }
 .lab-det > .g-btn { margin-top: 2px; }
-.why { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.why__in { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; animation: why-in 160ms var(--ease) both; }
-@keyframes why-in { from { opacity: 0; } }
-.why__hint { margin: 0; font: 400 12.5px/1.45 var(--sans); color: var(--lab-caption); }
 .why__title { flex: none; margin: 0; font: 600 14px/1.3 var(--sans); color: var(--text-max); letter-spacing: -.005em; }
-.why__scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none;
-  scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent; margin-right: -8px; padding-right: 8px; border-radius: 8px;
-  --fade-t: 0px; --fade-b: 0px;
-  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%); }
-.why__scroll[data-more-top] { --fade-t: 18px; }
-.why__scroll[data-more-bottom] { --fade-b: 18px; }
-.why__scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.why__list { padding: 3px 3px 4px 0; }      /* room for a row's focus ring inside the scroll box */
 .why__note, .why__cap { margin: 0; font: 400 12.5px/1.45 var(--sans); color: var(--lab-caption); }
-.why__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.why__rows > li { flex: none; }
-/* one fixed height per row: the name on one line (an ellipsis, the full name in its hover), then the track */
-.why__row { height: 36px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 18px 6px; row-gap: 6px; column-gap: 10px;
-  align-content: center; border-radius: 8px; outline: none; }
-.why__row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.why__name { grid-column: 1; grid-row: 1; min-width: 0; font: 400 13px/18px var(--sans); color: var(--text-1);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.why__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+/* full width: the short name and its word on one line, the track below; names are short (glossary), never cut */
+.why__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 18px 6px; row-gap: 6px; column-gap: 12px;
+  border-radius: 8px; outline: none; }
+.why__row:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.why__name { grid-column: 1; grid-row: 1; font: 400 13px/18px var(--sans); color: var(--text-1); white-space: nowrap; }
 .why__word { grid-column: 2; grid-row: 1; font: 500 12.5px/18px var(--sans); color: var(--text-dim); white-space: nowrap; }
 .why__word.far { color: var(--text-max); }
 .why__track { grid-column: 1 / -1; grid-row: 2; position: relative; height: 6px; border-radius: 3px; background: var(--surface-3); }
 .why__range { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--trace); opacity: .35; }
 .why__dot { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg-1);
   transition: left 200ms var(--ease); }
-@media (prefers-reduced-motion: reduce) { .why__in { animation: none; } .why__dot { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .why__dot { transition: none; } }
 .doorway .door-answer { flex: none; font: 500 12.5px var(--sans); white-space: nowrap; color: var(--text-dim); }
 .doorway .door-answer.above { font-weight: 600; }
 
