@@ -589,3 +589,79 @@ tasks).
 - **New tools:**
   - `e2e/memory-check.mjs`, `e2e/record-idle.mjs`;
   - `perf-measure.mjs`: `--real`, the `interact` run, the `lab` token, custom runs whose query has its own `=`.
+
+## release-final, after the 5M merge: brighter card edges, and the rail's glass switch
+
+### Edges (`glass.css`, one token set)
+The 9 % edge disappeared over the lower wine/almond part of the gradient. Now every glass thing (cards, the rail, chart
+cards, chips, pills, tab rows, popovers, the library's controls) uses one edge:
+
+| | dark | light |
+|---|---|---|
+| `--g-edge`, 1 px (also `--g-edge-frost`, `--lg-edge`) | warm ink 18 % (was 9 %) | warm dark ink 20 % (was white 78 %) |
+| `--g-hi`, an inset 1 px line along the top | 24 % (was 8 %) | white 90 % |
+| `--g-out`, a 1 px line just outside | black 35 % (new) | warm shade 10 % (new) |
+
+`--g-rim` (the top line plus the outer line) starts every glass shadow; the frost controls now get it too.
+
+**How visible the edge is at the foot of the page** (`e2e/edge-crops.mjs`, scrolled to the bottom). The figure is the
+contrast of the edge line against what's on either side of it: the weaker of edge vs the card 5 px inside and edge vs
+the page 5 px outside, median of 9 points along the bottom edge. Before → after:
+
+| page | dark | light |
+|---|---|---|
+| Cockpit: rail · lowest cards | 1.03 → 1.26 · 1.27–1.30 → 1.61–1.69 | 1.14 → 1.35 · 1.14 → 1.24–1.25 |
+| Signature lab: rail · Signals, Timeline | 1.04 → 1.26 · 1.27–1.28 → 1.63–1.70 | 1.14 → 1.35 · 1.14 → 1.24 |
+| Insights: rail · sections | 1.24 → 1.67 · 1.23–1.24 → 1.65–1.68 | 1.07 → 1.24 · 1.05 → 1.24–1.25 |
+
+Crops (the rail's foot and the page's foot at 1:1, before over after): `5m-edges-{overview,signatures,insights}-{dark,light}.jpg`.
+
+### The rail's glass switch (`components/glass/RailLens.jsx`)
+- **What replaced the static square:** the `GlassSegmented` lens, vertical, on the library's own springs:
+  - `SPRINGS.snap` for the slide;
+  - `SPRINGS.jelly` for the stretch along the travel (up to 13 %, from the speed);
+  - `lift`/`settle` for a small swell, with the pressed glow.
+- **The icons:** each one is as bright as the share of the lens over it, so the new icon lights up as the lens arrives.
+- **Keyboard:** Up/Down (wrapping), Home and End move along the rail; 1–6 still jump. `aria-current` is unchanged.
+- **Reduced motion:** a 160 ms fade-in at the new icon instead of the slide.
+- **Refraction (`railLens()` in `lib/refraction.js`):**
+  - on High only, never during an intro;
+  - **only while the lens moves;**
+  - never as a third surface beside the notification card and the drawer. The Refractor publishes how many surfaces it
+    bends.
+  - Checked in the browser: with the notification card open, at most 2 surfaces bend while the lens moves. Opening the
+    drawer hides the card, so it's the drawer plus the lens, still 2.
+- **Why not also at rest, when neither the card nor the drawer is open:** I tried it first. At `quality=high` the stage's idle spin
+  redraws behind the rail at 30 fps, and the lens's bend re-ran with every frame:
+  - Cockpit idle: GPU-process CPU 24.2 % against 19.8 % on release-final;
+  - turning: 23.1 % against 20.1 %.
+
+  A bend over a flat rail tint barely shows, so the lens is frosted at rest. Re-measured: 20.3 %, the same as before.
+- **Clip:** `rail-lens-tabs.webm`, all six tabs at `quality=high`: down the rail by click, a jump back to the top, then
+  the arrow keys, End, Home and the 6 key.
+
+### Numbers (battery, 83 → 79 %, `measure/edges-lens-{before,after,after2,before2}/`)
+**The GPU utilisation column is not usable in these runs.** A `./run.command` stack (the dev server) with a dashboard
+open in another Chrome was running all through, and the machine-wide counter read 67–71 % even in the idle gaps between
+runs. Both builds were measured under the same load, and the CPU columns count only the test browser's own processes, so
+they compare:
+
+| Scenario | release-final: CPU renderer + GPU process | this change |
+|---|---|---|
+| Cockpit idle | 5.3 + 3.6 | 5.3 + 3.5 |
+| Cockpit, turntable turning | 5.5 + 3.7 | 5.4 + 3.6 |
+| Cockpit, no stage | 4.5 + 2.7 | 4.3 + 2.7 |
+| Signature lab idle | 9.4 + 8.2 | 8.9 + 7.9 |
+| Cockpit idle, `quality=high` (stage spins at 30 fps) | 23.3 + 19.8 | 22.3 + 20.3 (frosted at rest) |
+| Cockpit turning, `quality=high` | 22.1 + 20.1 | 23.0 + 20.1 |
+| Interacting (tab switches every ~3 s, hover) | 34.8 + 25.9, 59.5 fps | 34.9 + 25.6, 59.5 fps |
+
+All runs held 60 fps, and the backdrop-filter count stays at 2/2 at rest. The edges are box-shadows and borders on
+elements that are already painted, so they cost nothing at rest.
+
+### Checks
+- `npm test`: 257 pass, with new tests for the edge tokens, the rail lens and the refraction rule.
+- `notify-check`: passes.
+- Two e2e failures, both present on release-final too:
+  - **smoke**, "Ask AutoPulse answers": needs the backend, which the preview server doesn't have.
+  - **glass-check**, light theme tab pass: 1–2 dark flashes mid-page (2 on release-final, 1 here), nowhere near the rail.

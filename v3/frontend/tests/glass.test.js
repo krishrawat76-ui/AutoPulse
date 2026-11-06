@@ -66,7 +66,7 @@ test('5M: steady glass is baked (no backdrop blur): cards, the rail, the doorway
   const g = read('glass.css').replace(/\/\*[\s\S]*?\*\//g, '');
   // every rule in glass.css that still blurs is one of the floating, refracting surfaces or the dragged tab lens
   const blurring = [...g.matchAll(/([^{}]+)\{[^}]*backdrop-filter:\s*(?!none)[^;]*blur\(/g)].map((m) => m[1].trim());
-  for (const sel of blurring) assert.match(sel, /^(\.nt-bg|\.agent|\.g-refract|\.glass-tabs \.lg-track\[data-lifted\])/, `${sel} still blurs`);
+  for (const sel of blurring) assert.match(sel, /^(\.nt-bg|\.agent|\.g-refract|\.glass-tabs \.lg-track\[data-lifted\]|\.rail-lens\.bend\[data-lg-refract\])/, `${sel} still blurs`);
   for (const sel of ['.glass, .panel, .rail, .doorway', '.hpill, .pill-btn', '.csel-pop, .term-card']) {
     const rule = g.slice(g.indexOf(sel), g.indexOf('}', g.indexOf(sel)));
     assert.match(rule, /backdrop-filter: none/, `${sel} is baked`);
@@ -105,4 +105,47 @@ test('5M §1f: the Low quality level is solid glass; the pins sit under the shel
   assert.match(g, /html\.q-low \.top-blur > i \{ display: none; \}/);
   assert.match(read('styles.css'), /\.car-pins \{[^}]*z-index: 0;/);
   assert.match(read('stage/StageCanvas.jsx'), /quality\.tier !== 'low'/);
+});
+
+test('release-final: one brighter edge for every glass thing, both themes', () => {
+  const g = read('glass.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const root = g.slice(g.indexOf(':root {'), g.indexOf('}', g.indexOf(':root {')));
+  const light = g.slice(g.indexOf(':root[data-theme="light"] {'), g.indexOf('}', g.indexOf(':root[data-theme="light"] {')));
+  assert.match(root, /--g-edge: rgba\(255, 245, 230, \.18\)/);            // 18 % warm ink (was 9 %)
+  assert.match(root, /--g-hi: rgba\(255, 245, 230, \.24\)/);              // the top line
+  assert.match(root, /--g-out: rgba\(0, 0, 0, \.35\)/);                    // the dark line outside
+  assert.match(root, /--g-rim: inset 0 1px 0 var\(--g-hi\), 0 0 0 1px var\(--g-out\)/);
+  assert.match(light, /--g-edge: rgba\(92, 62, 34, \.2\)/);               // light: the same edge, darker
+  assert.match(light, /--g-out:/);
+  // one token everywhere: the small controls and the library's glass read the same edge, every glass shadow starts with the rim
+  for (const t of [root, light]) for (const v of ['--g-shadow-pop', '--lg-shadow']) assert.match(t, new RegExp(`${v}: var\\(--g-rim\\)`), v);
+  assert.match(root, /--g-shadow: var\(--g-rim\)/);
+  assert.match(root, /--g-edge-frost: var\(--g-edge\)/);
+  assert.match(light, /--g-edge-frost: var\(--g-edge\)/);
+  assert.match(root, /--lg-edge: var\(--g-edge\)/);
+  const frost = g.slice(g.indexOf('.hpill, .pill-btn'), g.indexOf('}', g.indexOf('.hpill, .pill-btn')));
+  assert.match(frost, /box-shadow: var\(--g-rim\)/);
+  // no edge colour of its own anywhere else
+  for (const f of ['styles.css', 'v4.css']) assert.doesNotMatch(read(f), /--softEdge: (?!var\(--g-edge-frost\))/, f);
+});
+
+test('release-final: the rail\'s glass switch is the segmented control\'s lens, under the two-surface cap', async () => {
+  const app = read('App.jsx');
+  assert.doesNotMatch(app + read('styles.css') + read('v4.css'), /rail-pill/);               // the static square is gone
+  assert.match(app, /<RailLens index=/);
+  assert.match(app, /aria-current=\{page === id \? 'page' : undefined\}/);
+  assert.match(app, /ArrowDown: \(i \+ 1\) % n, ArrowUp/);                                    // the rail's arrow keys
+  const lens = read('components/glass/RailLens.jsx');
+  assert.match(lens, /createSpring\(0, SPRINGS\.snap/);                                       // the segmented control's slide
+  assert.match(lens, /createSpring\(0, SPRINGS\.jelly/);                                      // and its stretch
+  assert.match(lens, /prefers-reduced-motion: reduce/);
+  const { railLens } = await import('../src/lib/refraction.js');
+  const at = (o) => railLens({ refracts: true, tier: 'high', blocked: false, n: 0, moving: false, ...o });
+  assert.deepEqual(at({}), { can: true, bend: false });                         // at rest: frosted
+  assert.deepEqual(at({ moving: true }), { can: true, bend: true });            // it bends while it moves
+  assert.deepEqual(at({ n: 1, moving: true }), { can: true, bend: true });      // beside the notification card: 2 in all
+  assert.deepEqual(at({ n: 2, moving: true }), { can: false, bend: false });    // both open: never a third
+  assert.equal(at({ tier: 'balanced', moving: true }).bend, false);              // High only
+  assert.equal(at({ blocked: true, moving: true }).bend, false);                 // not during an intro
+  assert.equal(at({ refracts: false, moving: true }).bend, false);               // Chromium only
 });

@@ -10,10 +10,11 @@
 //   <Refractor>   mounted once in the shell: finds the large glass surfaces on screen (cards, the rail, the doorway, the
 //                 notification card, the assistant drawer) and gives each the library's refraction. Small things never refract.
 //   useRefract(ref) the same refraction for one element of your own
+//   <RailLens>    (RailLens.jsx) the rail's glass switch: the segmented control's lens, vertical
 // Refraction only runs where lib/refraction.js says it can (Chromium, ?glass not solid, no ?noglass, ?refract=off off).
 import { GlassButton, GlassSegmented, useRefraction } from '@zakisheriff/liquid-glass';
 import '@zakisheriff/liquid-glass/styles.css';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Tabs } from '../ui.jsx';
 import { REFRACTS } from '../../lib/refraction.js';
 import { quality, useQuality } from '../../lib/qualityApp.js';
@@ -65,6 +66,19 @@ export function GlassSurface({ as: Tag = 'div', kind = 'card', className = '', c
 // every second was the expensive part.
 export const REFRACT_SELECTOR = '.nt-bg, .agent';
 export const REFRACT_MAX = 2;
+
+// how many surfaces the Refractor bends now, and whether refraction is off altogether (an intro, below High): a small
+// lens that may bend for a moment (RailLens) reads it to stay under REFRACT_MAX
+let busy = { n: 0, blocked: true };
+const busyListeners = new Set();
+function setBusy(n, blocked) {
+  if (busy.n === n && busy.blocked === blocked) return;
+  busy = { n, blocked };
+  busyListeners.forEach((l) => l());
+}
+const subscribeBusy = (l) => { busyListeners.add(l); return () => busyListeners.delete(l); };
+export const useRefractBusy = () => useSyncExternalStore(subscribeBusy, () => busy, () => busy);
+
 const keys = new WeakMap();
 let nextKey = 0;
 const keyOf = (el) => { if (!keys.has(el)) keys.set(el, `g${nextKey++}`); return keys.get(el); };                  // smaller than this is not a "large surface"
@@ -101,8 +115,9 @@ export function Refractor() {
       raf = 0;
       const html = document.documentElement.classList;
       // an intro owns the screen; below High (spec 5M §1f) there is no refraction at all
-      if (html.contains('ign') || html.contains('intro-running') || quality.tier !== 'high') { setEls((p) => (p.length ? [] : p)); return; }
+      if (html.contains('ign') || html.contains('intro-running') || quality.tier !== 'high') { setBusy(0, true); setEls((p) => (p.length ? [] : p)); return; }
       const found = [...document.querySelectorAll(REFRACT_SELECTOR)].slice(0, REFRACT_MAX);
+      setBusy(found.length, false);
       setEls((prev) => (prev.length === found.length && prev.every((e, i) => e === found[i]) ? prev : found));
     };
     const later = () => { if (!raf) raf = requestAnimationFrame(scan); };
@@ -110,7 +125,7 @@ export function Refractor() {
     mo.observe(document.body, { childList: true, subtree: true });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });   // the intro starting or ending, the tier
     scan();
-    return () => { mo.disconnect(); cancelAnimationFrame(raf); };
+    return () => { mo.disconnect(); cancelAnimationFrame(raf); setBusy(0, true); };
   }, []);
   return els.map((el) => <One key={keyOf(el)} el={el} />);
 }

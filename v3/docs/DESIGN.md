@@ -93,7 +93,7 @@ Do not place health colour behind cards. Do not put a coloured radial gradient o
 ## 5. Shell: rail, top bar, progressive blur
 
 - **Rail** (`App.jsx`, `v4.css`): floating glass column, 64 px wide, margin 16 px 12 px 16 px 16 px. Logo (links to the landing page), six nav icons (48 px rows, `lucide-react`, 21 px, stroke 1.6): Cockpit, Health check,
-  Live drive, Signature lab, Insights, Evidence. The active tab is a sliding `.rail-pill` (46 × 40, radius 14, `--on` + `--softEdge` ring). Tooltips open to the right, `--pop` fill, radius 10. Foot group, top to
+  Live drive, Signature lab, Insights, Evidence. The active tab sits on the rail's **glass switch** (`components/glass/RailLens.jsx`, see §9): the segmented control's lens (46 × 40, a pill), sliding vertically on the library's springs, stretching along the travel; each icon brightens with the share of the lens over it. Up/Down, Home and End move along the rail like the segmented control's arrows; 1–6 still jump; `aria-current` marks the active screen. Reduced motion: a quick fade at the new icon instead of the slide. Tooltips open to the right, `--pop` fill, radius 10. Foot group, top to
   bottom: vehicle link (antenna with a status dot; its drawer opens to the right of the rail), theme toggle (hover label names the theme it switches to), `v4` (opens credits).
 - **Top bar** (`.statusbar`, transparent, 56 px): wordmark `AutoPulse` › page title, then the page's **header pills**, then the right group: **Stethoscope · Ask · Notifications bell · Print**. No sound icon, no theme or link icon.
 - **Progressive blur** (`components/TopBlur.jsx`): a fixed strip from the rail's edge to the right, exactly as tall as the bar. Six stacked `backdrop-filter` layers (16, 8, 4, 2, 1, 0.5 px, strongest at the top), each masked to its band with overlaps, plus a tint
@@ -168,7 +168,14 @@ Since `release-final` the glass is **app-wide**: every tab and the shell use it,
 | `--g-tint-frost` | rgba(18,16,14,.38) | rgba(255,255,255,.62) | pills, buttons, tab rows, chips |
 | `--g-tint-pop` | rgba(26,24,22,.86) | rgba(255,253,248,.92) | popovers, hover cards, tooltips, drawers |
 | `--g-blur` / `--g-blur-sm` / `--g-sat` | 22px / 12px / 140% | same | backdrop blur and saturation |
-| `--g-edge`, `--g-hi`, `--g-shadow`, `--g-radius` (22) / `-md` (14) / `-sm` (10) | | | edge line, top highlight, drop, corners |
+| `--g-edge` (= `--g-edge-frost`, `--lg-edge`) | rgba(255,245,230,.18) | rgba(92,62,34,.20) | the 1 px edge of every glass thing: cards, rail, chips, pills, tab rows, popovers |
+| `--g-hi` | rgba(255,245,230,.24) | rgba(255,255,255,.90) | the 1 px highlight along the top, inside the edge |
+| `--g-out` | rgba(0,0,0,.35) | rgba(70,45,20,.10) | the 1 px dark line just outside the edge, to separate it from the page |
+| `--g-rim` | `inset 0 1px 0 --g-hi, 0 0 0 1px --g-out` | same | the start of every glass shadow (`--g-shadow`, `--g-shadow-pop`, `--lg-shadow`, the frost controls) |
+| `--g-shadow`, `--g-radius` (22) / `-md` (14) / `-sm` (10) | | | rim + drop, corners |
+| `--g-lens-fill` | rgb(255 245 230 / .1) | rgb(255 255 255 / .72) | the rail's glass switch |
+
+The edge was 9 % until release-final, and the cards, the rail and the chart cards melted into the lower wine/almond part of the gradient. `e2e/edge-crops.mjs` measures how far each edge stands out from both sides of it at the foot of the page (before/after crops in `docs/5m/5m-edges-*`).
 
 Every text token keeps **4.5:1** on every tint in both themes. The test (`tests/contrast.test.js`) checks it over the page, the strongest tint, the 5K gradient's brightest band and the floor pool.
 
@@ -182,6 +189,7 @@ Every text token keeps **4.5:1** on every tint in both themes. The test (`tests/
   - While an intro plays (`html.ign`, `html.intro-running`): no refraction at all.
   - The blur runs before the bend, so text behind glass never shows sharp. The card and the drawer re-bake when their morph settles.
   - The library's rim image is not used, because it would replace the surfaces' own backgrounds.
+- **`<RailLens>`** is the rail's glass switch: the `GlassSegmented` lens, vertical, on the library's own springs (`SPRINGS.snap` for the slide, `SPRINGS.jelly` for the stretch along the travel, `lift`/`settle` for the swell). It bends the backdrop like the tab rows' lifted lens, under the two-surface cap: only on High, never during an intro, only while it moves, and never as a third beside the notification card and the drawer (`railLens()` in `lib/refraction.js`; the Refractor publishes how many surfaces it bends). At rest it is frosted: on High the stage's idle spin redraws behind it at 30 fps, and a bend at rest re-ran with every frame (+3–4 points of GPU-process CPU).
 
 **Performance (spec 5M).** In Chrome a `backdrop-filter` re-runs on any change inside or under it, and every card shows live numbers, so a blurred card is never "still". So:
 - **Steady glass is baked:** cards, the rail, the doorway, small controls and floating things are tint + edge + shadow, no `backdrop-filter` (`glass.css`).
@@ -195,7 +203,7 @@ Every text token keeps **4.5:1** on every tint in both themes. The test (`tests/
 - Cards on every tab, including Insights' sections.
 - Tab rows and buttons on every page.
 - The shell:
-  - the rail refracts
+  - the rail is baked glass; its glass switch bends as above
   - the top bar stays the 5C progressive blur, with frosted pills and island pop-ups on it
   - tooltips, hover cards, popovers, the pairing and details drawers, the connection notice and the demo bar are pop-up glass
   - the notification card and the assistant drawer refract
