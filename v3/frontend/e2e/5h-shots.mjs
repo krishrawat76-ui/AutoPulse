@@ -26,7 +26,7 @@ async function open(W, H, { alerts = [], qs = 'overview' } = {}) {
   page.setDefaultTimeout(30000);
   page.errs = []; page.on('pageerror', (e) => page.errs.push(e.message));
   await mockLive(page, { alerts });
-  await page.goto(`${BASE}/dashboard?page=${qs}&nostage&intro=0`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/dashboard?page=${qs}&nostage&intro=0&debug`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.bell');
   await page.waitForTimeout(2200);
   return page;

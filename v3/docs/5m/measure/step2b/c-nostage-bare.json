@@ -1,0 +1,42 @@
+{
+ "id": "c-nostage-bare",
+ "scenario": "Cockpit idle · nostage · no overlay",
+ "flag": "nostage",
+ "url": "http://localhost:4173/dashboard.html?page=overview&intro=0&debug&nostage",
+ "label": "step2b",
+ "at": "2026-11-05T19:18:30.016Z",
+ "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 53%; discharging; 8:50 remaining present: true",
+ "ready": true,
+ "cpu": {
+  "renderer": 3.8,
+  "gpu": 2.3,
+  "browser": 0.3,
+  "utility": 0.2,
+  "total": 6.6
+ },
+ "gpuUtil": {
+  "samples": [
+   77,
+   48,
+   67,
+   62,
+   47,
+   60,
+   75,
+   67,
+   51,
+   67,
+   59,
+   75,
+   72,
+   67,
+   44
+  ],
+  "avg": 62.5,
+  "max": 77,
+  "idleBaseline": 2.9
+ },
+ "perf": null,
+ "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+ "errors": []
+}

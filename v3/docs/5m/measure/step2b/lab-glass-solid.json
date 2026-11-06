@@ -1,0 +1,103 @@
+{
+ "id": "lab-glass-solid",
+ "scenario": "Signature lab idle",
+ "flag": "glass=solid",
+ "url": "http://localhost:4173/dashboard.html?page=signatures&intro=0&glass=solid&perf=1&debug",
+ "label": "step2b",
+ "at": "2026-11-05T18:59:25.670Z",
+ "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 55%; discharging; 6:24 remaining present: true",
+ "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+ "ready": true,
+ "restWaitS": 33.6,
+ "perf": {
+  "secs": 15,
+  "frames": {
+   "frames": 900,
+   "fps": 60.04723715985135,
+   "avgMs": 16.653555555568804,
+   "p95Ms": 17.10000000000582,
+   "maxMs": 17.69999999999709,
+   "over20": 0,
+   "min1s": 60,
+   "perSecond": [
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60
+   ]
+  },
+  "longTasks": {
+   "count": 0,
+   "maxMs": 0,
+   "totalMs": 0
+  },
+  "gl": [
+   {
+    "name": "stage",
+    "drawsPerSec": 0,
+    "drawnFrames": 0,
+    "frames": 900,
+    "callsPerDraw": 0,
+    "trisPerDraw": 0,
+    "maxCalls": 0,
+    "memory": {
+     "geometries": 112,
+     "textures": 3
+    },
+    "programs": 6,
+    "pixelRatio": 1.5
+   }
+  ],
+  "filters": {
+   "backdrop": 30,
+   "backdropOnScreen": 25,
+   "svgFilter": 0,
+   "svgFilterOnScreen": 0,
+   "refract": 0,
+   "ms": 2.3
+  },
+  "heapMB": 35.5,
+  "overlayMs": 14,
+  "htmlClass": "glass-solid"
+ },
+ "cpu": {
+  "renderer": 7.1,
+  "gpu": 6.3,
+  "browser": 0.1,
+  "utility": 0,
+  "total": 13.5
+ },
+ "gpuUtil": {
+  "samples": [
+   64,
+   25,
+   35,
+   31,
+   45,
+   50,
+   28,
+   53,
+   35,
+   50,
+   49,
+   29,
+   38,
+   28,
+   36
+  ],
+  "avg": 39.7,
+  "max": 64,
+  "idleBaseline": 5.8
+ },
+ "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+ "errors": []
+}

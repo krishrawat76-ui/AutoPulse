@@ -5,18 +5,14 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useWidth } from './useWidth.js';
 import { placeTip, setAttrs, useChartHover } from './useChartHover.js';
-import { cssVar, useTheme } from '../../theme.js';
+import { useTheme } from '../../theme.js';
+import { rampIndex, rampLut } from './ramp.js';
+import { useOnScreen } from './useOnScreen.js';
 
 // one cool hue, never an alarm colour; the stops are theme tokens (--ramp-0..7 in styles.css)
 const RAMP_VARS = Array.from({ length: 8 }, (_, i) => `var(--ramp-${i})`);
 const MS = { l: 48, r: 12, t: 8, b: 30 };
 
-function hex(c) { return [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); }
-function colorAt(STOPS, t) {
-  const u = Math.min(0.9999, Math.max(0, t)) * (STOPS.length - 1);
-  const i = Math.floor(u), f = u - i;
-  return STOPS[i].map((a, k) => Math.round(a + (STOPS[i + 1][k] - a) * f));
-}
 
 export default function Heatmap({ f, t, z, height = 300, fmtF = (v) => `${(v / 1000).toFixed(0)}k`,
   rowLabels, colLabels, cellText, tip, xTitle, yTitle, legend = ['low', 'high power'],
@@ -32,29 +28,42 @@ export default function Heatmap({ f, t, z, height = 300, fmtF = (v) => `${(v / 1
   const tipEl = useRef(null);
   const W = Math.max(width, 200), H = height;
   const pw = W - M.l - M.r, ph = H - M.t - M.b;
-  const flat = z.flat();
-  const lo = Math.min(...flat), hi = Math.max(...flat);
+  // 5M step 4: the range in one pass (z.flat() and Math.min(...) copied and spread every cell each second)
+  let lo = Infinity, hi = -Infinity;
+  for (const row of z) for (const v of row) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  const onScreen = useOnScreen(ref);
+  const off = useRef(null);                        // the cells at one pixel each, scaled up onto the canvas
 
+  // Each frame brings a whole new window of spectrogram (not one new column), so the cells are all redrawn, but cheaply:
+  // the ramp is a lookup table, the offscreen canvas and its pixels are reused, and nothing is drawn while off screen
   useEffect(() => {
     const c = canvas.current;
-    if (!c || pw <= 0) return;
+    if (!c || pw <= 0 || !onScreen) return;
     const dpr = window.devicePixelRatio || 1;
-    c.width = pw * dpr; c.height = ph * dpr;
+    const cw = Math.round(pw * dpr), chh = Math.round(ph * dpr);
+    if (c.width !== cw || c.height !== chh) { c.width = cw; c.height = chh; }
     const ctx = c.getContext('2d');
     const nf = z.length, nt = z[0].length;
-    const stops = Array.from({ length: 8 }, (_, i) => hex(cssVar(`--ramp-${i}`) || '#000000'));
-    const img = ctx.createImageData(nt, nf);
-    for (let i = 0; i < nf; i++) for (let j = 0; j < nt; j++) {
-      const [r, g, b] = colorAt(stops, (z[i][j] - lo) / (hi - lo || 1));
-      const k = ((cat ? i : nf - 1 - i) * nt + j) * 4;
-      img.data[k] = r; img.data[k + 1] = g; img.data[k + 2] = b; img.data[k + 3] = 255;
+    const lut = rampLut(theme);
+    let o = off.current;
+    if (!o || o.canvas.width !== nt || o.canvas.height !== nf) {
+      const el = document.createElement('canvas');
+      el.width = nt; el.height = nf;
+      const g = el.getContext('2d');
+      o = off.current = { canvas: el, g, img: g.createImageData(nt, nf) };
     }
-    const off = document.createElement('canvas');
-    off.width = nt; off.height = nf;
-    off.getContext('2d').putImageData(img, 0, 0);
+    const d = o.img.data, span = hi - lo || 1;
+    for (let i = 0; i < nf; i++) {
+      const row = z[i], base = (cat ? i : nf - 1 - i) * nt;
+      for (let j = 0; j < nt; j++) {
+        const q = rampIndex(row[j], lo, span) * 3, k = (base + j) * 4;
+        d[k] = lut[q]; d[k + 1] = lut[q + 1]; d[k + 2] = lut[q + 2]; d[k + 3] = 255;
+      }
+    }
+    o.g.putImageData(o.img, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(off, 0, 0, c.width, c.height);
-  }, [z, pw, ph, lo, hi, cat, theme]);
+    ctx.drawImage(o.canvas, 0, 0, c.width, c.height);
+  }, [z, pw, ph, lo, hi, cat, theme, onScreen]);
 
   const nRow = z.length, nCol = cat ? colLabels.length : t.length;
   const cw = pw / nCol, rh = ph / nRow;

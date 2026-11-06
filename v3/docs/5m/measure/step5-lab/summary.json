@@ -1,0 +1,416 @@
+[
+ {
+  "id": "lab-a",
+  "scenario": "Signature lab idle · baseline",
+  "flag": "none",
+  "url": "http://localhost:4173/dashboard.html?page=signatures&intro=0&perf=1&debug",
+  "label": "step5-lab",
+  "at": "2026-11-06T10:33:16.552Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 54%; discharging; 7:43 remaining present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "ready": true,
+  "restWaitS": 3.5,
+  "perf": {
+   "secs": 15.01,
+   "frames": {
+    "frames": 901,
+    "fps": 60.05505602247846,
+    "avgMs": 16.6513873473984,
+    "p95Ms": 18.30000000000109,
+    "maxMs": 18.700000000000728,
+    "over20": 0,
+    "min1s": 60,
+    "perSecond": [
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 0,
+    "maxMs": 0,
+    "totalMs": 0
+   },
+   "gl": [
+    {
+     "name": "stage",
+     "drawsPerSec": 0,
+     "drawnFrames": 0,
+     "frames": 901,
+     "callsPerDraw": 0,
+     "trisPerDraw": 0,
+     "maxCalls": 0,
+     "memory": {
+      "geometries": 113,
+      "textures": 6
+     },
+     "programs": 9,
+     "pixelRatio": 1.25
+    }
+   ],
+   "filters": {
+    "backdrop": 2,
+    "backdropOnScreen": 2,
+    "svgFilter": 2,
+    "svgFilterOnScreen": 0,
+    "refract": 0,
+    "ms": 2.5
+   },
+   "heapMB": 27.7,
+   "overlayMs": 19.1,
+   "htmlClass": "glass-frosted q-balanced frost-stage"
+  },
+  "cpu": {
+   "renderer": 8.5,
+   "gpu": 6.1,
+   "browser": 0.8,
+   "utility": 0.1,
+   "total": 15.5
+  },
+  "gpuUtil": {
+   "samples": [
+    69,
+    27,
+    48,
+    26,
+    27,
+    23,
+    47,
+    41,
+    38,
+    21,
+    30,
+    25,
+    22,
+    23,
+    25
+   ],
+   "avg": 32.8,
+   "max": 69,
+   "idleBaseline": 0
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ },
+ {
+  "id": "lab-nopins",
+  "scenario": "Signature lab idle · nopins",
+  "flag": "nopins",
+  "url": "http://localhost:4173/dashboard.html?page=signatures&intro=0&nopins&perf=1&debug",
+  "label": "step5-lab",
+  "at": "2026-11-06T10:34:22.529Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 54%; discharging; 7:53 remaining present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "ready": true,
+  "restWaitS": 3.5,
+  "perf": {
+   "secs": 15,
+   "frames": {
+    "frames": 901,
+    "fps": 60.059459531499016,
+    "avgMs": 16.65016648169363,
+    "p95Ms": 18.400000000001455,
+    "maxMs": 18.700000000000728,
+    "over20": 0,
+    "min1s": 59,
+    "perSecond": [
+     60,
+     61,
+     59,
+     60,
+     60,
+     61,
+     59,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 0,
+    "maxMs": 0,
+    "totalMs": 0
+   },
+   "gl": [
+    {
+     "name": "stage",
+     "drawsPerSec": 0,
+     "drawnFrames": 0,
+     "frames": 901,
+     "callsPerDraw": 0,
+     "trisPerDraw": 0,
+     "maxCalls": 0,
+     "memory": {
+      "geometries": 113,
+      "textures": 6
+     },
+     "programs": 9,
+     "pixelRatio": 1.25
+    }
+   ],
+   "filters": {
+    "backdrop": 2,
+    "backdropOnScreen": 2,
+    "svgFilter": 2,
+    "svgFilterOnScreen": 0,
+    "refract": 0,
+    "ms": 2.6
+   },
+   "heapMB": 31.9,
+   "overlayMs": 18.2,
+   "htmlClass": "dbg-nopins glass-frosted q-balanced frost-stage"
+  },
+  "cpu": {
+   "renderer": 8.3,
+   "gpu": 5.8,
+   "browser": 0.7,
+   "utility": 0.1,
+   "total": 14.9
+  },
+  "gpuUtil": {
+   "samples": [
+    69,
+    22,
+    42,
+    40,
+    22,
+    44,
+    48,
+    28,
+    46,
+    34,
+    47,
+    23,
+    22,
+    22,
+    41
+   ],
+   "avg": 36.7,
+   "max": 69,
+   "idleBaseline": 6.1
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ },
+ {
+  "id": "lab-high",
+  "scenario": "Signature lab idle · quality=high",
+  "flag": "quality=high",
+  "url": "http://localhost:4173/dashboard.html?page=signatures&intro=0&quality=high&perf=1&debug",
+  "label": "step5-lab",
+  "at": "2026-11-06T10:35:29.427Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 53%; discharging; 7:33 remaining present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "ready": true,
+  "restWaitS": 33.6,
+  "perf": {
+   "secs": 15,
+   "frames": {
+    "frames": 900,
+    "fps": 60.04403229027461,
+    "avgMs": 16.654444444464318,
+    "p95Ms": 18.400000000001455,
+    "maxMs": 18.700000000004366,
+    "over20": 0,
+    "min1s": 60,
+    "perSecond": [
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 0,
+    "maxMs": 0,
+    "totalMs": 0
+   },
+   "gl": [
+    {
+     "name": "stage",
+     "drawsPerSec": 0,
+     "drawnFrames": 0,
+     "frames": 900,
+     "callsPerDraw": 0,
+     "trisPerDraw": 0,
+     "maxCalls": 0,
+     "memory": {
+      "geometries": 113,
+      "textures": 6
+     },
+     "programs": 9,
+     "pixelRatio": 1.5
+    }
+   ],
+   "filters": {
+    "backdrop": 2,
+    "backdropOnScreen": 2,
+    "svgFilter": 2,
+    "svgFilterOnScreen": 0,
+    "refract": 0,
+    "ms": 3.3
+   },
+   "heapMB": 33.4,
+   "overlayMs": 16.4,
+   "htmlClass": "q-high glass-frosted frost-stage"
+  },
+  "cpu": {
+   "renderer": 7.7,
+   "gpu": 6.5,
+   "browser": 0.3,
+   "utility": 0.1,
+   "total": 14.6
+  },
+  "gpuUtil": {
+   "samples": [
+    72,
+    41,
+    15,
+    24,
+    18,
+    20,
+    18,
+    19,
+    40,
+    16,
+    35,
+    18,
+    21,
+    18,
+    16
+   ],
+   "avg": 26.1,
+   "max": 72,
+   "idleBaseline": 5.1
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ },
+ {
+  "id": "lab-a2",
+  "scenario": "Signature lab idle · baseline",
+  "flag": "none",
+  "url": "http://localhost:4173/dashboard.html?page=signatures&intro=0&perf=1&debug",
+  "label": "step5-lab",
+  "at": "2026-11-06T10:36:43.181Z",
+  "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 53%; discharging; 7:23 remaining present: true",
+  "webgl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "ready": true,
+  "restWaitS": 3.5,
+  "perf": {
+   "secs": 15,
+   "frames": {
+    "frames": 900,
+    "fps": 60.051243728005105,
+    "avgMs": 16.65244444443782,
+    "p95Ms": 18.30000000000109,
+    "maxMs": 18.700000000000728,
+    "over20": 0,
+    "min1s": 60,
+    "perSecond": [
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "longTasks": {
+    "count": 0,
+    "maxMs": 0,
+    "totalMs": 0
+   },
+   "gl": [
+    {
+     "name": "stage",
+     "drawsPerSec": 0,
+     "drawnFrames": 0,
+     "frames": 900,
+     "callsPerDraw": 0,
+     "trisPerDraw": 0,
+     "maxCalls": 0,
+     "memory": {
+      "geometries": 113,
+      "textures": 6
+     },
+     "programs": 9,
+     "pixelRatio": 1.25
+    }
+   ],
+   "filters": {
+    "backdrop": 2,
+    "backdropOnScreen": 2,
+    "svgFilter": 2,
+    "svgFilterOnScreen": 0,
+    "refract": 0,
+    "ms": 2.6
+   },
+   "heapMB": 28.2,
+   "overlayMs": 17.1,
+   "htmlClass": "glass-frosted q-balanced frost-stage"
+  },
+  "cpu": {
+   "renderer": 7.8,
+   "gpu": 6.5,
+   "browser": 0.5,
+   "utility": 0.1,
+   "total": 14.9
+  },
+  "gpuUtil": {
+   "samples": [
+    69,
+    32,
+    39,
+    32,
+    39,
+    19,
+    21,
+    18,
+    17,
+    19,
+    21,
+    40,
+    42,
+    40,
+    19
+   ],
+   "avg": 31.1,
+   "max": 69,
+   "idleBaseline": 7.1
+  },
+  "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "errors": []
+ }
+]

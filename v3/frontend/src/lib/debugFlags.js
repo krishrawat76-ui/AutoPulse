@@ -8,6 +8,10 @@
 //   ?nostage   don't mount the 3-D stage at all (no WebGL: for screenshots and tests on machines without a GPU)
 export const DEBUG_FLAGS = ['noglass', 'noblobs', 'nofilter', 'nocanvas', 'always', 'nopins', 'nomask', 'noanim', 'nostage'];
 
+/** Dev builds, or any build with ?debug: the debug hooks (window.__island, __notify...) are exposed. (DEBUG below is an
+ *  object of flags, always truthy: `if (DEBUG)` exposed them in every production build, spec 5M §2.) */
+export const DEBUG_ON = !!(import.meta.env?.DEV || new URLSearchParams(typeof location === 'undefined' ? '' : location.search).has('debug'));
+
 export const DEBUG = (() => {
   const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
   const on = import.meta.env?.DEV || q.has('debug');

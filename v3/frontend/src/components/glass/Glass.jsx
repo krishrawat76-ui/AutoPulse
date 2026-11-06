@@ -16,6 +16,7 @@ import '@zakisheriff/liquid-glass/styles.css';
 import { useEffect, useRef, useState } from 'react';
 import { Tabs } from '../ui.jsx';
 import { REFRACTS } from '../../lib/refraction.js';
+import { quality, useQuality } from '../../lib/qualityApp.js';
 
 const SURFACE = { kind: 'surface', strength: 0.6, bezel: 16, thickness: 22 };
 
@@ -33,7 +34,8 @@ export function GlassTabs({ items, value, onChange, label, inline = false }) {
 
 /** A button. variant 'filled' | 'clear' | 'glass'. Frosted (.btn on the glass tokens) unless `refract` on Chromium. */
 export const GButton = ({ variant = 'glass', size = 'sm', icon, refract = false, className = '', children, ...rest }) => {
-  if (refract && REFRACTS) {
+  const tier = useQuality();                           // spec 5M §1f: refraction is High only
+  if (refract && REFRACTS && tier === 'high') {
     return <GlassButton variant={variant} size={size} icon={icon} className={`g-btn ${className}`} data-refract="" {...rest}>{children}</GlassButton>;
   }
   const tone = variant === 'filled' ? 'primary' : variant === 'clear' ? 'ghost' : 'g-frost';
@@ -47,7 +49,8 @@ export function GChip({ ref, className = '', children, ...rest }) {
 
 /** The library's refraction on one element of your own (a big surface, or one of the main actions). */
 export function useRefract(ref, enabled = true) {
-  useRefraction(ref, SURFACE, REFRACTS && enabled);
+  const tier = useQuality();                           // spec 5M §1f: refraction is High only
+  useRefraction(ref, SURFACE, REFRACTS && enabled && tier === 'high');
 }
 
 /** A large glass surface: `kind` 'card' (default) | 'chart' (more opaque) | 'sheet'. Refracts on Chromium. */
@@ -57,11 +60,11 @@ export function GlassSurface({ as: Tag = 'div', kind = 'card', className = '', c
   return <Tag ref={ref} className={`glass g-refract g-${kind} ${className}`} {...rest}>{children}</Tag>;
 }
 
-// the large surfaces that refract; everything else stays frosted (performance: refraction is the expensive part)
-export const REFRACT_SELECTOR = [
-  '.main .panel:not(.car-panel)', '.main .glass:not(.car-panel):not(.conn-notice)', '.rail', '.doorway', '.nt-bg', '.agent',
-].join(', ');
-const MIN_AREA = 160 * 120;
+// Spec 5M: refraction on at most two surfaces at once, the two that float over the page for a moment: the notification card
+// and the assistant drawer. Cards, the rail and the doorway are baked frost (glass.css): bending a page that re-blurs
+// every second was the expensive part.
+export const REFRACT_SELECTOR = '.nt-bg, .agent';
+export const REFRACT_MAX = 2;
 const keys = new WeakMap();
 let nextKey = 0;
 const keyOf = (el) => { if (!keys.has(el)) keys.set(el, `g${nextKey++}`); return keys.get(el); };                  // smaller than this is not a "large surface"
@@ -86,9 +89,9 @@ function One({ el }) {
   return null;
 }
 
-/** Mounted once in the shell: keeps the refraction on the large glass surfaces that are on screen (cards scrolled out of
- * view drop it and keep their frosted glass), as pages, cards and the scroll position change. None while the ignition
- * intro plays (html.ign): the dashboard is behind it, and the intro needs every frame. */
+/** Mounted once in the shell: gives the notification card and the assistant drawer their refraction while they're open
+ * (REFRACT_SELECTOR, at most REFRACT_MAX). None while an intro plays (html.ign, html.intro-running): the dashboard is
+ * behind it, and the intro needs every frame. */
 export function Refractor() {
   const [els, setEls] = useState([]);
   useEffect(() => {
@@ -96,24 +99,18 @@ export function Refractor() {
     let raf = 0;
     const scan = () => {
       raf = 0;
-      if (document.documentElement.classList.contains('ign')) { setEls((p) => (p.length ? [] : p)); return; }   // the intro owns the screen
-      const H = window.innerHeight, W = window.innerWidth;
-      const found = [...document.querySelectorAll(REFRACT_SELECTOR)].filter((el) => {
-        if (el.matches('.nt-bg, .agent')) return true;
-        if (el.offsetWidth * el.offsetHeight < MIN_AREA) return false;
-        const r = el.getBoundingClientRect();
-        return r.bottom > 0 && r.top < H && r.right > 0 && r.left < W;          // on screen
-      });
+      const html = document.documentElement.classList;
+      // an intro owns the screen; below High (spec 5M §1f) there is no refraction at all
+      if (html.contains('ign') || html.contains('intro-running') || quality.tier !== 'high') { setEls((p) => (p.length ? [] : p)); return; }
+      const found = [...document.querySelectorAll(REFRACT_SELECTOR)].slice(0, REFRACT_MAX);
       setEls((prev) => (prev.length === found.length && prev.every((e, i) => e === found[i]) ? prev : found));
     };
     const later = () => { if (!raf) raf = requestAnimationFrame(scan); };
     const mo = new MutationObserver(later);
     mo.observe(document.body, { childList: true, subtree: true });
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });   // the intro starting or ending
-    document.addEventListener('scroll', later, { capture: true, passive: true });
-    window.addEventListener('resize', later);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });   // the intro starting or ending, the tier
     scan();
-    return () => { mo.disconnect(); cancelAnimationFrame(raf); document.removeEventListener('scroll', later, { capture: true }); window.removeEventListener('resize', later); };
+    return () => { mo.disconnect(); cancelAnimationFrame(raf); };
   }, []);
   return els.map((el) => <One key={keyOf(el)} el={el} />);
 }

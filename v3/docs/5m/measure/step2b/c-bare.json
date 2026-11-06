@@ -1,0 +1,42 @@
+{
+ "id": "c-bare",
+ "scenario": "Cockpit idle · baseline · no overlay",
+ "flag": "none",
+ "url": "http://localhost:4173/dashboard.html?page=overview&intro=0&debug",
+ "label": "step2b",
+ "at": "2026-11-05T19:28:09.974Z",
+ "power": "Now drawing from 'Battery Power' -InternalBattery-0 (id=22806627) 52%; discharging; 9:23 remaining present: true",
+ "ready": true,
+ "cpu": {
+  "renderer": 3.9,
+  "gpu": 2.4,
+  "browser": 0.1,
+  "utility": 0.1,
+  "total": 6.5
+ },
+ "gpuUtil": {
+  "samples": [
+   79,
+   51,
+   59,
+   76,
+   71,
+   51,
+   49,
+   38,
+   67,
+   61,
+   67,
+   61,
+   67,
+   51,
+   67
+  ],
+  "avg": 61,
+  "max": 79,
+  "idleBaseline": 0.9
+ },
+ "perf": null,
+ "therm": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+ "errors": []
+}

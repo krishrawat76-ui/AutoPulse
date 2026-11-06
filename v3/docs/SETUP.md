@@ -47,6 +47,27 @@ Double-click **`run.command`** in Finder (or run `./run.command 3` in Terminal).
 | `brew install python@3.11 node` | If Python 3.11+ or Node is missing |
 | Click **Allow** when macOS asks about incoming connections | The vehicle node listens on port 8200 for dashboards |
 
+**For showing it (a demo, a pitch): `./run.command demo`.** Roles 1–3 run the dashboard on Vite's dev server (port
+5173), which is made for editing code: React's development mode and unbundled modules cost frames. `demo` runs the
+**production build** instead, served by the dashboard API itself on **one port**, with the vehicle node beside it,
+already paired:
+
+| Open | What |
+|------|------|
+| http://localhost:8000/dashboard | the dashboard |
+| http://localhost:8000/vehicle.html | the vehicle's control panel: inject knock and other faults (`/vapi` is proxied to the node by the API) |
+| http://localhost:8000/dashboard?demo=1 | the scripted demo bar (allowed in this build only) |
+| http://localhost:8000/ | the landing page |
+
+It builds the frontend the first time (about a minute) and again only when a source file changed since the last demo
+build (`frontend/dist/.demo-build` is the stamp). Other dashboards can still pair with this laptop. On Windows, use
+`run.bat 3` for now (the demo role is macOS / Linux only).
+
+**Quality levels (spec 5M).** The dashboard picks its own: **High** plugged in, **Balanced** on battery, and it steps down
+if frames get slow (and back up after 30 s of good frames, never above Balanced on battery). Force one with
+`?quality=high`, `?quality=balanced` or `?quality=low` (remembered in this browser; `?quality=auto` goes back to
+automatic). `?perf=1` shows the frame rate, the stage's work and the current level.
+
 The screens are laid out for any window from 1280 × 720 up to full-screen 4K, and Retina displays render the line art at full resolution. Safari, Chrome and Edge all work (WebGL 2).
 
 ### What each role starts

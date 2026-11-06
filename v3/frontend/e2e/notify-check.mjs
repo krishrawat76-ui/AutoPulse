@@ -18,7 +18,7 @@ async function open(qs = '', { reduced = false, alerts = [] } = {}) {
   page.setDefaultTimeout(30000);
   page.errs = []; page.on('pageerror', (e) => page.errs.push(e.message));
   page.mock = await mockLive(page, { alerts });
-  await page.goto(`${BASE}/dashboard?page=overview&nostage&intro=0${qs}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/dashboard?page=overview&nostage&intro=0&debug${qs}`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.bell');
   await page.waitForTimeout(1500);
   return page;
@@ -69,7 +69,12 @@ const peekTime = (page, sev, title, sub) => page.evaluate(([s, t, a]) => new Pro
   check(box && box.height > 56 && box.height < 68 && box.width >= 319 && box.width <= 441, `compact: ${Math.round(box.width)} x ${Math.round(box.height)}`);
   check((await page.locator('.nt-card .btn').count()) === 0, 'compact: no buttons');
   check((await page.textContent('.nt-card .nt-time')) === 'now' && (await page.textContent('.nt-card .nt-act')) === 'Inflate at the next stop.', 'compact: title, one line of action text, and "now"');
-  check(await page.evaluate(() => /blur\(24px\)/.test(getComputedStyle(document.querySelector('.nt-bg')).backdropFilter) && /saturate\(1\.4\)/.test(getComputedStyle(document.querySelector('.nt-bg')).backdropFilter)), 'frosted glass: backdrop-filter blur(24px) saturate(1.4)');
+  // the card's own blur is the glass token (glass.css --g-blur: 16 px since spec 5M), with the saturation
+  check(await page.evaluate(() => {
+    const f = getComputedStyle(document.querySelector('.nt-bg')).backdropFilter;
+    const b = getComputedStyle(document.documentElement).getPropertyValue('--g-blur').trim();
+    return f.includes(`blur(${b})`) && /saturate\(1\.4\)/.test(f);
+  }), 'frosted glass: backdrop-filter blur(--g-blur) saturate(1.4)');
   const mid = (await page.evaluate(() => { const r = document.querySelector('.main').getBoundingClientRect(); return (r.left + r.right) / 2; }));
   await page.waitForTimeout(500);
   const b2 = await card(page).boundingBox();
@@ -151,14 +156,14 @@ const peekTime = (page, sev, title, sub) => page.evaluate(([s, t, a]) => new Pro
   await page.waitForSelector('.nt-list');
   check((await page.locator('.nt-row').count()) === 3, 'the chip lists the other three');
   check((await page.locator('.nt-row .btn').count()) === 3, 'each row has its own Acknowledge');
-  const mainAck = await page.locator('.nt-card .btn.primary').boundingBox();
+  const mainAck = await page.locator('.nt-card').getByRole('button', { name: /^acknowledge/i }).first().boundingBox();
   await page.mouse.move(mainAck.x + 20, mainAck.y + 10); await page.waitForTimeout(1200);       // long enough for its hint
   const rowAck = await page.locator('.nt-row .btn').first().boundingBox();
   await page.mouse.move(rowAck.x + 10, rowAck.y + 8, { steps: 10 }); await page.mouse.down(); await page.mouse.up();
   await page.waitForTimeout(400);
   check((await page.evaluate(() => window.__notify.state().open)), 'clicking a row right after hovering Acknowledge does not close the card');
   check((await page.textContent('.bell-badge')) === '3' && (await page.locator('.nt-row').count()) === 2, 'acknowledging a row drops it from the list and the badge');
-  await page.locator('.nt-card .btn.primary').click();
+  await page.locator('.nt-card').getByRole('button', { name: /^acknowledge/i }).first().click();
   await page.waitForFunction(() => !document.querySelector('.nt-card'));
   check((await page.textContent('.bell-badge')) === '2', 'acknowledging the main one folds the card; the badge counts 2');
   await page.click('.bell'); await page.waitForSelector('.nt-card');
@@ -173,7 +178,7 @@ const peekTime = (page, sev, title, sub) => page.evaluate(([s, t, a]) => new Pro
   await page.waitForSelector('.nt-card').catch(() => {});
   if (!(await page.evaluate(() => window.__notify.state().open))) { await page.click('.bell'); await page.waitForSelector('.nt-card'); }
   await page.waitForTimeout(700);
-  const g = await page.locator('.nt-card .btn.ghost').boundingBox();                // Guidance: its hint opens below it
+  const g = await page.locator('.nt-card').getByRole('button', { name: /^guidance/i }).first().boundingBox();                // Guidance: its hint opens below it
   await page.mouse.move(g.x + 20, g.y + 10); await page.waitForSelector('.term-card.on');
   const t = await page.locator('.term-card.on').boundingBox();
   await page.mouse.move(t.x + 10, t.y + 10); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(300);
@@ -241,7 +246,7 @@ const peekTime = (page, sev, title, sub) => page.evaluate(([s, t, a]) => new Pro
   const page = await ctx.newPage(); page.setDefaultTimeout(30000);
   page.errs = []; page.on('pageerror', (e) => page.errs.push(e.message));
   await mockLive(page, { alerts: [knock] });
-  await page.goto(`${BASE}/dashboard?page=signatures&nostage&intro=0`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/dashboard?page=signatures&nostage&intro=0&debug`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.lab-verdict');
   await page.waitForSelector('.nt-card');
   const pair = () => page.locator('.lab-verdict .row button').count();

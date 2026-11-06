@@ -16,11 +16,8 @@ body { font: 400 13.5px/1.5 var(--sans); background: var(--bg-0); background-ima
 table.data th, table.data th.num { font: 500 12.5px var(--sans); color: var(--text-dim); }   /* headers are words: sans (5B) */
 
 /* ---------- glass ---------- */
-.glass, .panel {
-  border-radius: 22px; background: var(--glass); border: 1px solid var(--edge);
-  box-shadow: inset 0 1px 0 var(--hi), 0 24px 48px -30px var(--drop);
-  backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat));
-}
+/* the cards' glass (radius, tint, edge, shadow, no backdrop-filter) is glass.css's: spec 5M §2 removed the copy here, which
+   glass.css overrode in every property */
 .panel:has(> .phead) { border-top: 1px solid var(--edge); }
 /* 5B Part A, --glass-mode (lib/engine.js): 'solid' glass in WebKit, where a backdrop blur over the live WebGL canvas
    re-samples the redrawing canvas (grey blobs bleeding in at the edges) and strains the GPU budget (stale or dropped
@@ -39,9 +36,9 @@ table.data th, table.data th.num { font: 500 12.5px var(--sans); color: var(--te
   --glass-sheen: radial-gradient(130% 70% at 12% -10%, rgba(255, 255, 255, .45), rgba(255, 255, 255, .12) 45%, transparent 70%),
     radial-gradient(90% 60% at 100% 110%, rgba(255, 255, 255, .18), transparent 70%);
   --glass-rim: inset 1px 1px 0 rgba(255, 255, 255, .7), inset -1px -1px 0 rgba(255, 255, 255, .28), inset 0 0 22px rgba(255, 255, 255, .22); }
-html.glass-solid .main .glass:not(.car-panel), html.glass-solid .main .panel:not(.car-panel), html.glass-solid .main .hpill, html.glass-solid .car-chip, html.glass-solid .doorway {
-  backdrop-filter: none; -webkit-backdrop-filter: none; background-color: var(--glass-solid); background-image: var(--glass-sheen), var(--glass-noise);
-  box-shadow: var(--glass-rim), 0 24px 48px -30px var(--drop); }
+/* 5M 3c: the solid fallback's card rule (a sheen and an SVG noise on every card) is gone: re-drawn with each live update
+   it cost more GPU than the glass itself. ?glass=solid and Safari use the same glass as Chrome (glass.css), minus the
+   refraction. */
 .panel-pad { padding: 16px 18px; }
 .phead { border-bottom: 1px solid var(--line); }
 .sect-head { border-bottom: 0; }
@@ -63,9 +60,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 
 /* ---------- shell: floating glass rail, a transparent bar, the page on the backdrop ---------- */
 .shell { grid-template-columns: 92px minmax(0, 1fr); grid-template-rows: var(--bar-h) auto minmax(0, 1fr); }
-.rail { grid-row: 1 / span 3; margin: 16px 12px 16px 16px; width: 64px; border-radius: 22px; border: 1px solid var(--edge);
-  background: var(--glass); box-shadow: inset 0 1px 0 var(--hi), 0 24px 48px -30px var(--drop);
-  backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
+.rail { grid-row: 1 / span 3; margin: 16px 12px 16px 16px; width: 64px; }   /* its glass: glass.css */
 .rail-logo { height: 58px; border-bottom: 0; }
 .rail-logo { border-radius: 12px; transition: opacity .15s ease; }   /* a link to the landing page */
 .rail-logo:hover { opacity: .8; }
@@ -88,8 +83,7 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .page-title { font: 400 14px var(--sans); color: var(--text-dim); }
 .bar-pills { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
 .hpill { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; white-space: nowrap;
-  background: var(--soft); border: 1px solid var(--softEdge); font: 500 12.5px var(--sans); color: var(--text-1);
-  backdrop-filter: blur(var(--g-blur-sm)); -webkit-backdrop-filter: blur(var(--g-blur-sm)); }
+  background: var(--soft); border: 1px solid var(--softEdge); font: 500 12.5px var(--sans); color: var(--text-1); }
 .hpill .num { font-size: 12.5px; }
 .hpill.quiet { color: var(--text-dim); background: transparent; }
 .pill-btn { background: var(--soft); border-color: var(--softEdge); }
@@ -174,7 +168,9 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .sr-track .rail-l { position: absolute; left: 0; right: 0; top: 3.5px; height: 1px; background: var(--rule-strong); }
 .sr-track .nb { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--normal); }
 .sr-track .lim { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--text-dim); }
-.sr-track .mk { position: absolute; top: -3px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: var(--text-max); transition: left .5s var(--ease); }
+/* 5M step 6: the marker's runner moves by a transform (composited), not `left` (a layout and a repaint per frame) */
+.sr-track .mk-run { position: absolute; inset: 0; pointer-events: none; transition: transform .5s var(--ease); }
+.sr-track .mk { position: absolute; left: 0; top: -3px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: var(--text-max); }
 .sr-track .mk.out { background: var(--amber); }
 .sr .spk { height: 22px; }
 /* B11: Record demo is the tile's full-width action; Share is an icon in its top-right corner. Nothing overflows. */
@@ -205,8 +201,11 @@ select, .input, input[type=text], input[type=number] { border-radius: 10px; bord
 .ck-rec .pbar .bar > div { border-radius: 2px; }
 
 /* the doorway: one card that is Cockpit's "Signature lab · Open" and becomes the lab's Spectrum card */
-.doorway { position: absolute; z-index: 2; display: flex; flex-direction: column; padding: 16px 18px 14px; overflow: hidden; text-align: left;
-  transition: left .8s cubic-bezier(.16, 1, .3, 1) .1s, top .8s cubic-bezier(.16, 1, .3, 1) .1s, width .8s cubic-bezier(.16, 1, .3, 1) .1s,
+/* 5M step 4: the position is the `translate` property (composited, no layout per frame; separate from `transform`, which
+   the intro's rise animates); the size still eases (a scale would stretch the text mid-morph), contained so its layout
+   stays inside the card */
+.doorway { position: absolute; left: 0; top: 0; z-index: 2; display: flex; flex-direction: column; padding: 16px 18px 14px; overflow: hidden; text-align: left;
+  contain: layout; transition: translate .8s cubic-bezier(.16, 1, .3, 1) .1s, width .8s cubic-bezier(.16, 1, .3, 1) .1s,
     height .8s cubic-bezier(.16, 1, .3, 1) .1s, opacity .35s ease; }
 /* B9: leaving for a tab without it, the doorway is gone in 0.18 s (opacity only, nothing delays it); arriving
    from such a tab it appears in place with the page, no morph */
