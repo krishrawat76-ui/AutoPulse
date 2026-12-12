@@ -213,5 +213,5 @@ Built by team **Git Happens** for **HackHive 2026** on the Honeywell problem sta
 ## Credits and data
 
 - Car models: CC BY 4.0 from Sketchfab, converted to line art. Full list in [v3/README.md](v3/README.md#car-models).
-- Landing-page techniques (stable fluids, GPGPU particles, simplex and curl noise) and library licences are credited in [v3/README.md](v3/README.md#landing-page).
+- Landing-page techniques (stable fluids, GPGPU particles, simplex and curl noise) and library licences are credited in [v3/README.md](v3/README.md#credits).
 - Datasets: carOBD, the CWRU Bearing Data Center, and Hugging Face engine-audio and engine-condition datasets. They are downloaded by `scripts/download_data.py` and not committed.
