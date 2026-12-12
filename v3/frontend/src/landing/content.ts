@@ -3,9 +3,9 @@
 
 export const DASHBOARD_URL = import.meta.env.VITE_DASHBOARD_URL || '/dashboard';
 
-/** Placeholders: fill in before publishing (GITHUB_URL still is one). */
+/** Team name and repository link shown in the landing page footer. */
 export const TEAM_NAME = 'Git Happens';
-export const GITHUB_URL = 'https://github.com/';
+export const GITHUB_URL = 'https://github.com/krishrawat76-ui/AutoPulse';
 export const EVENT = 'HackHive 2026';
 
 export const HERO = {
